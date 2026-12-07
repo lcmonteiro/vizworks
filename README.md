@@ -2,15 +2,14 @@
 
 A sketch-and-prompt whiteboard. Draw rough shapes, drop notes next to them, and let an agent (Claude) turn it into a polished design. Everything you put on the board is a suggestion; the agent decides the final look.
 
-## Notes talk to the agent
+## What goes on a board
 
-Each note has an intent, shown by its colour and set from its header:
-
-| Intent | Meaning | Example |
-|---|---|---|
-| **Idea** (yellow) | A suggestion or label | "hero image here" |
-| **Change** (blue) | An instruction to apply | "make this a circle" |
-| **Ask** (pink) | A question for the agent | "what colour fits?" |
+- **Board context:** the "Board context" button (top left) opens a text box for the general context of the board: what it is for, audience, tone. It is sent to the agent with every request.
+- **Pencil and eraser:** draw rough shapes; erase strokes by touching them.
+- **Move and zoom:** drag to move the board; wheel, Ctrl + wheel, pinch, or the + / − buttons to zoom; **Fit to drawing** frames everything.
+- **Text box:** pick the **T** tool and click where it goes. This is wording that belongs in the design.
+- **Notes for the agent:** hold a spot (long press) to leave a note there, marked **Idea**, **Change** ("make this a circle") or **Ask** ("what colour fits?").
+- **Double-click** the board to switch between the pencil and move/zoom.
 
 The agent's answers appear under each note and in the side panel.
 
@@ -40,17 +39,15 @@ The model defaults to `claude-opus-5-5`; set `VIZWORKS_MODEL` to use another. Cr
 
 ## Controls
 
-| Key | Tool |
+| Input | Action |
 |---|---|
-| V | Select / move (drag strokes; drag notes by their header) |
-| P | Pen |
-| E | Eraser |
-| N | Note (pick Idea / Change / Ask in the toolbar, then click) |
-| H or hold Space | Pan |
-| Wheel / Ctrl + wheel | Scroll / zoom |
+| P / E / H / T | Pencil / eraser / move and zoom / text box |
+| Double-click | Toggle pencil and move/zoom |
+| Long press | Note for the agent |
+| Wheel, Ctrl + wheel, pinch | Scroll, zoom |
+| + / − / 1 | Zoom in / zoom out / fit to drawing |
+| Space (held) | Move |
 | Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
-| Delete | Delete selection |
-| 1 | Fit to content |
 
 The board is saved in your browser's local storage.
 

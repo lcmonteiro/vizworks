@@ -9,15 +9,22 @@ export interface Camera {
   zoom: number;
 }
 
+export const MIN_ZOOM = 0.1;
+export const MAX_ZOOM = 5;
+const LONG_PRESS_MS = 550;
+const LONG_PRESS_SLOP = 8; // screen px the pointer may wander during a long press
+
 interface Props {
   board: BoardData;
   update: (fn: (b: BoardData) => BoardData, record?: boolean) => void;
   checkpoint: () => void;
   tool: Tool;
+  /** Switch to a tool and remember it (used after placing a text box). */
   setTool: (t: Tool) => void;
+  /** Double-click: toggle between the drawing tool and move/zoom. */
+  onToggleMode: () => void;
   color: string;
   width: number;
-  noteIntent: NoteIntent;
   camera: Camera;
   setCamera: (fn: (c: Camera) => Camera) => void;
   selectedId: string | null;
@@ -30,16 +37,21 @@ type Gesture =
   | { kind: "draw"; stroke: Stroke }
   | { kind: "erase"; recorded: boolean }
   | { kind: "pan"; last: Point }
-  | { kind: "move-stroke"; id: string; last: Point; recorded: boolean }
+  | { kind: "pinch"; cx: number; cy: number; dist: number }
   | { kind: "move-note"; id: string; last: Point; recorded: boolean };
 
-const INTENTS: NoteIntent[] = ["idea", "change", "question"];
+const AGENT_INTENTS: NoteIntent[] = ["idea", "change", "question"];
+
+const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 
 export function Board(props: Props) {
   const { board, update, checkpoint, tool, camera, setCamera, selectedId, setSelectedId } = props;
   const viewport = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
+  const pointers = useRef(new Map<number, Point>());
+  const press = useRef<{ timer: number; x: number; y: number } | null>(null);
   const [draft, setDraft] = useState<Stroke | null>(null);
+  const [ring, setRing] = useState<{ x: number; y: number } | null>(null);
   const [spaceHeld, setSpaceHeld] = useState(false);
   const [focusNoteId, setFocusNoteId] = useState<string | null>(null);
 
@@ -77,7 +89,7 @@ export function Board(props: Props) {
         const sx = e.clientX - r.left;
         const sy = e.clientY - r.top;
         setCamera((c) => {
-          const zoom = Math.min(4, Math.max(0.2, c.zoom * Math.exp(-e.deltaY * 0.01)));
+          const zoom = clampZoom(c.zoom * Math.exp(-e.deltaY * 0.01));
           const wx = sx / c.zoom + c.x;
           const wy = sy / c.zoom + c.y;
           return { zoom, x: wx - sx / zoom, y: wy - sy / zoom };
@@ -90,7 +102,33 @@ export function Board(props: Props) {
     return () => el.removeEventListener("wheel", onWheel);
   }, [setCamera]);
 
+  useEffect(() => () => clearPress(), []);
+
   const panning = tool === "pan" || spaceHeld;
+
+  function clearPress() {
+    if (press.current) window.clearTimeout(press.current.timer);
+    press.current = null;
+    setRing(null);
+  }
+
+  /** Hold still for a moment and a note for the agent appears there. */
+  const startPress = (e: React.PointerEvent, world: Point) => {
+    clearPress();
+    const r = viewport.current!.getBoundingClientRect();
+    const timer = window.setTimeout(() => {
+      press.current = null;
+      setRing(null);
+      gesture.current = null; // drop the stroke or erase that began with this press
+      setDraft(null);
+      const note: Note = { id: uid(), x: world[0] - 12, y: world[1] - 12, text: "", intent: "idea" };
+      update((b) => ({ ...b, notes: [...b.notes, note] }));
+      setSelectedId(note.id);
+      setFocusNoteId(note.id);
+    }, LONG_PRESS_MS);
+    press.current = { timer, x: e.clientX, y: e.clientY };
+    setRing({ x: e.clientX - r.left, y: e.clientY - r.top });
+  };
 
   const eraseAt = (p: Point) => {
     const g = gesture.current;
@@ -105,15 +143,34 @@ export function Board(props: Props) {
     update((b) => ({ ...b, strokes: b.strokes.filter((s) => !hitStroke(s, p, tol)) }), false);
   };
 
+  const beginPinch = () => {
+    const [a, b] = [...pointers.current.values()];
+    clearPress();
+    setDraft(null);
+    gesture.current = {
+      kind: "pinch",
+      cx: (a[0] + b[0]) / 2,
+      cy: (a[1] + b[1]) / 2,
+      dist: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1,
+    };
+  };
+
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button === 2) return;
-    // Keep focus where it is (a new note's textarea must keep it) and avoid text selection.
+    // Keep focus where it is (a new text box must keep it) and avoid text selection.
     e.preventDefault();
     viewport.current!.setPointerCapture(e.pointerId);
+    pointers.current.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pointers.current.size === 2) return beginPinch();
+    if (pointers.current.size > 2) return;
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    setSelectedId(null);
     const p = toWorld(e.clientX, e.clientY);
 
     if (panning || e.button === 1) {
       gesture.current = { kind: "pan", last: [e.clientX, e.clientY] };
+      if (e.button !== 1) startPress(e, p);
       return;
     }
     switch (tool) {
@@ -121,31 +178,53 @@ export function Board(props: Props) {
         const stroke: Stroke = { id: uid(), points: [p], color: props.color, width: props.width };
         gesture.current = { kind: "draw", stroke };
         setDraft(stroke);
+        startPress(e, p);
         break;
       }
       case "eraser":
         gesture.current = { kind: "erase", recorded: false };
         eraseAt(p);
+        startPress(e, p);
         break;
-      case "note":
-        // Notes are created by double-click (see onDoubleClick), not a single click.
-        setSelectedId(null);
-        (document.activeElement as HTMLElement | null)?.blur();
-        break;
-      case "select": {
-        const tol = 6 / camera.zoom;
-        const hit = [...board.strokes].reverse().find((s) => hitStroke(s, p, tol));
-        setSelectedId(hit?.id ?? null);
-        if (hit) gesture.current = { kind: "move-stroke", id: hit.id, last: p, recorded: false };
-        (document.activeElement as HTMLElement | null)?.blur();
+      case "text": {
+        const note: Note = { id: uid(), x: p[0], y: p[1], text: "", intent: "text" };
+        update((b) => ({ ...b, notes: [...b.notes, note] }));
+        setSelectedId(note.id);
+        setFocusNoteId(note.id);
+        props.setTool("pen");
         break;
       }
     }
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
+    if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, [e.clientX, e.clientY]);
+    if (press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > LONG_PRESS_SLOP) {
+      clearPress();
+    }
     const g = gesture.current;
     if (!g) return;
+
+    if (g.kind === "pinch") {
+      if (pointers.current.size < 2) return;
+      const [a, b] = [...pointers.current.values()];
+      const cx = (a[0] + b[0]) / 2;
+      const cy = (a[1] + b[1]) / 2;
+      const dist = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+      const r = viewport.current!.getBoundingClientRect();
+      const prev = { cx: g.cx, cy: g.cy, dist: g.dist };
+      g.cx = cx;
+      g.cy = cy;
+      g.dist = dist;
+      setCamera((c) => {
+        const zoom = clampZoom(c.zoom * (dist / prev.dist));
+        // The world point that was under the old centre ends up under the new one.
+        const wx = (prev.cx - r.left) / c.zoom + c.x;
+        const wy = (prev.cy - r.top) / c.zoom + c.y;
+        return { zoom, x: wx - (cx - r.left) / zoom, y: wy - (cy - r.top) / zoom };
+      });
+      return;
+    }
     if (g.kind === "pan") {
       const dx = e.clientX - g.last[0];
       const dy = e.clientY - g.last[1];
@@ -169,48 +248,38 @@ export function Board(props: Props) {
         checkpoint();
         g.recorded = true;
       }
-      if (g.kind === "move-stroke") {
-        update(
-          (b) => ({
-            ...b,
-            strokes: b.strokes.map((s) =>
-              s.id === g.id ? { ...s, points: s.points.map(([x, y]) => [x + dx, y + dy] as Point) } : s,
-            ),
-          }),
-          false,
-        );
-      } else {
-        update(
-          (b) => ({ ...b, notes: b.notes.map((n) => (n.id === g.id ? { ...n, x: n.x + dx, y: n.y + dy } : n)) }),
-          false,
-        );
-      }
+      update(
+        (b) => ({ ...b, notes: b.notes.map((n) => (n.id === g.id ? { ...n, x: n.x + dx, y: n.y + dy } : n)) }),
+        false,
+      );
     }
   };
 
-  // The text box only appears on a double-click on empty canvas.
-  const onDoubleClick = (e: React.MouseEvent) => {
-    if (tool !== "select" && tool !== "note") return;
-    if ((e.target as HTMLElement).closest(".note")) return;
-    const p = toWorld(e.clientX, e.clientY);
-    const note: Note = { id: uid(), x: p[0] - NOTE_WIDTH / 2, y: p[1] - 16, text: "", intent: props.noteIntent };
-    update((b) => ({ ...b, notes: [...b.notes, note] }));
-    setSelectedId(note.id);
-    setFocusNoteId(note.id);
-  };
-
-  const onPointerUp = () => {
+  const onPointerUp = (e: React.PointerEvent) => {
+    pointers.current.delete(e.pointerId);
+    clearPress();
     const g = gesture.current;
+    if (g?.kind === "pinch") {
+      if (pointers.current.size < 2) gesture.current = null;
+      return;
+    }
     gesture.current = null;
     if (g?.kind === "draw") {
       setDraft(null);
-      update((b) => ({ ...b, strokes: [...b.strokes, g.stroke] }));
+      // A press without movement is not a drawing (it is half of a double-click).
+      if (g.stroke.points.length >= 2) update((b) => ({ ...b, strokes: [...b.strokes, g.stroke] }));
     }
   };
 
+  const onDoubleClick = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest(".note")) return;
+    props.onToggleMode();
+  };
+
   const startNoteDrag = (e: React.PointerEvent, note: Note) => {
-    if (panning || e.button !== 0) return;
+    if (e.button !== 0) return;
     e.stopPropagation();
+    e.preventDefault();
     viewport.current!.setPointerCapture(e.pointerId);
     setSelectedId(note.id);
     gesture.current = { kind: "move-note", id: note.id, last: toWorld(e.clientX, e.clientY), recorded: false };
@@ -220,8 +289,7 @@ export function Board(props: Props) {
     ? gesture.current?.kind === "pan" ? "grabbing" : "grab"
     : tool === "pen" ? "crosshair"
     : tool === "eraser" ? "cell"
-    : tool === "note" ? "text"
-    : "default";
+    : "text";
 
   const design = board.design;
 
@@ -262,12 +330,7 @@ export function Board(props: Props) {
         )}
         <svg className="ink" width="1" height="1">
           {board.strokes.map((s) => (
-            <g key={s.id}>
-              {s.id === selectedId && (
-                <path d={strokePath(s.points)} stroke="#4f8cf7" strokeOpacity={0.35} strokeWidth={s.width + 10} />
-              )}
-              <path d={strokePath(s.points)} stroke={s.color} strokeWidth={s.width} />
-            </g>
+            <path key={s.id} d={strokePath(s.points)} stroke={s.color} strokeWidth={s.width} />
           ))}
           {draft && <path d={strokePath(draft.points)} stroke={draft.color} strokeWidth={draft.width} />}
         </svg>
@@ -286,9 +349,13 @@ export function Board(props: Props) {
               update((b) => ({ ...b, notes: b.notes.map((n) => (n.id === note.id ? { ...n, ...patch } : n)) }), record)
             }
             onDelete={() => update((b) => ({ ...b, notes: b.notes.filter((n) => n.id !== note.id) }))}
+            onEmptyBlur={() =>
+              update((b) => ({ ...b, notes: b.notes.filter((n) => n.id !== note.id || n.text.trim() || n.answer) }), false)
+            }
           />
         ))}
       </div>
+      {ring && <span className="press-ring" style={{ left: ring.x, top: ring.y }} />}
     </div>
   );
 }
@@ -304,11 +371,13 @@ interface NoteProps {
   onEditStart: () => void;
   onChange: (patch: Partial<Note>, record: boolean) => void;
   onDelete: () => void;
+  onEmptyBlur: () => void;
 }
 
-function NoteCard({ note, index, selected, autoFocus, onFocused, onDragStart, onSelect, onEditStart, onChange, onDelete }: NoteProps) {
+function NoteCard({ note, index, selected, autoFocus, onFocused, onDragStart, onSelect, onEditStart, onChange, onDelete, onEmptyBlur }: NoteProps) {
   const text = useRef<HTMLTextAreaElement>(null);
   const editing = useRef(false);
+  const isText = note.intent === "text";
 
   useLayoutEffect(() => {
     const t = text.current!;
@@ -323,12 +392,58 @@ function NoteCard({ note, index, selected, autoFocus, onFocused, onDragStart, on
     }
   }, [autoFocus, onFocused]);
 
-  const color = INTENT_COLOR[note.intent];
-  const placeholder =
-    note.intent === "question" ? "Ask the agent… e.g. what colour fits here?"
-    : note.intent === "change" ? "Tell the agent what to change… e.g. make this a circle"
-    : "Describe the idea…";
+  const field = (
+    <textarea
+      ref={text}
+      rows={1}
+      value={note.text}
+      placeholder={
+        isText ? "Type text…"
+        : note.intent === "question" ? "Ask the agent… e.g. what colour fits here?"
+        : note.intent === "change" ? "Tell the agent what to change… e.g. make this a circle"
+        : "Hint for the agent…"
+      }
+      onBlur={() => {
+        editing.current = false;
+        onEmptyBlur();
+      }}
+      onChange={(e) => {
+        // One undo step per editing session, taken on the first keystroke.
+        if (!editing.current) {
+          onEditStart();
+          editing.current = true;
+        }
+        onChange({ text: e.target.value }, false);
+      }}
+    />
+  );
 
+  if (isText) {
+    return (
+      <div
+        className={`note text-box${selected ? " selected" : ""}`}
+        style={{ left: note.x, top: note.y, width: NOTE_WIDTH }}
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          onSelect();
+        }}
+      >
+        <div className="text-bar">
+          <span className="grip" title="Drag to move" onPointerDown={onDragStart}>⠿</span>
+          <button
+            title="Delete text"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={onDelete}
+          >
+            ×
+          </button>
+        </div>
+        {field}
+      </div>
+    );
+  }
+
+  const color = INTENT_COLOR[note.intent];
   return (
     <div
       className={`note${selected ? " selected" : ""}`}
@@ -341,7 +456,7 @@ function NoteCard({ note, index, selected, autoFocus, onFocused, onDragStart, on
       <div className="note-head" style={{ background: color }} onPointerDown={onDragStart}>
         <span className="note-num">#{index}</span>
         <div className="note-intents">
-          {INTENTS.map((it) => (
+          {AGENT_INTENTS.map((it) => (
             <button
               key={it}
               className={it === note.intent ? "on" : ""}
@@ -362,21 +477,7 @@ function NoteCard({ note, index, selected, autoFocus, onFocused, onDragStart, on
           ×
         </button>
       </div>
-      <textarea
-        ref={text}
-        rows={1}
-        value={note.text}
-        placeholder={placeholder}
-        onBlur={() => (editing.current = false)}
-        onChange={(e) => {
-          // One undo step per editing session, taken on the first keystroke.
-          if (!editing.current) {
-            onEditStart();
-            editing.current = true;
-          }
-          onChange({ text: e.target.value }, false);
-        }}
-      />
+      {field}
       {note.answer && (
         <div className="note-answer">
           <strong>Agent:</strong> {note.answer}

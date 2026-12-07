@@ -3,6 +3,7 @@ import type { Note, Point, Rect, Stroke } from "./types";
 export const NOTE_WIDTH = 220;
 const LINE_HEIGHT = 18;
 const NOTE_PADDING = 40;
+const TEXT_PADDING = 22;
 
 let counter = 0;
 export const uid = () => `${Date.now().toString(36)}-${(counter++).toString(36)}`;
@@ -13,7 +14,7 @@ export function noteHeight(note: Note): number {
   const lines = note.text
     .split("\n")
     .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / charsPerLine)), 0);
-  return NOTE_PADDING + Math.max(1, lines) * LINE_HEIGHT;
+  return (note.intent === "text" ? TEXT_PADDING : NOTE_PADDING) + Math.max(1, lines) * LINE_HEIGHT;
 }
 
 export function strokeBounds(s: Stroke): Rect {

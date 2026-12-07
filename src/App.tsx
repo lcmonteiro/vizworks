@@ -1,19 +1,18 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { inArtifact, requestDesign } from "./agentClient";
-import { Board, type Camera } from "./Board";
+import { Board, MAX_ZOOM, MIN_ZOOM, type Camera } from "./Board";
 import { contentBounds, union } from "./geometry";
-import { download, INTENT_COLOR, INTENT_LABEL, snapshot } from "./snapshot";
-import type { NoteIntent, Tool } from "./types";
+import { download, snapshot } from "./snapshot";
+import type { Tool } from "./types";
 import { useBoard } from "./useBoard";
 
 const COLORS = ["#1f1f1f", "#e5484d", "#2f7df6", "#30a46c", "#f5a524"];
 const WIDTHS = [2, 4, 8];
 const TOOLS: { id: Tool; label: string; key: string; icon: string }[] = [
-  { id: "select", label: "Select / move", key: "v", icon: "↖" },
-  { id: "pen", label: "Draw", key: "p", icon: "✎" },
-  { id: "eraser", label: "Erase", key: "e", icon: "⌫" },
-  { id: "note", label: "Note type (then double-click the board)", key: "n", icon: "▤" },
-  { id: "pan", label: "Pan (or hold Space)", key: "h", icon: "✋" },
+  { id: "pen", label: "Pencil", key: "p", icon: "✎" },
+  { id: "eraser", label: "Eraser", key: "e", icon: "⌫" },
+  { id: "pan", label: "Move and zoom (or hold Space)", key: "h", icon: "✋" },
+  { id: "text", label: "Text box: click where it goes", key: "t", icon: "T" },
 ];
 
 type Status = { state: "idle" } | { state: "busy" } | { state: "error"; message: string };
@@ -23,30 +22,25 @@ export function App() {
   const [tool, setTool] = useState<Tool>("pen");
   const [color, setColor] = useState(COLORS[0]);
   const [width, setWidth] = useState(WIDTHS[1]);
-  const [noteIntent, setNoteIntent] = useState<NoteIntent>("idea");
   const [camera, setCameraState] = useState<Camera>({ x: 0, y: 0, zoom: 1 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showDesign, setShowDesign] = useState(true);
   const [designOpacity, setDesignOpacity] = useState(1);
-  const [brief, setBrief] = useState(() => {
-    try {
-      return localStorage.getItem("vizworks.brief") ?? "";
-    } catch {
-      return "";
-    }
-  });
   const [status, setStatus] = useState<Status>({ state: "idle" });
   // Just the whiteboard by default; the agent panel opens on demand.
   const [panelOpen, setPanelOpen] = useState(false);
   const setCamera = useCallback((fn: (c: Camera) => Camera) => setCameraState(fn), []);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem("vizworks.brief", brief);
-    } catch {
-      /* storage unavailable */
-    }
-  }, [brief]);
+  const [contextOpen, setContextOpen] = useState(false);
+  const setContext = (context: string) => update((b) => ({ ...b, context }), false);
+
+  // The drawing tool to return to when double-click leaves move/zoom.
+  const drawTool = useRef<Tool>("pen");
+  const chooseTool = useCallback((t: Tool) => {
+    if (t === "pen" || t === "eraser") drawTool.current = t;
+    setTool(t);
+  }, []);
+  const toggleMode = useCallback(() => setTool((t) => (t === "pan" ? drawTool.current : "pan")), []);
 
   const deleteSelected = useCallback(() => {
     if (!selectedId) return;
@@ -64,9 +58,21 @@ export function App() {
     const el = document.querySelector(".viewport");
     if (!r || !el) return setCameraState({ x: 0, y: 0, zoom: 1 });
     const { width: vw, height: vh } = el.getBoundingClientRect();
-    const zoom = Math.min(2, Math.max(0.2, Math.min(vw / r.w, vh / r.h)));
+    const zoom = Math.min(2, Math.max(MIN_ZOOM, Math.min(vw / r.w, vh / r.h)));
     setCameraState({ zoom, x: r.x + r.w / 2 - vw / zoom / 2, y: r.y + r.h / 2 - vh / zoom / 2 });
   }, [board]);
+
+  const zoomBy = useCallback((factor: number) => {
+    const el = document.querySelector(".viewport");
+    if (!el) return;
+    const { width: vw, height: vh } = el.getBoundingClientRect();
+    setCameraState((c) => {
+      const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, c.zoom * factor));
+      const wx = vw / 2 / c.zoom + c.x;
+      const wy = vh / 2 / c.zoom + c.y;
+      return { zoom, x: wx - vw / 2 / zoom, y: wy - vh / 2 / zoom };
+    });
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -86,22 +92,25 @@ export function App() {
         setSelectedId(null);
       } else if (!mod) {
         const match = TOOLS.find((x) => x.key === e.key.toLowerCase());
-        if (match) setTool(match.id);
+        if (match) chooseTool(match.id);
         if (e.key === "1") fit();
+        if (e.key === "+" || e.key === "=") zoomBy(1.25);
+        if (e.key === "-") zoomBy(0.8);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [undo, redo, deleteSelected, fit]);
+  }, [undo, redo, deleteSelected, fit, chooseTool, zoomBy]);
 
   const empty = board.strokes.length === 0 && board.notes.length === 0 && !board.design;
+  const hasContent = board.strokes.length > 0 || board.notes.length > 0;
 
   const generate = async () => {
     const snap = await snapshot(board);
     if (!snap) return;
     setStatus({ state: "busy" });
     try {
-      const data = await requestDesign({ ...snap.request, brief }, snap.canvas);
+      const data = await requestDesign({ ...snap.request, brief: board.context }, snap.canvas);
       const answers = new Map((data.answers ?? []).map((a) => [a.n, a.answer]));
       update((b) => ({
         ...b,
@@ -132,10 +141,10 @@ export function App() {
     const { image: _image, ...rest } = snap.request;
     if (inArtifact) {
       // Downloads are blocked inside an artifact: copy the brief instead.
-      return copy("brief", JSON.stringify({ brief, ...rest }, null, 2));
+      return copy("brief", JSON.stringify({ brief: board.context, ...rest }, null, 2));
     }
     download("vizworks-sketch.png", snap.canvas.toDataURL("image/png"));
-    const json = JSON.stringify({ brief, ...rest, image: "vizworks-sketch.png" }, null, 2);
+    const json = JSON.stringify({ brief: board.context, ...rest, image: "vizworks-sketch.png" }, null, 2);
     download("vizworks-brief.json", URL.createObjectURL(new Blob([json], { type: "application/json" })));
   };
 
@@ -150,10 +159,10 @@ export function App() {
         update={update}
         checkpoint={checkpoint}
         tool={tool}
-        setTool={setTool}
+        setTool={chooseTool}
+        onToggleMode={toggleMode}
         color={color}
         width={width}
-        noteIntent={noteIntent}
         camera={camera}
         setCamera={setCamera}
         selectedId={selectedId}
@@ -168,35 +177,21 @@ export function App() {
             key={t.id}
             className={tool === t.id ? "on" : ""}
             title={`${t.label} (${t.key.toUpperCase()})`}
-            onClick={() => setTool(t.id)}
+            onClick={() => chooseTool(t.id)}
           >
             {t.icon}
           </button>
         ))}
-        <span className="sep" />
-        {tool === "note" ? (
-          (["idea", "change", "question"] as NoteIntent[]).map((it) => (
-            <button
-              key={it}
-              className={`chip${noteIntent === it ? " on" : ""}`}
-              style={{ ["--chip" as string]: INTENT_COLOR[it] }}
-              onClick={() => setNoteIntent(it)}
-            >
-              {INTENT_LABEL[it]}
-            </button>
-          ))
-        ) : (
+        {tool === "pen" && (
           <>
+            <span className="sep" />
             {COLORS.map((c) => (
               <button
                 key={c}
                 className={`swatch${color === c ? " on" : ""}`}
                 style={{ background: c }}
                 title={c}
-                onClick={() => {
-                  setColor(c);
-                  if (tool !== "pen") setTool("pen");
-                }}
+                onClick={() => setColor(c)}
               />
             ))}
             <span className="sep" />
@@ -205,10 +200,7 @@ export function App() {
                 key={w}
                 className={`width${width === w ? " on" : ""}`}
                 title={`Line ${w}px`}
-                onClick={() => {
-                  setWidth(w);
-                  if (tool !== "pen") setTool("pen");
-                }}
+                onClick={() => setWidth(w)}
               >
                 <span style={{ width: w + 2, height: w + 2 }} />
               </button>
@@ -216,13 +208,17 @@ export function App() {
           </>
         )}
         <span className="sep" />
+        <button title="Zoom out (-)" onClick={() => zoomBy(0.8)}>−</button>
+        <span className="zoom" title="Zoom">{Math.round(camera.zoom * 100)}%</span>
+        <button title="Zoom in (+)" onClick={() => zoomBy(1.25)}>+</button>
+        <button title="Fit to drawing (1)" onClick={fit}>⤢</button>
+        <span className="sep" />
         <button title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>↶</button>
         <button title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}>↷</button>
-        <button title="Fit to content (1)" onClick={fit}>⤢</button>
         <button
           title="Clear board"
           disabled={empty}
-          onClick={() => update(() => ({ strokes: [], notes: [], design: null }))}
+          onClick={() => update((b) => ({ context: b.context, strokes: [], notes: [], design: null }))}
         >
           🗑
         </button>
@@ -230,12 +226,12 @@ export function App() {
         <button
           className="generate"
           title="Ask the agent to design from your sketch and notes"
-          disabled={status.state === "busy" || (board.strokes.length === 0 && board.notes.length === 0)}
+          disabled={status.state === "busy" || !hasContent}
           onClick={generate}
         >
           {status.state === "busy" ? "Designing…" : board.design ? "Update design" : "Generate design"}
         </button>
-        <button className={panelOpen ? "on" : ""} title="Agent panel: brief, design, export" onClick={() => setPanelOpen((o) => !o)}>
+        <button className={panelOpen ? "on" : ""} title="Design, answers and export" onClick={() => setPanelOpen((o) => !o)}>
           ☰
         </button>
       </div>
@@ -247,13 +243,27 @@ export function App() {
       )}
       {status.state === "busy" && <div className="toast">Claude is thinking. This can take a minute or two.</div>}
 
+      <div className="context">
+        <button className={board.context.trim() ? "filled" : ""} onClick={() => setContextOpen((o) => !o)}>
+          Board context{board.context.trim() ? " •" : ""}
+        </button>
+        {contextOpen && (
+          <textarea
+            autoFocus
+            rows={4}
+            value={board.context}
+            placeholder="What is this board about? e.g. A landing page for a coffee shop, warm and minimal, for people in a hurry."
+            onChange={(e) => setContext(e.target.value)}
+          />
+        )}
+      </div>
+
       {empty && (
         <div className="hint">
           <h1>Sketch it, then ask for it</h1>
           <p>
-            Draw rough shapes with the pen. <b>Double-click</b> the board to add a note next to them. Mark a note as an <b>Idea</b>, a{" "}
-            <b>Change</b> (“make this a circle”) or an <b>Ask</b> (“what colour fits?”). Then press{" "}
-            <b>Generate design</b> and the agent turns it into a polished version.
+            Draw with the pencil. <b>Double-click</b> switches between pencil and move/zoom. Pick <b>T</b> and click to place text.{" "}
+            <b>Hold</b> a spot to leave a note for the agent (Idea, Change or Ask). Then press <b>Generate design</b>.
           </p>
         </div>
       )}
@@ -264,18 +274,9 @@ export function App() {
           <h2>Agent</h2>
           <button title="Close panel" onClick={() => setPanelOpen(false)}>×</button>
         </div>
-        <label className="field">
-          <span>What are you designing?</span>
-          <textarea
-            rows={3}
-            value={brief}
-            placeholder="e.g. A landing page for a coffee shop, warm and minimal"
-            onChange={(e) => setBrief(e.target.value)}
-          />
-        </label>
         <button
           className="primary"
-          disabled={status.state === "busy" || (board.strokes.length === 0 && board.notes.length === 0)}
+          disabled={status.state === "busy" || !hasContent}
           onClick={generate}
         >
           {status.state === "busy" ? "Designing…" : board.design ? "Update design" : "Generate design"}

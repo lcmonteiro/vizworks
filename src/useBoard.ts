@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Board } from "./types";
 
 const STORAGE_KEY = "vizworks.board.v1";
-const EMPTY: Board = { strokes: [], notes: [], design: null };
+const EMPTY: Board = { context: "", strokes: [], notes: [], design: null };
 const LIMIT = 200;
 
 function load(): Board {

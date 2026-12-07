@@ -7,8 +7,12 @@ export interface Stroke {
   width: number;
 }
 
-/** What a note means to the agent. */
-export type NoteIntent = "idea" | "change" | "question";
+/**
+ * What a text item means to the agent. "text" is a text box on the drawing
+ * (wording that belongs in the design); the others are notes addressed to
+ * the agent.
+ */
+export type NoteIntent = "text" | "idea" | "change" | "question";
 
 export interface Note {
   id: string;
@@ -36,12 +40,14 @@ export interface Design {
 }
 
 export interface Board {
+  /** General context for the whole board, written by the person. */
+  context: string;
   strokes: Stroke[];
   notes: Note[];
   design: Design | null;
 }
 
-export type Tool = "select" | "pen" | "eraser" | "note" | "pan";
+export type Tool = "pen" | "eraser" | "pan" | "text";
 
 /** What the browser sends to the agent server. */
 export interface DesignRequest {
@@ -50,6 +56,7 @@ export interface DesignRequest {
   width: number;
   height: number;
   notes: { n: number; intent: NoteIntent; text: string; x: number; y: number }[];
+  /** The board's general context text. */
   brief: string;
   /** The design being iterated on, and where it sits in the sketch image (image pixels). */
   previous: { svg: string; x: number; y: number; w: number; h: number } | null;

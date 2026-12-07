@@ -2,12 +2,14 @@ import { contentBounds, NOTE_WIDTH, noteHeight, union } from "./geometry";
 import type { Board, DesignRequest, NoteIntent, Rect } from "./types";
 
 export const INTENT_LABEL: Record<NoteIntent, string> = {
+  text: "Text",
   idea: "Idea",
   change: "Change",
   question: "Ask",
 };
 
 export const INTENT_COLOR: Record<NoteIntent, string> = {
+  text: "#8a8a85",
   idea: "#f5c542",
   change: "#4f8cf7",
   question: "#e0569b",
@@ -90,6 +92,26 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
     const n = i + 1;
     const h = noteHeight(note);
     const color = INTENT_COLOR[note.intent];
+    if (note.intent === "text") {
+      // A plain text box: dashed outline, dark text, tiny number for reference.
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = "#b5b3ac";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(note.x, note.y, NOTE_WIDTH, h, 6);
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = "#8a8a85";
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.fillText(`#${n}`, note.x, note.y - 4);
+      ctx.fillStyle = "#222";
+      ctx.font = "14px system-ui, sans-serif";
+      wrap(ctx, note.text, NOTE_WIDTH - 16).forEach((line, li) =>
+        ctx.fillText(line, note.x + 8, note.y + 20 + li * 18),
+      );
+      return { n, intent: note.intent, text: note.text, x: Math.round((note.x - rect.x) * scale), y: Math.round((note.y - rect.y) * scale) };
+    }
     ctx.fillStyle = "#fffdf5";
     ctx.strokeStyle = color;
     ctx.lineWidth = 3;
