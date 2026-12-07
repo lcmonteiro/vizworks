@@ -36,6 +36,8 @@ export function App() {
     }
   });
   const [status, setStatus] = useState<Status>({ state: "idle" });
+  // Just the whiteboard by default; the agent panel opens on demand.
+  const [panelOpen, setPanelOpen] = useState(false);
   const setCamera = useCallback((fn: (c: Camera) => Camera) => setCameraState(fn), []);
 
   useEffect(() => {
@@ -224,7 +226,26 @@ export function App() {
         >
           🗑
         </button>
+        <span className="sep" />
+        <button
+          className="generate"
+          title="Ask the agent to design from your sketch and notes"
+          disabled={status.state === "busy" || (board.strokes.length === 0 && board.notes.length === 0)}
+          onClick={generate}
+        >
+          {status.state === "busy" ? "Designing…" : board.design ? "Update design" : "Generate design"}
+        </button>
+        <button className={panelOpen ? "on" : ""} title="Agent panel: brief, design, export" onClick={() => setPanelOpen((o) => !o)}>
+          ☰
+        </button>
       </div>
+
+      {status.state === "error" && (
+        <div className="toast error" onClick={() => setStatus({ state: "idle" })}>
+          {status.message}
+        </div>
+      )}
+      {status.state === "busy" && <div className="toast">Claude is thinking. This can take a minute or two.</div>}
 
       {empty && (
         <div className="hint">
@@ -237,8 +258,12 @@ export function App() {
         </div>
       )}
 
+      {panelOpen && (
       <aside className="panel">
-        <h2>Agent</h2>
+        <div className="panel-head">
+          <h2>Agent</h2>
+          <button title="Close panel" onClick={() => setPanelOpen(false)}>×</button>
+        </div>
         <label className="field">
           <span>What are you designing?</span>
           <textarea
@@ -255,8 +280,6 @@ export function App() {
         >
           {status.state === "busy" ? "Designing…" : board.design ? "Update design" : "Generate design"}
         </button>
-        {status.state === "busy" && <p className="muted">Claude is thinking. This can take a minute or two.</p>}
-        {status.state === "error" && <p className="error">{status.message}</p>}
 
         {board.design && (
           <section>
@@ -334,6 +357,7 @@ export function App() {
           </button>
         </section>
       </aside>
+      )}
     </div>
   );
 }

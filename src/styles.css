@@ -57,8 +57,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 }
 
 .toolbar {
-  position: absolute; left: 50%; top: 12px; transform: translateX(-50%);
-  margin-left: -170px;
+  position: absolute; left: 0; right: 0; top: 12px; margin: 0 auto; width: max-content;
   display: flex; align-items: center; gap: 4px; padding: 6px;
   background: #fff; border-radius: 12px; box-shadow: 0 2px 12px #00000022;
   z-index: 2;
@@ -79,7 +78,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .toolbar .chip.on { background: var(--chip); color: #fff; }
 
 .hint {
-  position: absolute; left: calc(50% - 170px); top: 50%; transform: translate(-50%, -50%);
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   max-width: 440px; text-align: center; color: #6b6a66; pointer-events: none;
 }
 .hint h1 { font-size: 22px; color: #1f1f1f; margin: 0 0 8px; }
@@ -113,3 +112,17 @@ button:disabled { opacity: 0.4; cursor: default; }
 .panel .error { color: #c62828; background: #fdecea; padding: 8px; border-radius: 8px; margin: 0; }
 .answers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .answers i { color: #6b6a66; }
+
+.toolbar button.generate {
+  padding: 0 14px; font-size: 14px; font-weight: 600; background: #1f1f1f; color: #fff;
+}
+.toolbar button.generate:hover:not(:disabled) { background: #333; }
+.toast {
+  position: absolute; left: 50%; top: 70px; transform: translateX(-50%); z-index: 2;
+  background: #1f1f1f; color: #fff; padding: 8px 14px; border-radius: 10px;
+  font-size: 14px; box-shadow: 0 2px 12px #00000033; max-width: min(520px, 90vw);
+}
+.toast.error { background: #c62828; cursor: pointer; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; }
+.panel-head button { border: 0 !important; font-size: 20px; line-height: 1; padding: 2px 8px !important; }
+.toolbar { max-width: calc(100% - 24px); flex-wrap: wrap; justify-content: center; }
