@@ -2,8 +2,11 @@ import type { Note, Point, Rect, Stroke } from "./types";
 
 export const NOTE_WIDTH = 220;
 const LINE_HEIGHT = 18;
-const NOTE_PADDING = 40;
 const TEXT_PADDING = 22;
+/** Space the tail of a hint bubble takes between the bubble and its pointed spot. */
+export const TAIL = 12;
+/** How far the bubble sticks out to the left of the spot it points at. */
+export const BUBBLE_LEFT = 20;
 
 let counter = 0;
 export const uid = () => `${Date.now().toString(36)}-${(counter++).toString(36)}`;
@@ -14,7 +17,7 @@ export function noteHeight(note: Note): number {
   const lines = note.text
     .split("\n")
     .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / charsPerLine)), 0);
-  return (note.intent === "text" ? TEXT_PADDING : NOTE_PADDING) + Math.max(1, lines) * LINE_HEIGHT;
+  return TEXT_PADDING + Math.max(1, lines) * LINE_HEIGHT;
 }
 
 export function strokeBounds(s: Stroke): Rect {
@@ -33,10 +36,19 @@ export function union(a: Rect | null, b: Rect): Rect {
   return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
 }
 
+/** The box a note covers on the board, tail included. */
+export function noteRect(note: Note): Rect {
+  const h = noteHeight(note);
+  if (note.intent === "hint") {
+    return { x: note.x - BUBBLE_LEFT, y: note.y - h - TAIL, w: NOTE_WIDTH, h: h + TAIL };
+  }
+  return { x: note.x, y: note.y, w: NOTE_WIDTH, h };
+}
+
 export function contentBounds(strokes: Stroke[], notes: Note[], margin = 24): Rect | null {
   let r: Rect | null = null;
   for (const s of strokes) r = union(r, strokeBounds(s));
-  for (const n of notes) r = union(r, { x: n.x, y: n.y, w: NOTE_WIDTH, h: noteHeight(n) });
+  for (const n of notes) r = union(r, noteRect(n));
   if (!r) return null;
   return { x: r.x - margin, y: r.y - margin, w: r.w + 2 * margin, h: r.h + 2 * margin };
 }

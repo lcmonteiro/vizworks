@@ -164,4 +164,24 @@ button:disabled { opacity: 0.4; cursor: default; }
   100% { opacity: 0.9; transform: scale(0.6); }
 }
 @media (prefers-reduced-motion: reduce) { .press-ring { animation: none; opacity: 0.6; } }
-@media (max-width: 900px) { .context { top: auto; bottom: 12px; } }
+@media (max-width: 1280px) { .context { top: auto; bottom: 12px; } }
+
+/* Hint bubble: sits above the spot it points at; the tail ends on the pin. */
+.pin {
+  position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
+  background: #e0569b; box-shadow: 0 0 0 2px #fff; pointer-events: none;
+}
+.note.hint-bubble {
+  transform: translateY(-100%);
+  background: #fff8fb; border: 2px solid #e0569b; border-radius: 12px; overflow: visible;
+}
+.note.hint-bubble::after {
+  content: ""; position: absolute; left: 20px; bottom: -14px; width: 18px; height: 14px;
+  background: #e0569b; clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.note.hint-bubble::before {
+  content: ""; position: absolute; left: 23px; bottom: -9px; width: 12px; height: 11px; z-index: 1;
+  background: #fff8fb; clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.note.hint-bubble.selected { box-shadow: 0 0 0 3px #e0569b44; }
+.note.hint-bubble textarea { padding: 6px 10px 8px; }

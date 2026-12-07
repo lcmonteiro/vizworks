@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { hitStroke, NOTE_WIDTH, strokePath, uid } from "./geometry";
-import { INTENT_COLOR, INTENT_LABEL } from "./snapshot";
-import type { Board as BoardData, Note, NoteIntent, Point, Stroke, Tool } from "./types";
+import { BUBBLE_LEFT, hitStroke, NOTE_WIDTH, strokePath, TAIL, uid } from "./geometry";
+import type { Board as BoardData, Note, Point, Stroke, Tool } from "./types";
 
 export interface Camera {
   x: number;
@@ -39,8 +38,6 @@ type Gesture =
   | { kind: "pan"; last: Point }
   | { kind: "pinch"; cx: number; cy: number; dist: number }
   | { kind: "move-note"; id: string; last: Point; recorded: boolean };
-
-const AGENT_INTENTS: NoteIntent[] = ["idea", "change", "question"];
 
 const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 
@@ -112,7 +109,7 @@ export function Board(props: Props) {
     setRing(null);
   }
 
-  /** Hold still for a moment and a note for the agent appears there. */
+  /** Hold still for a moment and a hint bubble for the agent appears, pointing there. */
   const startPress = (e: React.PointerEvent, world: Point) => {
     clearPress();
     const r = viewport.current!.getBoundingClientRect();
@@ -121,7 +118,7 @@ export function Board(props: Props) {
       setRing(null);
       gesture.current = null; // drop the stroke or erase that began with this press
       setDraft(null);
-      const note: Note = { id: uid(), x: world[0] - 12, y: world[1] - 12, text: "", intent: "idea" };
+      const note: Note = { id: uid(), x: world[0], y: world[1], text: "", intent: "hint" };
       update((b) => ({ ...b, notes: [...b.notes, note] }));
       setSelectedId(note.id);
       setFocusNoteId(note.id);
@@ -334,11 +331,10 @@ export function Board(props: Props) {
           ))}
           {draft && <path d={strokePath(draft.points)} stroke={draft.color} strokeWidth={draft.width} />}
         </svg>
-        {board.notes.map((note, i) => (
+        {board.notes.map((note) => (
           <NoteCard
             key={note.id}
             note={note}
-            index={i + 1}
             selected={note.id === selectedId}
             autoFocus={note.id === focusNoteId}
             onFocused={() => setFocusNoteId(null)}
@@ -362,7 +358,6 @@ export function Board(props: Props) {
 
 interface NoteProps {
   note: Note;
-  index: number;
   selected: boolean;
   autoFocus: boolean;
   onFocused: () => void;
@@ -374,7 +369,7 @@ interface NoteProps {
   onEmptyBlur: () => void;
 }
 
-function NoteCard({ note, index, selected, autoFocus, onFocused, onDragStart, onSelect, onEditStart, onChange, onDelete, onEmptyBlur }: NoteProps) {
+function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, onSelect, onEditStart, onChange, onDelete, onEmptyBlur }: NoteProps) {
   const text = useRef<HTMLTextAreaElement>(null);
   const editing = useRef(false);
   const isText = note.intent === "text";
@@ -398,10 +393,7 @@ function NoteCard({ note, index, selected, autoFocus, onFocused, onDragStart, on
       rows={1}
       value={note.text}
       placeholder={
-        isText ? "Type text…"
-        : note.intent === "question" ? "Ask the agent… e.g. what colour fits here?"
-        : note.intent === "change" ? "Tell the agent what to change… e.g. make this a circle"
-        : "Hint for the agent…"
+        isText ? "Type text…" : "Hint for the agent about this spot… e.g. make this a circle"
       }
       onBlur={() => {
         editing.current = false;
@@ -443,46 +435,31 @@ function NoteCard({ note, index, selected, autoFocus, onFocused, onDragStart, on
     );
   }
 
-  const color = INTENT_COLOR[note.intent];
+  // A hint: a speech bubble above the spot it points at, tail down to the pin.
   return (
-    <div
-      className={`note${selected ? " selected" : ""}`}
-      style={{ left: note.x, top: note.y, width: NOTE_WIDTH, borderColor: color }}
-      onPointerDown={(e) => {
-        e.stopPropagation();
-        onSelect();
-      }}
-    >
-      <div className="note-head" style={{ background: color }} onPointerDown={onDragStart}>
-        <span className="note-num">#{index}</span>
-        <div className="note-intents">
-          {AGENT_INTENTS.map((it) => (
-            <button
-              key={it}
-              className={it === note.intent ? "on" : ""}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => onChange({ intent: it }, true)}
-              title={`Mark as ${INTENT_LABEL[it]}`}
-            >
-              {INTENT_LABEL[it]}
-            </button>
-          ))}
+    <>
+      <span className="pin" style={{ left: note.x, top: note.y }} />
+      <div
+        className={`note hint-bubble${selected ? " selected" : ""}`}
+        style={{ left: note.x - BUBBLE_LEFT, top: note.y - TAIL, width: NOTE_WIDTH }}
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          onSelect();
+        }}
+      >
+        <div className="text-bar">
+          <span className="grip" title="Drag to move" onPointerDown={onDragStart}>⠿</span>
+          <button title="Delete hint" onPointerDown={(e) => e.stopPropagation()} onClick={onDelete}>
+            ×
+          </button>
         </div>
-        <button
-          className="note-del"
-          title="Delete note"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={onDelete}
-        >
-          ×
-        </button>
+        {field}
+        {note.answer && (
+          <div className="note-answer">
+            <strong>Agent:</strong> {note.answer}
+          </div>
+        )}
       </div>
-      {field}
-      {note.answer && (
-        <div className="note-answer">
-          <strong>Agent:</strong> {note.answer}
-        </div>
-      )}
-    </div>
+    </>
   );
 }

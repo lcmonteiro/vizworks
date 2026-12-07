@@ -8,7 +8,12 @@ const LIMIT = 200;
 function load(): Board {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return { ...EMPTY, ...(JSON.parse(raw) as Board) };
+    if (raw) {
+      const saved = JSON.parse(raw) as Board;
+      // Older boards had Idea / Change / Ask notes: they are all hints now.
+      const notes = (saved.notes ?? []).map((n) => ({ ...n, intent: n.intent === "text" ? "text" : "hint" }) as Board["notes"][number]);
+      return { ...EMPTY, ...saved, notes };
+    }
   } catch {
     /* corrupted storage: start fresh */
   }

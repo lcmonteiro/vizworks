@@ -8,19 +8,21 @@ export interface Stroke {
 }
 
 /**
- * What a text item means to the agent. "text" is a text box on the drawing
- * (wording that belongs in the design); the others are notes addressed to
- * the agent.
+ * "text" is a text box on the drawing (wording that belongs in the design).
+ * "hint" is a speech bubble addressed to the agent; its tail points at the
+ * spot (x, y) the hint is about. No categories: a hint can be an
+ * instruction, a question or a suggestion.
  */
-export type NoteIntent = "text" | "idea" | "change" | "question";
+export type NoteIntent = "text" | "hint";
 
 export interface Note {
   id: string;
+  /** A text box: its top-left corner. A hint: the spot its tail points at. */
   x: number;
   y: number;
   text: string;
   intent: NoteIntent;
-  /** The agent's reply to this note, from the last generation. */
+  /** The agent's reply to this hint, from the last generation. */
   answer?: string;
 }
 

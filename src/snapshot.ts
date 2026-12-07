@@ -1,19 +1,7 @@
-import { contentBounds, NOTE_WIDTH, noteHeight, union } from "./geometry";
-import type { Board, DesignRequest, NoteIntent, Rect } from "./types";
+import { BUBBLE_LEFT, contentBounds, NOTE_WIDTH, noteHeight, TAIL, union } from "./geometry";
+import type { Board, DesignRequest, Rect } from "./types";
 
-export const INTENT_LABEL: Record<NoteIntent, string> = {
-  text: "Text",
-  idea: "Idea",
-  change: "Change",
-  question: "Ask",
-};
-
-export const INTENT_COLOR: Record<NoteIntent, string> = {
-  text: "#8a8a85",
-  idea: "#f5c542",
-  change: "#4f8cf7",
-  question: "#e0569b",
-};
+export const HINT_COLOR = "#e0569b";
 
 /** Largest side we send to the model; bigger images are downscaled by the API anyway. */
 const MAX_SIDE = 1568;
@@ -91,7 +79,6 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
   const notes = board.notes.map((note, i) => {
     const n = i + 1;
     const h = noteHeight(note);
-    const color = INTENT_COLOR[note.intent];
     if (note.intent === "text") {
       // A plain text box: dashed outline, dark text, tiny number for reference.
       ctx.save();
@@ -110,23 +97,38 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
       wrap(ctx, note.text, NOTE_WIDTH - 16).forEach((line, li) =>
         ctx.fillText(line, note.x + 8, note.y + 20 + li * 18),
       );
-      return { n, intent: note.intent, text: note.text, x: Math.round((note.x - rect.x) * scale), y: Math.round((note.y - rect.y) * scale) };
+    } else {
+      // A speech bubble whose tail tip is the spot the hint is about.
+      const bx = note.x - BUBBLE_LEFT;
+      const by = note.y - TAIL - h;
+      ctx.fillStyle = "#fff8fb";
+      ctx.strokeStyle = HINT_COLOR;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, NOTE_WIDTH, h, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(bx + 8, by + h);
+      ctx.lineTo(note.x, note.y);
+      ctx.lineTo(bx + 32, by + h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fff8fb";
+      ctx.fillRect(bx + 10, by + h - 2, 20, 4); // hide the bubble outline under the tail
+      ctx.fillStyle = HINT_COLOR;
+      ctx.beginPath();
+      ctx.arc(note.x, note.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.fillText(`#${n}`, bx + 10, by + 15);
+      ctx.fillStyle = "#222";
+      ctx.font = "14px system-ui, sans-serif";
+      wrap(ctx, note.text, NOTE_WIDTH - 20).forEach((line, li) =>
+        ctx.fillText(line, bx + 10, by + 32 + li * 18),
+      );
     }
-    ctx.fillStyle = "#fffdf5";
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(note.x, note.y, NOTE_WIDTH, h, 8);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = color;
-    ctx.font = "bold 13px system-ui, sans-serif";
-    ctx.fillText(`#${n} ${INTENT_LABEL[note.intent].toUpperCase()}`, note.x + 10, note.y + 20);
-    ctx.fillStyle = "#222";
-    ctx.font = "14px system-ui, sans-serif";
-    wrap(ctx, note.text, NOTE_WIDTH - 20).forEach((line, li) =>
-      ctx.fillText(line, note.x + 10, note.y + 40 + li * 18),
-    );
     return {
       n,
       intent: note.intent,

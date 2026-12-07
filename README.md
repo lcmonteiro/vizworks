@@ -8,10 +8,10 @@ A sketch-and-prompt whiteboard. Draw rough shapes, drop notes next to them, and 
 - **Pencil and eraser:** draw rough shapes; erase strokes by touching them.
 - **Move and zoom:** drag to move the board; wheel, Ctrl + wheel, pinch, or the + / − buttons to zoom; **Fit to drawing** frames everything.
 - **Text box:** pick the **T** tool and click where it goes. This is wording that belongs in the design.
-- **Notes for the agent:** hold a spot (long press) to leave a note there, marked **Idea**, **Change** ("make this a circle") or **Ask** ("what colour fits?").
+- **Hints for the agent:** hold a spot (long press) and a speech bubble appears with its tail pointing at that spot. Write anything about it: an instruction ("make this a circle"), a question ("what colour fits?"), a suggestion. No categories.
 - **Double-click** the board to switch between the pencil and move/zoom.
 
-The agent's answers appear under each note and in the side panel.
+The agent's answers to hints appear in the bubble and in the side panel.
 
 ## The loop
 
@@ -43,7 +43,7 @@ The model defaults to `claude-opus-5-5`; set `VIZWORKS_MODEL` to use another. Cr
 |---|---|
 | P / E / H / T | Pencil / eraser / move and zoom / text box |
 | Double-click | Toggle pencil and move/zoom |
-| Long press | Note for the agent |
+| Long press | Hint bubble for the agent, pointing at that spot |
 | Wheel, Ctrl + wheel, pinch | Scroll, zoom |
 | + / − / 1 | Zoom in / zoom out / fit to drawing |
 | Space (held) | Move |

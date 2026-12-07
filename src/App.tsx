@@ -263,7 +263,7 @@ export function App() {
           <h1>Sketch it, then ask for it</h1>
           <p>
             Draw with the pencil. <b>Double-click</b> switches between pencil and move/zoom. Pick <b>T</b> and click to place text.{" "}
-            <b>Hold</b> a spot to leave a note for the agent (Idea, Change or Ask). Then press <b>Generate design</b>.
+            <b>Hold</b> a spot to leave a hint bubble for the agent there (an instruction, a question, anything). Then press <b>Generate design</b>.
           </p>
         </div>
       )}
