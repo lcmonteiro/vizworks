@@ -277,13 +277,6 @@ export function App() {
           <h2>Agent</h2>
           <button title="Close panel" onClick={() => setPanelOpen(false)}>×</button>
         </div>
-        <button
-          className="primary"
-          disabled={status.state === "busy" || !hasContent}
-          onClick={generate}
-        >
-          {status.state === "busy" ? "Designing…" : board.design ? "Update design" : "Generate design"}
-        </button>
 
         {board.design && (
           <section>
