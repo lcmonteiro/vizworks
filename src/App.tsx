@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
+import { inArtifact, requestDesign } from "./agentClient";
 import { Board, type Camera } from "./Board";
 import { contentBounds, union } from "./geometry";
 import { download, INTENT_COLOR, INTENT_LABEL, snapshot } from "./snapshot";
-import type { DesignResponse, NoteIntent, Tool } from "./types";
+import type { NoteIntent, Tool } from "./types";
 import { useBoard } from "./useBoard";
 
 const COLORS = ["#1f1f1f", "#e5484d", "#2f7df6", "#30a46c", "#f5a524"];
@@ -27,11 +28,23 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showDesign, setShowDesign] = useState(true);
   const [designOpacity, setDesignOpacity] = useState(1);
-  const [brief, setBrief] = useState(() => localStorage.getItem("vizworks.brief") ?? "");
+  const [brief, setBrief] = useState(() => {
+    try {
+      return localStorage.getItem("vizworks.brief") ?? "";
+    } catch {
+      return "";
+    }
+  });
   const [status, setStatus] = useState<Status>({ state: "idle" });
   const setCamera = useCallback((fn: (c: Camera) => Camera) => setCameraState(fn), []);
 
-  useEffect(() => localStorage.setItem("vizworks.brief", brief), [brief]);
+  useEffect(() => {
+    try {
+      localStorage.setItem("vizworks.brief", brief);
+    } catch {
+      /* storage unavailable */
+    }
+  }, [brief]);
 
   const deleteSelected = useCallback(() => {
     if (!selectedId) return;
@@ -86,33 +99,40 @@ export function App() {
     if (!snap) return;
     setStatus({ state: "busy" });
     try {
-      const res = await fetch("/api/design", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...snap.request, brief }),
-      });
-      const data = (await res.json().catch(() => ({}))) as Partial<DesignResponse> & { error?: string };
-      if (!res.ok || !data.svg) throw new Error(data.error ?? `Server returned ${res.status}.`);
+      const data = await requestDesign({ ...snap.request, brief }, snap.canvas);
       const answers = new Map((data.answers ?? []).map((a) => [a.n, a.answer]));
       update((b) => ({
         ...b,
-        design: { svg: data.svg!, summary: data.summary ?? "", rect: snap.rect, createdAt: Date.now() },
+        design: { svg: data.svg, summary: data.summary ?? "", rect: snap.rect, createdAt: Date.now() },
         notes: b.notes.map((n, i) => ({ ...n, answer: answers.get(i + 1) })),
       }));
       setShowDesign(true);
       setStatus({ state: "idle" });
     } catch (err) {
-      const message =
-        err instanceof TypeError ? "Can't reach the agent server. Is `npm run dev` running?" : (err as Error).message;
-      setStatus({ state: "error", message });
+      setStatus({ state: "error", message: (err as Error).message });
+    }
+  };
+
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = async (what: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(what);
+      setTimeout(() => setCopied(null), 1500);
+    } catch {
+      setStatus({ state: "error", message: "Copying was blocked by the browser." });
     }
   };
 
   const exportBrief = async () => {
     const snap = await snapshot(board);
     if (!snap) return;
-    download("vizworks-sketch.png", snap.canvas.toDataURL("image/png"));
     const { image: _image, ...rest } = snap.request;
+    if (inArtifact) {
+      // Downloads are blocked inside an artifact: copy the brief instead.
+      return copy("brief", JSON.stringify({ brief, ...rest }, null, 2));
+    }
+    download("vizworks-sketch.png", snap.canvas.toDataURL("image/png"));
     const json = JSON.stringify({ brief, ...rest, image: "vizworks-sketch.png" }, null, 2);
     download("vizworks-brief.json", URL.createObjectURL(new Blob([json], { type: "application/json" })));
   };
@@ -235,7 +255,7 @@ export function App() {
         >
           {status.state === "busy" ? "Designing…" : board.design ? "Update design" : "Generate design"}
         </button>
-        {status.state === "busy" && <p className="muted">This can take a minute for a detailed sketch.</p>}
+        {status.state === "busy" && <p className="muted">Claude is thinking. This can take a minute or two.</p>}
         {status.state === "error" && <p className="error">{status.message}</p>}
 
         {board.design && (
@@ -263,16 +283,20 @@ export function App() {
               />
             </label>
             <div className="buttons">
-              <button
-                onClick={() =>
-                  download(
-                    "vizworks-design.svg",
-                    URL.createObjectURL(new Blob([board.design!.svg], { type: "image/svg+xml" })),
-                  )
-                }
-              >
-                Download SVG
-              </button>
+              {inArtifact ? (
+                <button onClick={() => copy("svg", board.design!.svg)}>{copied === "svg" ? "Copied" : "Copy SVG"}</button>
+              ) : (
+                <button
+                  onClick={() =>
+                    download(
+                      "vizworks-design.svg",
+                      URL.createObjectURL(new Blob([board.design!.svg], { type: "image/svg+xml" })),
+                    )
+                  }
+                >
+                  Download SVG
+                </button>
+              )}
               <button
                 title="Remove your sketch marks and notes, keep the design, and sketch the next round on top of it"
                 onClick={() => update((b) => ({ ...b, strokes: [], notes: [] }))}
@@ -300,9 +324,13 @@ export function App() {
 
         <section>
           <h3>Hand off elsewhere</h3>
-          <p className="muted">Download the sketch as a PNG plus a JSON brief with every note, for any other agent.</p>
+          <p className="muted">
+            {inArtifact
+              ? "Copy a JSON brief with every note and its position, for any other agent."
+              : "Download the sketch as a PNG plus a JSON brief with every note, for any other agent."}
+          </p>
           <button disabled={board.strokes.length === 0 && board.notes.length === 0} onClick={exportBrief}>
-            Export sketch + brief
+            {inArtifact ? (copied === "brief" ? "Copied" : "Copy brief") : "Export sketch + brief"}
           </button>
         </section>
       </aside>

@@ -34,6 +34,10 @@ Production: `npm run build && npm start` serves the app and API on port 8787 (`P
 
 The model defaults to `claude-opus-5-5`; set `VIZWORKS_MODEL` to use another. Credentials stay on the server; the browser never sees them.
 
+## Claude artifact preview
+
+`npm run build:artifact` writes `dist-artifact/vizworks.html`, the whole app in one file. Published as a Claude artifact (declaring the `sample` capability with images), **Generate design** asks Claude straight from the page on the viewer's own account, with no server or key. Downloads are blocked there, so the SVG and the brief are copied instead.
+
 ## Controls
 
 | Key | Tool |

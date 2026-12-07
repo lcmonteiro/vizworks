@@ -30,7 +30,13 @@ export function useBoard() {
 
   // Save shortly after changes, and right away when the page goes away.
   useEffect(() => {
-    const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(current.current));
+    const save = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(current.current));
+      } catch {
+        /* storage unavailable (private mode, sandboxed frame): keep working in memory */
+      }
+    };
     const t = setTimeout(save, 250);
     window.addEventListener("pagehide", save);
     return () => {
