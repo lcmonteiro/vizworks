@@ -12,7 +12,7 @@ const TOOLS: { id: Tool; label: string; key: string; icon: string }[] = [
   { id: "select", label: "Select / move", key: "v", icon: "↖" },
   { id: "pen", label: "Draw", key: "p", icon: "✎" },
   { id: "eraser", label: "Erase", key: "e", icon: "⌫" },
-  { id: "note", label: "Add note", key: "n", icon: "▤" },
+  { id: "note", label: "Note type (then double-click the board)", key: "n", icon: "▤" },
   { id: "pan", label: "Pan (or hold Space)", key: "h", icon: "✋" },
 ];
 
@@ -230,7 +230,7 @@ export function App() {
         <div className="hint">
           <h1>Sketch it, then ask for it</h1>
           <p>
-            Draw rough shapes with the pen and drop notes next to them. Mark a note as an <b>Idea</b>, a{" "}
+            Draw rough shapes with the pen. <b>Double-click</b> the board to add a note next to them. Mark a note as an <b>Idea</b>, a{" "}
             <b>Change</b> (“make this a circle”) or an <b>Ask</b> (“what colour fits?”). Then press{" "}
             <b>Generate design</b> and the agent turns it into a polished version.
           </p>

@@ -127,14 +127,11 @@ export function Board(props: Props) {
         gesture.current = { kind: "erase", recorded: false };
         eraseAt(p);
         break;
-      case "note": {
-        const note: Note = { id: uid(), x: p[0], y: p[1], text: "", intent: props.noteIntent };
-        update((b) => ({ ...b, notes: [...b.notes, note] }));
-        setSelectedId(note.id);
-        setFocusNoteId(note.id);
-        props.setTool("select");
+      case "note":
+        // Notes are created by double-click (see onDoubleClick), not a single click.
+        setSelectedId(null);
+        (document.activeElement as HTMLElement | null)?.blur();
         break;
-      }
       case "select": {
         const tol = 6 / camera.zoom;
         const hit = [...board.strokes].reverse().find((s) => hitStroke(s, p, tol));
@@ -191,6 +188,17 @@ export function Board(props: Props) {
     }
   };
 
+  // The text box only appears on a double-click on empty canvas.
+  const onDoubleClick = (e: React.MouseEvent) => {
+    if (tool !== "select" && tool !== "note") return;
+    if ((e.target as HTMLElement).closest(".note")) return;
+    const p = toWorld(e.clientX, e.clientY);
+    const note: Note = { id: uid(), x: p[0] - NOTE_WIDTH / 2, y: p[1] - 16, text: "", intent: props.noteIntent };
+    update((b) => ({ ...b, notes: [...b.notes, note] }));
+    setSelectedId(note.id);
+    setFocusNoteId(note.id);
+  };
+
   const onPointerUp = () => {
     const g = gesture.current;
     gesture.current = null;
@@ -212,7 +220,7 @@ export function Board(props: Props) {
     ? gesture.current?.kind === "pan" ? "grabbing" : "grab"
     : tool === "pen" ? "crosshair"
     : tool === "eraser" ? "cell"
-    : tool === "note" ? "copy"
+    : tool === "note" ? "text"
     : "default";
 
   const design = board.design;
@@ -230,6 +238,7 @@ export function Board(props: Props) {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onDoubleClick={onDoubleClick}
       onContextMenu={(e) => e.preventDefault()}
     >
       <div
