@@ -1,0 +1,133 @@
+import { contentBounds, NOTE_WIDTH, noteHeight, union } from "./geometry";
+import type { Board, DesignRequest, NoteIntent, Rect } from "./types";
+
+export const INTENT_LABEL: Record<NoteIntent, string> = {
+  idea: "Idea",
+  change: "Change",
+  question: "Ask",
+};
+
+export const INTENT_COLOR: Record<NoteIntent, string> = {
+  idea: "#f5c542",
+  change: "#4f8cf7",
+  question: "#e0569b",
+};
+
+/** Largest side we send to the model; bigger images are downscaled by the API anyway. */
+const MAX_SIDE = 1568;
+
+function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const out: string[] = [];
+  for (const para of text.split("\n")) {
+    let line = "";
+    for (const word of para.split(/\s+/)) {
+      const next = line ? `${line} ${word}` : word;
+      if (ctx.measureText(next).width > maxWidth && line) {
+        out.push(line);
+        line = word;
+      } else line = next;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+export interface Snapshot {
+  canvas: HTMLCanvasElement;
+  rect: Rect;
+  request: Omit<DesignRequest, "brief">;
+}
+
+function loadSvg(svg: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  });
+}
+
+/**
+ * Renders the sketch (strokes plus numbered note cards) to a PNG, and lists
+ * the notes with their numbers and positions in that image, so the agent can
+ * tie each note to the part of the drawing it sits next to. When there is a
+ * design already, it is drawn underneath, so new marks read as edits to it.
+ */
+export async function snapshot(board: Board): Promise<Snapshot | null> {
+  const content = contentBounds(board.strokes, board.notes);
+  const design = board.design;
+  const rect = design ? union(content, design.rect) : content;
+  if (!rect) return null;
+  const scale = Math.min(1, MAX_SIDE / Math.max(rect.w, rect.h));
+  const width = Math.round(rect.w * scale);
+  const height = Math.round(rect.h * scale);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+  ctx.setTransform(scale, 0, 0, scale, -rect.x * scale, -rect.y * scale);
+
+  if (design) {
+    const img = await loadSvg(design.svg);
+    if (img) ctx.drawImage(img, design.rect.x, design.rect.y, design.rect.w, design.rect.h);
+  }
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  for (const s of board.strokes) {
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = s.width;
+    ctx.beginPath();
+    s.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    if (s.points.length === 1) ctx.lineTo(s.points[0][0] + 0.01, s.points[0][1]);
+    ctx.stroke();
+  }
+
+  const notes = board.notes.map((note, i) => {
+    const n = i + 1;
+    const h = noteHeight(note);
+    const color = INTENT_COLOR[note.intent];
+    ctx.fillStyle = "#fffdf5";
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(note.x, note.y, NOTE_WIDTH, h, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.font = "bold 13px system-ui, sans-serif";
+    ctx.fillText(`#${n} ${INTENT_LABEL[note.intent].toUpperCase()}`, note.x + 10, note.y + 20);
+    ctx.fillStyle = "#222";
+    ctx.font = "14px system-ui, sans-serif";
+    wrap(ctx, note.text, NOTE_WIDTH - 20).forEach((line, li) =>
+      ctx.fillText(line, note.x + 10, note.y + 40 + li * 18),
+    );
+    return {
+      n,
+      intent: note.intent,
+      text: note.text,
+      x: Math.round((note.x - rect.x) * scale),
+      y: Math.round((note.y - rect.y) * scale),
+    };
+  });
+
+  const image = canvas.toDataURL("image/png").split(",")[1];
+  const previous = design && {
+    svg: design.svg,
+    x: Math.round((design.rect.x - rect.x) * scale),
+    y: Math.round((design.rect.y - rect.y) * scale),
+    w: Math.round(design.rect.w * scale),
+    h: Math.round(design.rect.h * scale),
+  };
+  return { canvas, rect, request: { image, width, height, notes, previous } };
+}
+
+export function download(filename: string, href: string) {
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = filename;
+  a.click();
+}
