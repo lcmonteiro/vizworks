@@ -154,6 +154,7 @@ export function App() {
 
   return (
     <div className="app">
+      <div className="stage">
       <Board
         board={board}
         update={update}
@@ -267,6 +268,8 @@ export function App() {
           </p>
         </div>
       )}
+
+      </div>
 
       {panelOpen && (
       <aside className="panel">
