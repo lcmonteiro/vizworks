@@ -17,7 +17,7 @@ The agent's answers to hints appear in the bubble and in the side panel.
 
 1. Sketch with the pen and add notes. Optionally say what you are designing in the side panel.
 2. Press **Generate design**. The board is rendered to an image with numbered notes and sent to Claude, which returns an SVG design, a short summary and answers to your questions.
-3. The design appears on the board where your sketch was. Draw on top of it and add new notes, then press **Update design**: the agent sees the current design plus your new marks and edits it. **Clear sketch, keep design** wipes your marks for the next round.
+3. The design appears on the board where your sketch was, and your sketch and hints are cleared, leaving just the design. The agent's replies to your hints show in a card over the board (and in the side panel). Draw on top of the design and add hints, then press **Update design**: the agent sees the current design plus your new marks and edits it.
 
 You can also **Download SVG**, or **Export sketch + brief** (a PNG plus a JSON of every note) to hand the board to any other agent.
 

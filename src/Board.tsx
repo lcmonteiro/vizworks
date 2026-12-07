@@ -346,7 +346,7 @@ export function Board(props: Props) {
             }
             onDelete={() => update((b) => ({ ...b, notes: b.notes.filter((n) => n.id !== note.id) }))}
             onEmptyBlur={() =>
-              update((b) => ({ ...b, notes: b.notes.filter((n) => n.id !== note.id || n.text.trim() || n.answer) }), false)
+              update((b) => ({ ...b, notes: b.notes.filter((n) => n.id !== note.id || n.text.trim()) }), false)
             }
           />
         ))}
@@ -454,11 +454,6 @@ function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, onSelect,
           </button>
         </div>
         {field}
-        {note.answer && (
-          <div className="note-answer">
-            <strong>Agent:</strong> {note.answer}
-          </div>
-        )}
       </div>
     </>
   );

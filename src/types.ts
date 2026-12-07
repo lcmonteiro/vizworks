@@ -22,8 +22,6 @@ export interface Note {
   y: number;
   text: string;
   intent: NoteIntent;
-  /** The agent's reply to this hint, from the last generation. */
-  answer?: string;
 }
 
 export interface Rect {
@@ -39,6 +37,8 @@ export interface Design {
   summary: string;
   rect: Rect;
   createdAt: number;
+  /** The agent's replies to the hints that were on the board, kept after the hints are cleared. */
+  answers: { text: string; answer: string }[];
 }
 
 export interface Board {

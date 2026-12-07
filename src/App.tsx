@@ -32,6 +32,8 @@ export function App() {
   const setCamera = useCallback((fn: (c: Camera) => Camera) => setCameraState(fn), []);
 
   const [contextOpen, setContextOpen] = useState(false);
+  // The agent's replies show over the board after each design, until dismissed.
+  const [answersOpen, setAnswersOpen] = useState(false);
   const setContext = (context: string) => update((b) => ({ ...b, context }), false);
 
   // The drawing tool to return to when double-click leaves move/zoom.
@@ -111,13 +113,20 @@ export function App() {
     setStatus({ state: "busy" });
     try {
       const data = await requestDesign({ ...snap.request, brief: board.context }, snap.canvas);
-      const answers = new Map((data.answers ?? []).map((a) => [a.n, a.answer]));
+      // The agent's replies, tied to the hint each one answers (by its number).
+      const answers = (data.answers ?? []).flatMap((a) => {
+        const hint = board.notes[a.n - 1];
+        return hint ? [{ text: hint.text, answer: a.answer }] : [];
+      });
+      // The sketch and hints have done their job: leave just the design on the board.
       update((b) => ({
         ...b,
-        design: { svg: data.svg, summary: data.summary ?? "", rect: snap.rect, createdAt: Date.now() },
-        notes: b.notes.map((n, i) => ({ ...n, answer: answers.get(i + 1) })),
+        design: { svg: data.svg, summary: data.summary ?? "", rect: snap.rect, createdAt: Date.now(), answers },
+        strokes: [],
+        notes: [],
       }));
       setShowDesign(true);
+      setAnswersOpen(answers.length > 0);
       setStatus({ state: "idle" });
     } catch (err) {
       setStatus({ state: "error", message: (err as Error).message });
@@ -148,9 +157,7 @@ export function App() {
     download("vizworks-brief.json", URL.createObjectURL(new Blob([json], { type: "application/json" })));
   };
 
-  const answered = board.notes
-    .map((n, i) => ({ n: i + 1, note: n }))
-    .filter((x) => x.note.answer);
+  const answers = board.design?.answers ?? [];
 
   return (
     <div className="app">
@@ -244,6 +251,21 @@ export function App() {
       )}
       {status.state === "busy" && <div className="toast">Claude is thinking. This can take a minute or two.</div>}
 
+      {answersOpen && answers.length > 0 && (
+        <div className="answers-card">
+          <button className="close" title="Close" onClick={() => setAnswersOpen(false)}>×</button>
+          {board.design?.summary && <p className="summary">{board.design.summary}</p>}
+          <ul className="answers">
+            {answers.map((a, i) => (
+              <li key={i}>
+                <i>{a.text}</i>
+                <div>{a.answer}</div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="context">
         <button className={board.context.trim() ? "filled" : ""} onClick={() => setContextOpen((o) => !o)}>
           Board context{board.context.trim() ? " •" : ""}
@@ -317,25 +339,19 @@ export function App() {
                   Download SVG
                 </button>
               )}
-              <button
-                title="Remove your sketch marks and notes, keep the design, and sketch the next round on top of it"
-                onClick={() => update((b) => ({ ...b, strokes: [], notes: [] }))}
-              >
-                Clear sketch, keep design
-              </button>
               <button onClick={() => update((b) => ({ ...b, design: null }))}>Discard design</button>
             </div>
           </section>
         )}
 
-        {answered.length > 0 && (
+        {answers.length > 0 && (
           <section>
             <h3>Answers</h3>
             <ul className="answers">
-              {answered.map(({ n, note }) => (
-                <li key={note.id}>
-                  <b>#{n}</b> <i>{note.text}</i>
-                  <div>{note.answer}</div>
+              {answers.map((a, i) => (
+                <li key={i}>
+                  <i>{a.text}</i>
+                  <div>{a.answer}</div>
                 </li>
               ))}
             </ul>
