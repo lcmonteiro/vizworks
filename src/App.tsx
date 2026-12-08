@@ -10,6 +10,7 @@ import { useBoard } from "./useBoard";
 
 const COLORS = ["#1f1f1f", "#e5484d", "#2f7df6", "#30a46c", "#f5a524"];
 const WIDTHS = [2, 4, 8];
+const ERASER_SIZES = [8, 16, 32];
 const TOOLS: { id: Tool; label: string; key: string; icon: string }[] = [
   { id: "pen", label: "Pencil", key: "p", icon: "✎" },
   { id: "eraser", label: "Eraser", key: "e", icon: "⌫" },
@@ -24,6 +25,7 @@ export function App() {
   const [tool, setTool] = useState<Tool>("pen");
   const [color, setColor] = useState(COLORS[0]);
   const [width, setWidth] = useState(WIDTHS[1]);
+  const [eraserSize, setEraserSize] = useState(ERASER_SIZES[0]);
   const [camera, setCameraState] = useState<Camera>({ x: 0, y: 0, zoom: 1 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showDesign, setShowDesign] = useState(true);
@@ -185,6 +187,7 @@ export function App() {
         onToggleMode={toggleMode}
         color={color}
         width={width}
+        eraserSize={eraserSize}
         camera={camera}
         setCamera={setCamera}
         selectedId={selectedId}
@@ -194,50 +197,17 @@ export function App() {
       />
 
       <div className="toolbar">
-        {TOOLS.map((t) => (
-          <button
-            key={t.id}
-            className={tool === t.id ? "on" : ""}
-            title={`${t.label} (${t.key.toUpperCase()})`}
-            onClick={() => chooseTool(t.id)}
-          >
-            {t.icon}
-          </button>
-        ))}
-        {tool === "pen" && (
-          <>
-            <span className="sep" />
-            {COLORS.map((c) => (
-              <button
-                key={c}
-                className={`swatch${color === c ? " on" : ""}`}
-                style={{ background: c }}
-                title={c}
-                onClick={() => setColor(c)}
-              />
-            ))}
-            <span className="sep" />
-            {WIDTHS.map((w) => (
-              <button
-                key={w}
-                className={`width${width === w ? " on" : ""}`}
-                title={`Line ${w}px`}
-                onClick={() => setWidth(w)}
-              >
-                <span style={{ width: w + 2, height: w + 2 }} />
-              </button>
-            ))}
-          </>
-        )}
-        {tool === "pan" && (
-          <>
-            <span className="sep" />
-            <button title="Zoom out (-)" onClick={() => zoomBy(0.8)}>−</button>
-            <span className="zoom" title="Zoom">{Math.round(camera.zoom * 100)}%</span>
-            <button title="Zoom in (+)" onClick={() => zoomBy(1.25)}>+</button>
-            <button title="Fit to drawing (1)" onClick={fit}>⤢</button>
-          </>
-        )}
+        <div className="bar-row">
+          {TOOLS.map((t) => (
+            <button
+              key={t.id}
+              className={tool === t.id ? "on" : ""}
+              title={`${t.label} (${t.key.toUpperCase()})`}
+              onClick={() => chooseTool(t.id)}
+            >
+              {t.icon}
+            </button>
+          ))}
         <span className="sep" />
         <button title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>↶</button>
         <button title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}>↷</button>
@@ -260,6 +230,55 @@ export function App() {
         <button className={panelOpen ? "on" : ""} title="Design, answers and export" onClick={() => setPanelOpen((o) => !o)}>
           ☰
         </button>
+        </div>
+        {/* Options belong to the selected tool and only show while it is selected. */}
+        {tool === "pen" && (
+          <div className="bar-row options">
+            {COLORS.map((c) => (
+              <button
+                key={c}
+                className={`swatch${color === c ? " on" : ""}`}
+                style={{ background: c }}
+                title={c}
+                onClick={() => setColor(c)}
+              />
+            ))}
+            <span className="sep" />
+            {WIDTHS.map((w) => (
+              <button
+                key={w}
+                className={`width${width === w ? " on" : ""}`}
+                title={`Line ${w}px`}
+                onClick={() => setWidth(w)}
+              >
+                <span style={{ width: w + 2, height: w + 2 }} />
+              </button>
+            ))}
+          </div>
+        )}
+        {tool === "eraser" && (
+          <div className="bar-row options">
+            {ERASER_SIZES.map((e) => (
+              <button
+                key={e}
+                className={`width${eraserSize === e ? " on" : ""}`}
+                title={`Eraser ${e}px`}
+                onClick={() => setEraserSize(e)}
+              >
+                <span style={{ width: e * 0.6 + 2, height: e * 0.6 + 2 }} />
+              </button>
+            ))}
+          </div>
+        )}
+        {tool === "pan" && (
+          <div className="bar-row options">
+            <button title="Zoom out (-)" onClick={() => zoomBy(0.8)}>−</button>
+            <span className="zoom" title="Zoom">{Math.round(camera.zoom * 100)}%</span>
+            <button title="Zoom in (+)" onClick={() => zoomBy(1.25)}>+</button>
+            <span className="sep" />
+            <button className="text-btn" title="Fit to drawing (1)" onClick={fit}>Fit to drawing</button>
+          </div>
+        )}
       </div>
 
       {status.state === "error" && (

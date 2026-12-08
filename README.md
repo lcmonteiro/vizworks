@@ -5,6 +5,7 @@ A sketch-and-prompt whiteboard. Draw rough shapes, drop notes next to them, and 
 ## What goes on a board
 
 - **Board context:** the "Board context" button (top left) opens a text box for the general context of the board: what it is for, audience, tone. It is sent to the agent with every request.
+- **Toolbar:** the top row holds the tools (pencil, eraser, hand, text) plus undo, redo, clear, Generate and the side panel. Each tool's options appear in a second row only while that tool is selected: pencil colour and thickness, eraser size, hand zoom and fit to drawing.
 - **Pencil and eraser:** draw rough shapes; erase strokes by touching them.
 - **Move and zoom:** drag to move the board; wheel, Ctrl + wheel, pinch, or the + / − buttons to zoom; **Fit to drawing** frames everything.
 - **Text box:** pick the **T** tool and click where it goes. This is wording that belongs in the design.

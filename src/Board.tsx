@@ -24,6 +24,8 @@ interface Props {
   onToggleMode: () => void;
   color: string;
   width: number;
+  /** Eraser radius in screen pixels. */
+  eraserSize: number;
   camera: Camera;
   setCamera: (fn: (c: Camera) => Camera) => void;
   selectedId: string | null;
@@ -130,7 +132,7 @@ export function Board(props: Props) {
   const eraseAt = (p: Point) => {
     const g = gesture.current;
     if (g?.kind !== "erase") return;
-    const tol = 8 / camera.zoom;
+    const tol = props.eraserSize / camera.zoom;
     const hit = board.strokes.some((s) => hitStroke(s, p, tol));
     if (!hit) return;
     if (!g.recorded) {
