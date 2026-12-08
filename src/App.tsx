@@ -5,7 +5,8 @@ import { Board, MAX_ZOOM, MIN_ZOOM, type Camera } from "./Board";
 import { contentBounds, union } from "./geometry";
 import { download, snapshot } from "./snapshot";
 import { applyPatch, normalizeSvg, removeElements } from "./svgTools";
-import type { DesignResponse, EraserLayer } from "./types";
+import type { DesignResponse, EraserLayer, TextStyle } from "./types";
+import { DEFAULT_TEXT_STYLE, FONTS, FONT_IDS, TEXT_SIZES } from "./textStyle";
 import type { Tool } from "./types";
 import { useBoard } from "./useBoard";
 
@@ -14,9 +15,9 @@ const WIDTHS = [2, 4, 8];
 const ERASER_SIZES = [8, 16, 32];
 const TOOLS: { id: Tool; label: string; key: string; icon: IconName }[] = [
   { id: "pen", label: "Pencil", key: "p", icon: "pencil" },
+  { id: "text", label: "Text box: click where it goes", key: "t", icon: "text" },
   { id: "eraser", label: "Eraser", key: "e", icon: "eraser" },
   { id: "pan", label: "Eye: look around and zoom (or hold Space)", key: "v", icon: "eye" },
-  { id: "text", label: "Text box: click where it goes", key: "t", icon: "text" },
 ];
 
 type Status = { state: "idle" } | { state: "busy" } | { state: "error"; message: string };
@@ -27,6 +28,7 @@ export function App() {
   const [color, setColor] = useState(COLORS[0]);
   const [width, setWidth] = useState(WIDTHS[1]);
   const [eraserSize, setEraserSize] = useState(ERASER_SIZES[0]);
+  const [textStyle, setTextStyle] = useState<TextStyle>(DEFAULT_TEXT_STYLE);
   const [eraserLayer, setEraserLayer] = useState<EraserLayer>("changes");
   const [camera, setCameraState] = useState<Camera>({ x: 0, y: 0, zoom: 1 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -50,10 +52,21 @@ export function App() {
   // The drawing tool to return to when double-click leaves the eye.
   const drawTool = useRef<Tool>("pen");
   const chooseTool = useCallback((t: Tool) => {
-    if (t === "pen" || t === "eraser") drawTool.current = t;
+    if (t === "pen" || t === "eraser" || t === "text") drawTool.current = t;
     setTool(t);
   }, []);
   const toggleMode = useCallback(() => setTool((t) => (t === "pan" ? drawTool.current : "pan")), []);
+
+  // Options edit the selected text box; with none selected they set the next one.
+  const selectedText = board.notes.find((n) => n.id === selectedId && n.intent === "text");
+  const shownStyle = selectedText ? selectedText.style ?? DEFAULT_TEXT_STYLE : textStyle;
+  const changeStyle = (patch: Partial<TextStyle>) => {
+    const next = { ...shownStyle, ...patch };
+    setTextStyle(next);
+    if (selectedText) {
+      update((b) => ({ ...b, notes: b.notes.map((n) => (n.id === selectedText.id ? { ...n, style: next } : n)) }));
+    }
+  };
 
   const deleteSelected = useCallback(() => {
     if (!selectedId) return;
@@ -201,6 +214,7 @@ export function App() {
         width={width}
         eraserSize={eraserSize}
         eraserLayer={eraserLayer}
+        textStyle={textStyle}
         camera={camera}
         setCamera={setCamera}
         selectedId={selectedId}
@@ -266,6 +280,49 @@ export function App() {
                 onClick={() => setWidth(w)}
               >
                 <span style={{ width: w + 2, height: w + 2 }} />
+              </button>
+            ))}
+          </div>
+        )}
+        {tool === "text" && (
+          <div className="bar-row options">
+            {FONT_IDS.map((f) => (
+              <button
+                key={f}
+                className={`font-btn${shownStyle.font === f ? " on" : ""}`}
+                style={{ fontFamily: FONTS[f].css }}
+                title={FONTS[f].label}
+                onClick={() => changeStyle({ font: f })}
+              >
+                Aa
+              </button>
+            ))}
+            <span className="sep" />
+            <button
+              className={`fmt${shownStyle.bold ? " on" : ""}`}
+              style={{ fontWeight: 700 }}
+              title="Bold"
+              onClick={() => changeStyle({ bold: !shownStyle.bold })}
+            >
+              B
+            </button>
+            <button
+              className={`fmt${shownStyle.italic ? " on" : ""}`}
+              style={{ fontStyle: "italic", fontFamily: "Georgia, serif" }}
+              title="Italic"
+              onClick={() => changeStyle({ italic: !shownStyle.italic })}
+            >
+              I
+            </button>
+            <span className="sep" />
+            {TEXT_SIZES.map((z) => (
+              <button
+                key={z.size}
+                className={`fmt${shownStyle.size === z.size ? " on" : ""}`}
+                title={`${z.label} (${z.size}px)`}
+                onClick={() => changeStyle({ size: z.size })}
+              >
+                {z.label[0]}
               </button>
             ))}
           </div>

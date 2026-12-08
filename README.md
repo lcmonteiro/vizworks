@@ -12,7 +12,7 @@ The **eraser** has two options. **Changes** erases your own marks (strokes, and 
 ## What goes on a board
 
 - **Board context:** the "Board context" button (top left) opens a text box for the general context of the board: what it is for, audience, tone. It is sent to the agent with every request.
-- **Toolbar:** the top row holds the tools (pencil, eraser, eye, text) plus undo, redo, clear, Generate and the side panel. Each tool's options appear in a second row only while that tool is selected: pencil colour and thickness, eraser size, and for the eye zoom and fit to drawing.
+- **Toolbar:** the top row holds the tools (pencil, text, eraser, eye) plus undo, redo, clear, Generate and the side panel. Each tool's options appear in a second row only while that tool is selected: pencil colour and thickness, text font, bold, italic and size (they change the selected text box, or the next one you place), eraser size, and for the eye zoom and fit to drawing.
 - **Pencil and eraser:** draw rough shapes; erase strokes by touching them.
 - **Eye:** drag to look around the board; wheel, Ctrl + wheel, pinch, or the + / − buttons to zoom; **Fit to drawing** frames everything.
 - **Text box:** pick the **T** tool and click where it goes. This is wording that belongs in the design.
@@ -56,7 +56,7 @@ The model defaults to `claude-opus-5-5`; set `VIZWORKS_MODEL` to use another. Cr
 
 | Input | Action |
 |---|---|
-| P / E / V / T | Pencil / eraser / eye (look around and zoom) / text box |
+| P / T / E / V | Pencil / text box / eraser / eye (look around and zoom) |
 | Double-click | Toggle pencil and eye |
 | Long press | Hint bubble for the agent, pointing at that spot |
 | Wheel, Ctrl + wheel, pinch | Scroll, zoom |

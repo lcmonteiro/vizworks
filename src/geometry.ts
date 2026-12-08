@@ -1,3 +1,4 @@
+import { DEFAULT_TEXT_STYLE, TEXT_LINE_HEIGHT } from "./textStyle";
 import type { Note, Point, Rect, Stroke } from "./types";
 
 export const NOTE_WIDTH = 220;
@@ -13,6 +14,14 @@ export const uid = () => `${Date.now().toString(36)}-${(counter++).toString(36)}
 
 /** Rough note height, good enough for bounds and export (the DOM measures the real one). */
 export function noteHeight(note: Note): number {
+  if (note.intent === "text") {
+    const st = note.style ?? DEFAULT_TEXT_STYLE;
+    const charsPerLine = Math.max(4, Math.floor((NOTE_WIDTH - 16) / (st.size * 0.56)));
+    const lines = note.text
+      .split("\n")
+      .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / charsPerLine)), 0);
+    return 12 + lines * st.size * TEXT_LINE_HEIGHT;
+  }
   const charsPerLine = 26;
   const lines = note.text
     .split("\n")

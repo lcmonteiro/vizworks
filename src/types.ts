@@ -15,6 +15,15 @@ export interface Stroke {
  */
 export type NoteIntent = "text" | "hint";
 
+/** How a text box is set. */
+export interface TextStyle {
+  font: "sans" | "serif" | "mono" | "hand";
+  bold: boolean;
+  italic: boolean;
+  /** Font size in board pixels. */
+  size: number;
+}
+
 export interface Note {
   id: string;
   /** A text box: its top-left corner. A hint: the spot its tail points at. */
@@ -22,6 +31,8 @@ export interface Note {
   y: number;
   text: string;
   intent: NoteIntent;
+  /** For a text box: its typography. */
+  style?: TextStyle;
 }
 
 export interface Rect {
@@ -108,6 +119,8 @@ export interface DesignRequest {
     text: string;
     x: number;
     y: number;
+    /** For a text box: the typography the person chose, sizes in image pixels. */
+    typography?: string;
     /** For a hint on a design: the element under its pointed spot. */
     target?: HintTarget | null;
   }[];

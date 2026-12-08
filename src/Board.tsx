@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BUBBLE_LEFT, hitStroke, NOTE_WIDTH, strokePath, TAIL, uid } from "./geometry";
 import { openDesign, type DesignIndex } from "./svgTools";
-import type { Board as BoardData, EraserLayer, Note, Point, Stroke, Tool } from "./types";
+import { DEFAULT_TEXT_STYLE, textCss } from "./textStyle";
+import type { Board as BoardData, EraserLayer, Note, Point, Stroke, TextStyle, Tool } from "./types";
 
 export interface Camera {
   x: number;
@@ -29,6 +30,8 @@ interface Props {
   eraserSize: number;
   /** Erase from the changes layer (your marks) or the persistent one (the design). */
   eraserLayer: EraserLayer;
+  /** Typography given to a new text box. */
+  textStyle: TextStyle;
   camera: Camera;
   setCamera: (fn: (c: Camera) => Camera) => void;
   selectedId: string | null;
@@ -233,11 +236,10 @@ export function Board(props: Props) {
         startPress(e, p);
         break;
       case "text": {
-        const note: Note = { id: uid(), x: p[0], y: p[1], text: "", intent: "text" };
+        const note: Note = { id: uid(), x: p[0], y: p[1], text: "", intent: "text", style: props.textStyle };
         update((b) => ({ ...b, notes: [...b.notes, note] }));
         setSelectedId(note.id);
         setFocusNoteId(note.id);
-        props.setTool("pen");
         break;
       }
     }
@@ -450,6 +452,7 @@ function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, onSelect,
       ref={text}
       rows={1}
       value={note.text}
+      style={isText ? textCss(note.style ?? DEFAULT_TEXT_STYLE) : undefined}
       placeholder={
         isText ? "Type text…" : "Hint for the agent about this spot… e.g. make this a circle"
       }

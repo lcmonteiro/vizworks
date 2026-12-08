@@ -1,3 +1,4 @@
+import { DEFAULT_TEXT_STYLE, TEXT_LINE_HEIGHT, canvasFont, describeStyle } from "./textStyle";
 import { BUBBLE_LEFT, contentBounds, NOTE_WIDTH, noteHeight, noteRect, strokeBounds, TAIL, union } from "./geometry";
 import { hitTarget } from "./svgTools";
 import type { Board, DesignRequest, Rect } from "./types";
@@ -116,11 +117,15 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
       ctx.fillStyle = "#8a8a85";
       ctx.font = "bold 11px system-ui, sans-serif";
       ctx.fillText(`#${n}`, note.x, note.y - 4);
+      const st = note.style ?? DEFAULT_TEXT_STYLE;
+      const lh = st.size * TEXT_LINE_HEIGHT;
       ctx.fillStyle = "#222";
-      ctx.font = "14px system-ui, sans-serif";
+      ctx.font = canvasFont(st);
+      ctx.textBaseline = "top";
       wrap(ctx, note.text, NOTE_WIDTH - 16).forEach((line, li) =>
-        ctx.fillText(line, note.x + 8, note.y + 20 + li * 18),
+        ctx.fillText(line, note.x + 8, note.y + 6 + li * lh + (lh - st.size) / 2),
       );
+      ctx.textBaseline = "alphabetic";
     } else {
       // A speech bubble whose tail tip is the spot the hint is about.
       const bx = note.x - BUBBLE_LEFT;
@@ -165,6 +170,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
       x: Math.round((note.x - rect.x) * scale),
       y: Math.round((note.y - rect.y) * scale),
       ...(target !== undefined ? { target } : {}),
+      ...(note.intent === "text" ? { typography: describeStyle(note.style ?? DEFAULT_TEXT_STYLE, scale) } : {}),
     };
   });
 
