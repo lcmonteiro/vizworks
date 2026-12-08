@@ -3,8 +3,8 @@ import { inArtifact, requestDesign } from "./agentClient";
 import { Board, MAX_ZOOM, MIN_ZOOM, type Camera } from "./Board";
 import { contentBounds, union } from "./geometry";
 import { download, snapshot } from "./snapshot";
-import { applyPatch, normalizeSvg } from "./svgTools";
-import type { DesignResponse } from "./types";
+import { applyPatch, normalizeSvg, removeElements } from "./svgTools";
+import type { DesignResponse, EraserLayer } from "./types";
 import type { Tool } from "./types";
 import { useBoard } from "./useBoard";
 
@@ -26,6 +26,7 @@ export function App() {
   const [color, setColor] = useState(COLORS[0]);
   const [width, setWidth] = useState(WIDTHS[1]);
   const [eraserSize, setEraserSize] = useState(ERASER_SIZES[0]);
+  const [eraserLayer, setEraserLayer] = useState<EraserLayer>("changes");
   const [camera, setCameraState] = useState<Camera>({ x: 0, y: 0, zoom: 1 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showDesign, setShowDesign] = useState(true);
@@ -34,6 +35,11 @@ export function App() {
   // Just the whiteboard by default; the agent panel opens on demand.
   const [panelOpen, setPanelOpen] = useState(false);
   const setCamera = useCallback((fn: (c: Camera) => Camera) => setCameraState(fn), []);
+
+  // No design, no persistent layer to erase from.
+  useEffect(() => {
+    if (!board.design) setEraserLayer("changes");
+  }, [board.design]);
 
   const [contextOpen, setContextOpen] = useState(false);
   // The agent's replies show over the board after each design, until dismissed.
@@ -109,7 +115,7 @@ export function App() {
   }, [undo, redo, deleteSelected, fit, chooseTool, zoomBy]);
 
   const empty = board.strokes.length === 0 && board.notes.length === 0 && !board.design;
-  const hasContent = board.strokes.length > 0 || board.notes.length > 0;
+  const hasContent = board.strokes.length > 0 || board.notes.length > 0 || board.removals.length > 0;
 
   const generate = async () => {
     const snap = await snapshot(board);
@@ -120,14 +126,17 @@ export function App() {
       // Edits apply to the previous design; a whole SVG just gets cleaned up.
       const resolve = (r: DesignResponse) =>
         r.patch.length > 0 && !r.svg && board.design ? applyPatch(board.design.svg, r.patch) : normalizeSvg(r.svg);
+      // Whatever the agent returns, what the person erased stays erased.
+      const erased = board.removals.map((r) => r.id);
+      const finish = (r: DesignResponse) => normalizeSvg(removeElements(resolve(r), erased));
       let data = await requestDesign(request, snap.canvas);
       let svg: string;
       try {
-        svg = resolve(data);
+        svg = finish(data);
       } catch {
         // The edits did not fit the design (or the answer was unusable): ask once for the whole thing.
         data = await requestDesign({ ...request, image: snap.fullImage, patchable: false }, snap.canvas);
-        svg = resolve(data);
+        svg = finish(data);
       }
       // The agent's replies, tied to the hint each one answers (by its number).
       const answers = (data.answers ?? []).flatMap((a) => {
@@ -138,8 +147,10 @@ export function App() {
       update((b) => ({
         ...b,
         design: { svg, summary: data.summary ?? "", rect: snap.rect, createdAt: Date.now(), answers },
+        // The changes layer has been applied to the persistent layer: start the next round clean.
         strokes: [],
         notes: [],
+        removals: [],
       }));
       setShowDesign(true);
       setAnswersOpen(answers.length > 0);
@@ -188,6 +199,7 @@ export function App() {
         color={color}
         width={width}
         eraserSize={eraserSize}
+        eraserLayer={eraserLayer}
         camera={camera}
         setCamera={setCamera}
         selectedId={selectedId}
@@ -214,7 +226,7 @@ export function App() {
         <button
           title="Clear board"
           disabled={empty}
-          onClick={() => update((b) => ({ context: b.context, strokes: [], notes: [], design: null }))}
+          onClick={() => update((b) => ({ context: b.context, strokes: [], notes: [], removals: [], design: null }))}
         >
           🗑
         </button>
@@ -258,6 +270,22 @@ export function App() {
         )}
         {tool === "eraser" && (
           <div className="bar-row options">
+            <button
+              className={`seg${eraserLayer === "changes" ? " on" : ""}`}
+              title="Erase your own marks (strokes, and removals you marked). Nothing reaches the agent."
+              onClick={() => setEraserLayer("changes")}
+            >
+              Changes
+            </button>
+            <button
+              className={`seg${eraserLayer === "design" ? " on" : ""}`}
+              disabled={!board.design}
+              title={board.design ? "Erase parts of the design: they are marked, and removed when you generate" : "No design yet"}
+              onClick={() => setEraserLayer("design")}
+            >
+              Design
+            </button>
+            <span className="sep" />
             {ERASER_SIZES.map((e) => (
               <button
                 key={e}
@@ -322,7 +350,7 @@ export function App() {
         <div className="hint">
           <h1>Sketch it, then ask for it</h1>
           <p>
-            Draw with the pencil. <b>Double-click</b> switches between pencil and move/zoom. Pick <b>T</b> and click to place text.{" "}
+            Draw with the pencil. <b>Double-click</b> switches between pencil and move/zoom. Pick <b>T</b> and click to place text. The eraser can clean your marks or mark parts of the design for removal.{" "}
             <b>Hold</b> a spot to leave a hint bubble for the agent there (an instruction, a question, anything). Then press <b>Generate design</b>.
           </p>
         </div>
@@ -376,7 +404,7 @@ export function App() {
                   Download SVG
                 </button>
               )}
-              <button onClick={() => update((b) => ({ ...b, design: null }))}>Discard design</button>
+              <button onClick={() => update((b) => ({ ...b, design: null, removals: [] }))}>Discard design</button>
             </div>
           </section>
         )}

@@ -76,6 +76,17 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
   if (design) {
     const img = await loadSvg(design.svg);
     if (img) ctx.drawImage(img, design.rect.x, design.rect.y, design.rect.w, design.rect.h);
+    // Erased elements, marked in red, so the picture shows what is to go.
+    for (const r of board.removals) {
+      ctx.save();
+      ctx.fillStyle = "rgba(229, 72, 77, 0.18)";
+      ctx.strokeStyle = "#e5484d";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.fillRect(r.box.x, r.box.y, r.box.w, r.box.h);
+      ctx.strokeRect(r.box.x, r.box.y, r.box.w, r.box.h);
+      ctx.restore();
+    }
   }
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
@@ -175,7 +186,8 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
     w: Math.round(design.rect.w * scale),
     h: Math.round(design.rect.h * scale),
   };
-  return { canvas, rect, fullImage: image, request: { image: needsImage ? image : null, width, height, notes, previous, patchable } };
+  const removals = board.removals.map(({ id, tag, snippet }) => ({ id, tag, snippet }));
+  return { canvas, rect, fullImage: image, request: { image: needsImage ? image : null, width, height, notes, removals, previous, patchable } };
 }
 
 export function download(filename: string, href: string) {

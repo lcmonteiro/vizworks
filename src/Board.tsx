@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BUBBLE_LEFT, hitStroke, NOTE_WIDTH, strokePath, TAIL, uid } from "./geometry";
-import type { Board as BoardData, Note, Point, Stroke, Tool } from "./types";
+import { openDesign, type DesignIndex } from "./svgTools";
+import type { Board as BoardData, EraserLayer, Note, Point, Stroke, Tool } from "./types";
 
 export interface Camera {
   x: number;
@@ -26,6 +27,8 @@ interface Props {
   width: number;
   /** Eraser radius in screen pixels. */
   eraserSize: number;
+  /** Erase from the changes layer (your marks) or the persistent one (the design). */
+  eraserLayer: EraserLayer;
   camera: Camera;
   setCamera: (fn: (c: Camera) => Camera) => void;
   selectedId: string | null;
@@ -36,7 +39,7 @@ interface Props {
 
 type Gesture =
   | { kind: "draw"; stroke: Stroke }
-  | { kind: "erase"; recorded: boolean }
+  | { kind: "erase"; recorded: boolean; layer: EraserLayer; index: DesignIndex | null }
   | { kind: "pan"; last: Point }
   | { kind: "pinch"; cx: number; cy: number; dist: number }
   | { kind: "move-note"; id: string; last: Point; recorded: boolean };
@@ -118,6 +121,7 @@ export function Board(props: Props) {
     const timer = window.setTimeout(() => {
       press.current = null;
       setRing(null);
+      if (gesture.current?.kind === "erase") gesture.current.index?.close();
       gesture.current = null; // drop the stroke or erase that began with this press
       setDraft(null);
       const note: Note = { id: uid(), x: world[0], y: world[1], text: "", intent: "hint" };
@@ -132,20 +136,58 @@ export function Board(props: Props) {
   const eraseAt = (p: Point) => {
     const g = gesture.current;
     if (g?.kind !== "erase") return;
-    const tol = props.eraserSize / camera.zoom;
-    const hit = board.strokes.some((s) => hitStroke(s, p, tol));
-    if (!hit) return;
-    if (!g.recorded) {
-      checkpoint();
-      g.recorded = true;
+    const record = () => {
+      if (!g.recorded) {
+        checkpoint();
+        g.recorded = true;
+      }
+    };
+    if (g.layer === "design") {
+      // Persistent layer: mark the design element under the eraser for removal.
+      const design = board.design;
+      if (!design || !g.index) return;
+      const hit = g.index.hit((p[0] - design.rect.x) / design.rect.w, (p[1] - design.rect.y) / design.rect.h);
+      // Never the whole page behind everything by accident.
+      if (!hit || hit.box.fw * hit.box.fh > 0.85 || board.removals.some((r) => r.id === hit.id)) return;
+      record();
+      const box = {
+        x: design.rect.x + hit.box.fx * design.rect.w,
+        y: design.rect.y + hit.box.fy * design.rect.h,
+        w: hit.box.fw * design.rect.w,
+        h: hit.box.fh * design.rect.h,
+      };
+      update(
+        (b) =>
+          b.removals.some((r) => r.id === hit.id)
+            ? b
+            : { ...b, removals: [...b.removals, { id: hit.id, tag: hit.tag, snippet: hit.snippet, box }] },
+        false,
+      );
+      return;
     }
-    update((b) => ({ ...b, strokes: b.strokes.filter((s) => !hitStroke(s, p, tol)) }), false);
+    // Changes layer: strokes you drew, and removals you marked (erasing a mark takes it back).
+    const tol = props.eraserSize / camera.zoom;
+    const inBox = (r: { box: { x: number; y: number; w: number; h: number } }) =>
+      p[0] >= r.box.x && p[0] <= r.box.x + r.box.w && p[1] >= r.box.y && p[1] <= r.box.y + r.box.h;
+    const hitStrokes = board.strokes.some((s) => hitStroke(s, p, tol));
+    const hitRemovals = board.removals.some(inBox);
+    if (!hitStrokes && !hitRemovals) return;
+    record();
+    update(
+      (b) => ({
+        ...b,
+        strokes: b.strokes.filter((s) => !hitStroke(s, p, tol)),
+        removals: b.removals.filter((r) => !inBox(r)),
+      }),
+      false,
+    );
   };
 
   const beginPinch = () => {
     const [a, b] = [...pointers.current.values()];
     clearPress();
     setDraft(null);
+    if (gesture.current?.kind === "erase") gesture.current.index?.close();
     gesture.current = {
       kind: "pinch",
       cx: (a[0] + b[0]) / 2,
@@ -181,7 +223,12 @@ export function Board(props: Props) {
         break;
       }
       case "eraser":
-        gesture.current = { kind: "erase", recorded: false };
+        gesture.current = {
+          kind: "erase",
+          recorded: false,
+          layer: props.eraserLayer,
+          index: props.eraserLayer === "design" && board.design ? openDesign(board.design.svg) : null,
+        };
         eraseAt(p);
         startPress(e, p);
         break;
@@ -263,6 +310,7 @@ export function Board(props: Props) {
       return;
     }
     gesture.current = null;
+    if (g?.kind === "erase") g.index?.close();
     if (g?.kind === "draw") {
       setDraft(null);
       // A press without movement is not a drawing (it is half of a double-click).
@@ -327,6 +375,14 @@ export function Board(props: Props) {
             draggable={false}
           />
         )}
+        {board.removals.map((r) => (
+          <span
+            key={r.id}
+            className="removal-mark"
+            title="Marked for removal. Erase it with the Changes eraser to keep it."
+            style={{ left: r.box.x, top: r.box.y, width: r.box.w, height: r.box.h }}
+          />
+        ))}
         <svg className="ink" width="1" height="1">
           {board.strokes.map((s) => (
             <path key={s.id} d={strokePath(s.points)} stroke={s.color} strokeWidth={s.width} />

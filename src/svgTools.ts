@@ -103,14 +103,45 @@ function snippet(node: Element): string {
   return text.length > SNIPPET_MAX ? `${text.slice(0, SNIPPET_MAX)}…` : text;
 }
 
+/** Where a hit element sits, as fractions (0 to 1) of the whole design. */
+export interface DesignHit extends HintTarget {
+  box: { fx: number; fy: number; fw: number; fh: number };
+}
+
+export interface DesignIndex {
+  /** The drawn element under a spot given as fractions of the design, or null. */
+  hit(fx: number, fy: number): DesignHit | null;
+  /** Removes the off-screen copy of the design. Call it when done. */
+  close(): void;
+}
+
+const GEOMETRY = new Set(["path", "rect", "circle", "ellipse", "line", "polygon", "polyline"]);
+const NEAR = [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4], [3, 3], [-3, 3], [3, -3], [-3, -3]];
+
+/** Is the point on this element? Shapes are tested on their real outline, not just their box. */
+function onElement(node: Element, px: number, py: number): boolean {
+  const r = node.getBoundingClientRect();
+  if (r.width === 0 && r.height === 0) return false;
+  if (px < r.left - 4 || px > r.right + 4 || py < r.top - 4 || py > r.bottom + 4) return false;
+  if (!GEOMETRY.has(node.localName)) return true; // text, images: their box
+  const shape = node as unknown as SVGGeometryElement;
+  const m = shape.getScreenCTM();
+  if (!m) return true;
+  const inv = m.inverse();
+  // A little slack, so a thin line can be hit by a finger or a brush.
+  return NEAR.some(([dx, dy]) => {
+    const p = new DOMPoint(px + dx, py + dy).matrixTransform(inv);
+    return shape.isPointInFill(p) || shape.isPointInStroke(p);
+  });
+}
+
 /**
- * Finds the drawn element under a spot of the design, given as fractions
- * (0 to 1) of the design's width and height: the smallest element whose box
- * holds the point, so a dot on a circle names the circle, not the page behind
- * it. Returns null when the spot is outside the design.
+ * Lays the design out off screen once, so many spots can be looked up cheaply
+ * (an eraser stroke checks dozens). A hit is the smallest drawn element under
+ * the spot, so a dot on a circle names the circle, not the page behind it.
+ * Groups are never hit themselves, only what is inside them.
  */
-export function hitTarget(svg: string, fx: number, fy: number): HintTarget | null {
-  if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return null;
+export function openDesign(svg: string): DesignIndex | null {
   let doc: Document;
   try {
     doc = parse(svg);
@@ -121,7 +152,7 @@ export function hitTarget(svg: string, fx: number, fy: number): HintTarget | nul
   if (!vb || vb.length !== 4 || vb.some((n) => !Number.isFinite(n)) || vb[2] <= 0 || vb[3] <= 0) return null;
   const [, , vw, vh] = vb;
 
-  // Lay the design out off screen at 1:1 so element boxes are in viewBox pixels.
+  // Lay the design out at 1:1, so element boxes are in viewBox pixels.
   const host = document.createElement("div");
   host.style.cssText = `position:fixed;left:0;top:0;width:${vw}px;height:${vh}px;visibility:hidden;pointer-events:none;z-index:-1`;
   const el = document.importNode(doc.documentElement, true) as unknown as SVGSVGElement;
@@ -129,28 +160,50 @@ export function hitTarget(svg: string, fx: number, fy: number): HintTarget | nul
   el.setAttribute("height", String(vh));
   host.appendChild(el);
   document.body.appendChild(host);
+
+  return {
+    hit(fx, fy) {
+      if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return null;
+      const px = fx * vw;
+      const py = fy * vh;
+      let best: { node: Element; area: number } | null = null;
+      for (const node of el.querySelectorAll("*")) {
+        if (node.localName === "g" || !NAMEABLE.has(node.localName) || !node.id || node.closest(NOT_RENDERED)) continue;
+        if (!onElement(node, px, py)) continue;
+        const r = node.getBoundingClientRect();
+        const area = Math.max(r.width, 1) * Math.max(r.height, 1);
+        if (!best || area <= best.area) best = { node, area };
+      }
+      if (!best) return null;
+      const r = best.node.getBoundingClientRect();
+      const parent = best.node.parentElement?.closest("g[id]");
+      return {
+        id: best.node.id,
+        tag: best.node.localName,
+        parent: parent && parent !== el ? parent.id : undefined,
+        snippet: snippet(best.node),
+        box: { fx: r.left / vw, fy: r.top / vh, fw: r.width / vw, fh: r.height / vh },
+      };
+    },
+    close: () => host.remove(),
+  };
+}
+
+/** One-off lookup: the element a hint points at. */
+export function hitTarget(svg: string, fx: number, fy: number): HintTarget | null {
+  const index = openDesign(svg);
   try {
-    const px = fx * vw;
-    const py = fy * vh;
-    const slop = 3;
-    let best: { node: Element; area: number } | null = null;
-    for (const node of el.querySelectorAll("*")) {
-      if (!NAMEABLE.has(node.localName) || !node.id || node.closest(NOT_RENDERED)) continue;
-      const r = node.getBoundingClientRect();
-      if (r.width === 0 && r.height === 0) continue;
-      if (px < r.left - slop || px > r.right + slop || py < r.top - slop || py > r.bottom + slop) continue;
-      const area = Math.max(r.width, 1) * Math.max(r.height, 1);
-      if (!best || area <= best.area) best = { node, area };
-    }
-    if (!best) return null;
-    const parent = best.node.parentElement?.closest("g[id]");
-    return {
-      id: best.node.id,
-      tag: best.node.localName,
-      parent: parent && parent !== el ? parent.id : undefined,
-      snippet: snippet(best.node),
-    };
+    const hit = index?.hit(fx, fy);
+    return hit ? { id: hit.id, tag: hit.tag, parent: hit.parent, snippet: hit.snippet } : null;
   } finally {
-    host.remove();
+    index?.close();
   }
+}
+
+/** Takes the named elements out of a design (the person erased them). */
+export function removeElements(svg: string, ids: string[]): string {
+  if (ids.length === 0) return svg;
+  const doc = parse(svg);
+  for (const id of ids) byId(doc.documentElement, id)?.remove();
+  return serialize(doc);
 }

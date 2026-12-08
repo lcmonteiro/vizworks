@@ -41,15 +41,37 @@ export interface Design {
   answers: { text: string; answer: string }[];
 }
 
+/** An element of the design the person erased: a pending removal, until the agent applies it. */
+export interface Removal {
+  id: string;
+  tag: string;
+  snippet: string;
+  /** Where the element sits on the board. */
+  box: Rect;
+}
+
+/**
+ * The board has two layers. The persistent layer is the design, kept by the
+ * agent. The changes layer is everything the person has done since the last
+ * design: additions (strokes, text boxes, hints) and removals (erased design
+ * elements). Generating applies the changes to the design, which persists them.
+ */
 export interface Board {
   /** General context for the whole board, written by the person. */
   context: string;
+  /** Persistent layer. */
+  design: Design | null;
+  /** Changes layer: additions. */
   strokes: Stroke[];
   notes: Note[];
-  design: Design | null;
+  /** Changes layer: removals from the design. */
+  removals: Removal[];
 }
 
 export type Tool = "pen" | "eraser" | "pan" | "text";
+
+/** Which layer the eraser works on. */
+export type EraserLayer = "changes" | "design";
 
 /** The element of the current design a hint points at. */
 export interface HintTarget {
@@ -89,6 +111,8 @@ export interface DesignRequest {
     /** For a hint on a design: the element under its pointed spot. */
     target?: HintTarget | null;
   }[];
+  /** Elements of the previous design the person erased: they must be gone from the new design. */
+  removals: { id: string; tag: string; snippet: string }[];
   /** The board's general context text. */
   brief: string;
   /** The design being iterated on, and where it sits in the sketch image (image pixels). */

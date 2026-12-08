@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Board } from "./types";
 
 const STORAGE_KEY = "vizworks.board.v1";
-const EMPTY: Board = { context: "", strokes: [], notes: [], design: null };
+const EMPTY: Board = { context: "", strokes: [], notes: [], removals: [], design: null };
 const LIMIT = 200;
 
 function load(): Board {
@@ -12,7 +12,7 @@ function load(): Board {
       const saved = JSON.parse(raw) as Board;
       // Older boards had Idea / Change / Ask notes: they are all hints now.
       const notes = (saved.notes ?? []).map((n) => ({ ...n, intent: n.intent === "text" ? "text" : "hint" }) as Board["notes"][number]);
-      return { ...EMPTY, ...saved, notes };
+      return { ...EMPTY, ...saved, notes, removals: saved.removals ?? [] };
     }
   } catch {
     /* corrupted storage: start fresh */

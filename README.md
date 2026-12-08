@@ -2,6 +2,13 @@
 
 A sketch-and-prompt whiteboard. Draw rough shapes, drop notes next to them, and let an agent (Claude) turn it into a polished design. Everything you put on the board is a suggestion; the agent decides the final look.
 
+## Two layers
+
+- **Persistent layer:** the design. The agent keeps it; each round starts from it.
+- **Changes layer:** what you have done since the last design. **Additions** are pencil strokes, text boxes and hints. **Removals** are parts of the design you erased: they show in red until you generate.
+
+The **eraser** has two options. **Changes** erases your own marks (strokes, and removals you marked: erasing a red mark takes the removal back); nothing reaches the agent. **Design** erases a part of the persistent layer: the element under the eraser is marked for removal. Press **Update design** and the agent applies the additions and removals and the result becomes the new persistent layer. What you erased stays erased even if the agent forgets to remove it.
+
 ## What goes on a board
 
 - **Board context:** the "Board context" button (top left) opens a text box for the general context of the board: what it is for, audience, tone. It is sent to the agent with every request.
