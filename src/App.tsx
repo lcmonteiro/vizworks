@@ -392,7 +392,7 @@ export function App() {
 
       <div className="context">
         <button className={board.context.trim() ? "filled" : ""} onClick={() => setContextOpen((o) => !o)}>
-          Board context{board.context.trim() ? " •" : ""}
+          Brief{board.context.trim() ? " •" : ""}
         </button>
         {contextOpen && (
           <textarea
