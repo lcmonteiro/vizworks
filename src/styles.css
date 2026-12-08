@@ -215,3 +215,10 @@ button:disabled { opacity: 0.4; cursor: default; }
 }
 .toolbar .seg { padding: 0 12px; font-size: 13px; }
 .toolbar .seg.on { background: #1f1f1f; color: #fff; }
+
+.icon { display: block; flex: none; }
+.toolbar button { color: #3a3935; }
+.toolbar button.on { color: #fff; }
+.toolbar button.generate { display: inline-flex; align-items: center; gap: 6px; color: #fff; }
+.toolbar .text-btn { display: inline-flex; align-items: center; gap: 6px; }
+.toolbar button:disabled .icon { opacity: 0.9; }

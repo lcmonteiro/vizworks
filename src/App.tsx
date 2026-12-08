@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { inArtifact, requestDesign } from "./agentClient";
+import { Icon, type IconName } from "./icons";
 import { Board, MAX_ZOOM, MIN_ZOOM, type Camera } from "./Board";
 import { contentBounds, union } from "./geometry";
 import { download, snapshot } from "./snapshot";
@@ -11,11 +12,11 @@ import { useBoard } from "./useBoard";
 const COLORS = ["#1f1f1f", "#e5484d", "#2f7df6", "#30a46c", "#f5a524"];
 const WIDTHS = [2, 4, 8];
 const ERASER_SIZES = [8, 16, 32];
-const TOOLS: { id: Tool; label: string; key: string; icon: string }[] = [
-  { id: "pen", label: "Pencil", key: "p", icon: "✎" },
-  { id: "eraser", label: "Eraser", key: "e", icon: "⌫" },
-  { id: "pan", label: "Move and zoom (or hold Space)", key: "h", icon: "✋" },
-  { id: "text", label: "Text box: click where it goes", key: "t", icon: "T" },
+const TOOLS: { id: Tool; label: string; key: string; icon: IconName }[] = [
+  { id: "pen", label: "Pencil", key: "p", icon: "pencil" },
+  { id: "eraser", label: "Eraser", key: "e", icon: "eraser" },
+  { id: "pan", label: "Eye: look around and zoom (or hold Space)", key: "v", icon: "eye" },
+  { id: "text", label: "Text box: click where it goes", key: "t", icon: "text" },
 ];
 
 type Status = { state: "idle" } | { state: "busy" } | { state: "error"; message: string };
@@ -46,7 +47,7 @@ export function App() {
   const [answersOpen, setAnswersOpen] = useState(false);
   const setContext = (context: string) => update((b) => ({ ...b, context }), false);
 
-  // The drawing tool to return to when double-click leaves move/zoom.
+  // The drawing tool to return to when double-click leaves the eye.
   const drawTool = useRef<Tool>("pen");
   const chooseTool = useCallback((t: Tool) => {
     if (t === "pen" || t === "eraser") drawTool.current = t;
@@ -217,18 +218,18 @@ export function App() {
               title={`${t.label} (${t.key.toUpperCase()})`}
               onClick={() => chooseTool(t.id)}
             >
-              {t.icon}
+              <Icon name={t.icon} />
             </button>
           ))}
         <span className="sep" />
-        <button title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>↶</button>
-        <button title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}>↷</button>
+        <button title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}><Icon name="undo" /></button>
+        <button title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}><Icon name="redo" /></button>
         <button
           title="Clear board"
           disabled={empty}
           onClick={() => update((b) => ({ context: b.context, strokes: [], notes: [], removals: [], design: null }))}
         >
-          🗑
+          <Icon name="trash" />
         </button>
         <span className="sep" />
         <button
@@ -237,10 +238,11 @@ export function App() {
           disabled={status.state === "busy" || !hasContent}
           onClick={generate}
         >
+          <Icon name="spark" size={16} />
           {status.state === "busy" ? "Designing…" : board.design ? "Update design" : "Generate design"}
         </button>
         <button className={panelOpen ? "on" : ""} title="Design, answers and export" onClick={() => setPanelOpen((o) => !o)}>
-          ☰
+          <Icon name="panel" />
         </button>
         </div>
         {/* Options belong to the selected tool and only show while it is selected. */}
@@ -300,11 +302,11 @@ export function App() {
         )}
         {tool === "pan" && (
           <div className="bar-row options">
-            <button title="Zoom out (-)" onClick={() => zoomBy(0.8)}>−</button>
+            <button title="Zoom out (-)" onClick={() => zoomBy(0.8)}><Icon name="minus" /></button>
             <span className="zoom" title="Zoom">{Math.round(camera.zoom * 100)}%</span>
-            <button title="Zoom in (+)" onClick={() => zoomBy(1.25)}>+</button>
+            <button title="Zoom in (+)" onClick={() => zoomBy(1.25)}><Icon name="plus" /></button>
             <span className="sep" />
-            <button className="text-btn" title="Fit to drawing (1)" onClick={fit}>Fit to drawing</button>
+            <button className="text-btn" title="Fit to drawing (1)" onClick={fit}><Icon name="fit" size={18} />Fit to drawing</button>
           </div>
         )}
       </div>
@@ -350,7 +352,7 @@ export function App() {
         <div className="hint">
           <h1>Sketch it, then ask for it</h1>
           <p>
-            Draw with the pencil. <b>Double-click</b> switches between pencil and move/zoom. Pick <b>T</b> and click to place text. The eraser can clean your marks or mark parts of the design for removal.{" "}
+            Draw with the pencil. <b>Double-click</b> switches between the pencil and the eye (look around, zoom). Pick <b>T</b> and click to place text. The eraser can clean your marks or mark parts of the design for removal.{" "}
             <b>Hold</b> a spot to leave a hint bubble for the agent there (an instruction, a question, anything). Then press <b>Generate design</b>.
           </p>
         </div>

@@ -12,12 +12,12 @@ The **eraser** has two options. **Changes** erases your own marks (strokes, and 
 ## What goes on a board
 
 - **Board context:** the "Board context" button (top left) opens a text box for the general context of the board: what it is for, audience, tone. It is sent to the agent with every request.
-- **Toolbar:** the top row holds the tools (pencil, eraser, hand, text) plus undo, redo, clear, Generate and the side panel. Each tool's options appear in a second row only while that tool is selected: pencil colour and thickness, eraser size, hand zoom and fit to drawing.
+- **Toolbar:** the top row holds the tools (pencil, eraser, eye, text) plus undo, redo, clear, Generate and the side panel. Each tool's options appear in a second row only while that tool is selected: pencil colour and thickness, eraser size, and for the eye zoom and fit to drawing.
 - **Pencil and eraser:** draw rough shapes; erase strokes by touching them.
-- **Move and zoom:** drag to move the board; wheel, Ctrl + wheel, pinch, or the + / − buttons to zoom; **Fit to drawing** frames everything.
+- **Eye:** drag to look around the board; wheel, Ctrl + wheel, pinch, or the + / − buttons to zoom; **Fit to drawing** frames everything.
 - **Text box:** pick the **T** tool and click where it goes. This is wording that belongs in the design.
 - **Hints for the agent:** hold a spot (long press) and a speech bubble appears with its tail pointing at that spot. Write anything about it: an instruction ("make this a circle"), a question ("what colour fits?"), a suggestion. No categories.
-- **Double-click** the board to switch between the pencil and move/zoom.
+- **Double-click** the board to switch between the pencil and the eye.
 
 The agent's answers to hints appear in the bubble and in the side panel.
 
@@ -56,8 +56,8 @@ The model defaults to `claude-opus-5-5`; set `VIZWORKS_MODEL` to use another. Cr
 
 | Input | Action |
 |---|---|
-| P / E / H / T | Pencil / eraser / move and zoom / text box |
-| Double-click | Toggle pencil and move/zoom |
+| P / E / V / T | Pencil / eraser / eye (look around and zoom) / text box |
+| Double-click | Toggle pencil and eye |
 | Long press | Hint bubble for the agent, pointing at that spot |
 | Wheel, Ctrl + wheel, pinch | Scroll, zoom |
 | + / − / 1 | Zoom in / zoom out / fit to drawing |
