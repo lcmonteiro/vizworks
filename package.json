@@ -1,0 +1,35 @@
+{
+  "name": "vizworks",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Sketch-and-prompt whiteboard: draw rough ideas, leave notes, let an agent produce the polished design.",
+  "scripts": {
+    "dev": "concurrently -n web,api -c cyan,magenta \"vite\" \"tsx watch server/index.ts\"",
+    "dev:web": "vite",
+    "dev:api": "tsx watch server/index.ts",
+    "build": "tsc --noEmit && vite build",
+    "start": "NODE_ENV=production tsx server/index.ts",
+    "typecheck": "tsc --noEmit",
+    "build:artifact": "node scripts/build-artifact.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lcmonteiro/vizworks.git"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}

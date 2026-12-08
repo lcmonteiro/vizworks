@@ -1,1 +1,75 @@
-# vizworks
+# Vizworks
+
+A sketch-and-prompt whiteboard. Draw rough shapes, drop notes next to them, and let an agent (Claude) turn it into a polished design. Everything you put on the board is a suggestion; the agent decides the final look.
+
+## Two layers
+
+- **Persistent layer:** the design. The agent keeps it; each round starts from it.
+- **Changes layer:** what you have done since the last design. **Additions** are pencil strokes, text boxes and hints. **Removals** are parts of the design you erased: they show in red until you generate.
+
+The **eraser** has two options. **Changes** erases your own marks (strokes, and removals you marked: erasing a red mark takes the removal back); nothing reaches the agent. **Design** erases a part of the persistent layer: the element under the eraser is marked for removal. Press **Update design** and the agent applies the additions and removals and the result becomes the new persistent layer. What you erased stays erased even if the agent forgets to remove it.
+
+## What goes on a board
+
+- **Brief:** the "Brief" button (top left) opens a text box for the general context of the board: what it is for, audience, tone. It is sent to the agent with every request.
+- **Toolbar:** the top row holds the tools (pencil, text, eraser, eye) plus undo, redo, clear, Generate and the side panel. Each tool's options appear in a second row only while that tool is selected: pencil colour and thickness, text font, bold, italic and size (they change the selected text box, or the next one you place), eraser size, and for the eye zoom and fit to drawing.
+- **Pencil and eraser:** draw rough shapes; erase strokes by touching them.
+- **Eye:** drag to look around the board; wheel, Ctrl + wheel, pinch, or the + / − buttons to zoom; **Fit to drawing** frames everything.
+- **Text box:** pick the **T** tool and click where it goes. This is wording that belongs in the design.
+- **Hints for the agent:** hold a spot (long press) and a speech bubble appears with its tail pointing at that spot. Write anything about it: an instruction ("make this a circle"), a question ("what colour fits?"), a suggestion. No categories.
+- **Double-click** the board to switch between the pencil and the eye.
+
+The agent's answers to hints appear in the bubble and in the side panel.
+
+## The loop
+
+1. Sketch with the pen and add notes. Optionally say what you are designing in the side panel.
+2. Press **Generate design**. The board is rendered to an image with numbered notes and sent to Claude, which returns an SVG design, a short summary and answers to your questions.
+3. The design appears on the board where your sketch was, and your sketch and hints are cleared, leaving just the design. The agent's replies to your hints show in a card over the board (and in the side panel). Draw on top of the design and add hints, then press **Update design**: the agent sees the current design plus your new marks and edits it.
+
+You can also **Download SVG**, or **Export sketch + brief** (a PNG plus a JSON of every note) to hand the board to any other agent.
+
+## Run it
+
+```bash
+npm install
+ant auth login        # or: export ANTHROPIC_API_KEY=...
+npm run dev           # web on http://localhost:5173, agent server on :8787
+```
+
+Production: `npm run build && npm start` serves the app and API on port 8787 (`PORT` to change).
+
+The model defaults to `claude-opus-5-5`; set `VIZWORKS_MODEL` to use another. Credentials stay on the server; the browser never sees them.
+
+## Why updates are cheaper and more precise
+
+- Every element of a design gets an id. A hint is tied to the element under its pointed spot, and the agent receives that element's id and markup, not only x/y coordinates.
+- On updates the agent can answer with edits (replace, remove, insert, append by element id) instead of rewriting the whole SVG. Output tokens, which cost most and set the wait, drop from the whole design to the changed parts. If an edit does not apply, the app asks once more for the whole SVG.
+- When the new marks are only hints tied to elements, the sketch image is not sent at all; the SVG and the targets are enough. A first sketch, new strokes, text boxes, or a hint not on any element still send the image.
+- Patching is only offered when every new mark lies inside the current design; otherwise the agent returns a whole SVG with a larger frame.
+
+## Claude artifact preview
+
+`npm run build:artifact` writes `dist-artifact/vizworks.html`, the whole app in one file. Published as a Claude artifact (declaring the `sample` capability with images), **Generate design** asks Claude straight from the page on the viewer's own account, with no server or key. Downloads are blocked there, so the SVG and the brief are copied instead.
+
+## Controls
+
+| Input | Action |
+|---|---|
+| P / T / E / V | Pencil / text box / eraser / eye (look around and zoom) |
+| Double-click | Toggle pencil and eye |
+| Long press | Hint bubble for the agent, pointing at that spot |
+| Wheel, Ctrl + wheel, pinch | Scroll, zoom |
+| + / − / 1 | Zoom in / zoom out / fit to drawing |
+| Space (held) | Move |
+| Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
+
+The board is saved in your browser's local storage.
+
+## Layout
+
+- `src/Board.tsx`: the canvas (drawing, erasing, notes, pan and zoom, design overlay)
+- `src/App.tsx`: toolbar and agent panel
+- `src/snapshot.ts`: renders the board to the PNG the agent sees, with numbered notes
+- `server/agent.ts`: the Claude call (Anthropic TypeScript SDK, structured JSON output)
+- `server/index.ts`: small HTTP server for `/api/design` and the built app
