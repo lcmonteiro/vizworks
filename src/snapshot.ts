@@ -1,5 +1,9 @@
-import { BUBBLE_LEFT, contentBounds, NOTE_WIDTH, noteHeight, TAIL, union } from "./geometry";
+import { BUBBLE_LEFT, contentBounds, NOTE_WIDTH, noteHeight, noteRect, strokeBounds, TAIL, union } from "./geometry";
+import { hitTarget } from "./svgTools";
 import type { Board, DesignRequest, Rect } from "./types";
+
+const contains = (outer: Rect, inner: Rect) =>
+  inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
 
 export const HINT_COLOR = "#e0569b";
 
@@ -25,6 +29,8 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
 export interface Snapshot {
   canvas: HTMLCanvasElement;
   rect: Rect;
+  /** The PNG as base64, even when the request leaves it out. */
+  fullImage: string;
   request: Omit<DesignRequest, "brief">;
 }
 
@@ -46,7 +52,14 @@ function loadSvg(svg: string): Promise<HTMLImageElement | null> {
 export async function snapshot(board: Board): Promise<Snapshot | null> {
   const content = contentBounds(board.strokes, board.notes);
   const design = board.design;
-  const rect = design ? union(content, design.rect) : content;
+  // What belongs to the design itself: strokes, text boxes and the spot each hint
+  // points at (the hint bubbles are only chrome and may stick out).
+  let marks: Rect | null = null;
+  for (const s of board.strokes) marks = union(marks, strokeBounds(s));
+  for (const n of board.notes) marks = union(marks, n.intent === "hint" ? { x: n.x, y: n.y, w: 0, h: 0 } : noteRect(n));
+  // When every mark is inside the design, keep its frame, so the agent can edit it in place.
+  const patchable = !!design && (!marks || contains(design.rect, marks));
+  const rect = design ? (patchable ? design.rect : union(content, design.rect)) : content;
   if (!rect) return null;
   const scale = Math.min(1, MAX_SIDE / Math.max(rect.w, rect.h));
   const width = Math.round(rect.w * scale);
@@ -129,14 +142,30 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
         ctx.fillText(line, bx + 10, by + 32 + li * 18),
       );
     }
+    // For a hint on a design, name the element under the spot it points at.
+    const target =
+      design && note.intent === "hint"
+        ? hitTarget(design.svg, (note.x - design.rect.x) / design.rect.w, (note.y - design.rect.y) / design.rect.h)
+        : undefined;
     return {
       n,
       intent: note.intent,
       text: note.text,
       x: Math.round((note.x - rect.x) * scale),
       y: Math.round((note.y - rect.y) * scale),
+      ...(target !== undefined ? { target } : {}),
     };
   });
+
+  // The picture is only needed when there is something to see that the text
+  // does not already say: a first sketch, new strokes, text boxes, or a hint
+  // that is not tied to an element of the design.
+  const needsImage =
+    !design ||
+    !patchable ||
+    board.strokes.length > 0 ||
+    board.notes.some((n) => n.intent === "text") ||
+    notes.some((n) => n.intent === "hint" && !n.target);
 
   const image = canvas.toDataURL("image/png").split(",")[1];
   const previous = design && {
@@ -146,7 +175,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
     w: Math.round(design.rect.w * scale),
     h: Math.round(design.rect.h * scale),
   };
-  return { canvas, rect, request: { image, width, height, notes, previous } };
+  return { canvas, rect, fullImage: image, request: { image: needsImage ? image : null, width, height, notes, previous, patchable } };
 }
 
 export function download(filename: string, href: string) {

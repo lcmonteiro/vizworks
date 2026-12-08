@@ -51,21 +51,60 @@ export interface Board {
 
 export type Tool = "pen" | "eraser" | "pan" | "text";
 
+/** The element of the current design a hint points at. */
+export interface HintTarget {
+  id: string;
+  tag: string;
+  /** The nearest enclosing group that has an id. */
+  parent?: string;
+  /** The element's markup, shortened. */
+  snippet: string;
+}
+
+/** One edit to the previous design, addressed by element id. */
+export interface PatchOp {
+  op: "replace" | "remove" | "insert_before" | "insert_after" | "append_to";
+  /** The element to act on; "" with append_to means the root. */
+  id: string;
+  /** The new element markup (empty for remove). */
+  svg: string;
+}
+
 /** What the browser sends to the agent server. */
 export interface DesignRequest {
-  /** PNG of the sketch (strokes + numbered note markers), base64 without the data: prefix. */
-  image: string;
+  /**
+   * PNG of the sketch (strokes, text boxes, hint bubbles), base64 without the
+   * data: prefix. Null when the hints are all tied to elements of the current
+   * design and nothing was drawn: the SVG and the targets say it all.
+   */
+  image: string | null;
   width: number;
   height: number;
-  notes: { n: number; intent: NoteIntent; text: string; x: number; y: number }[];
+  notes: {
+    n: number;
+    intent: NoteIntent;
+    text: string;
+    x: number;
+    y: number;
+    /** For a hint on a design: the element under its pointed spot. */
+    target?: HintTarget | null;
+  }[];
   /** The board's general context text. */
   brief: string;
   /** The design being iterated on, and where it sits in the sketch image (image pixels). */
   previous: { svg: string; x: number; y: number; w: number; h: number } | null;
+  /**
+   * True when the new marks all lie inside the previous design, so the agent
+   * may answer with edits to it (patch) instead of the whole SVG.
+   */
+  patchable: boolean;
 }
 
 export interface DesignResponse {
+  /** The whole new design; empty when the answer is a patch. */
   svg: string;
+  /** Edits to the previous design; empty when the answer is a whole SVG. */
+  patch: PatchOp[];
   summary: string;
   answers: { n: number; answer: string }[];
 }

@@ -11,30 +11,44 @@ How to read the board:
 - The person may give a general context for the whole board (what it is for, audience, tone). Treat it as the brief for everything.
 - Numbered items (#1, #2, ...) sit on the board. There are two kinds:
   - TEXT: a plain text box placed on the drawing (position = its top-left corner). Its words belong in the design at that spot: keep the wording, choose the typography.
-  - HINT: a speech bubble whose tail points at a spot on the sketch (position = the spot it points at). The hint is about that spot only. It can be an instruction ("make this a circle"), a question ("what colour fits?") or a suggestion. Apply it, and when it asks a question, answer it in "answers" too.
+  - HINT: a speech bubble whose tail points at a spot on the sketch (position = the spot it points at). The hint is about that spot only. It can be an instruction ("make this a circle"), a question ("what colour fits?") or a suggestion. Apply it, and when it asks a question, answer it in "answers" too. When the board already holds a design, a hint comes with the element of that design under its spot (its id and markup): the hint is about that element.
 - Hint bubbles are not part of the design: never draw them.
 - When a previous design is given, it is already drawn into the image underneath the sketch, at the region stated. The person is iterating: keep what they did not ask to change, and apply the new sketch marks and notes on top of it. Your new SVG still covers the whole image (viewBox 0 0 W H).
 
-Output:
-- "svg": one complete, self-contained SVG document with viewBox="0 0 {W} {H}" (the size of the sketch image), so it lines up with the sketch when overlaid. Use only plain SVG elements (no <script>, no event handlers, no external images or fonts; use font-family="system-ui, sans-serif").
-- "summary": two or three sentences on what you made and the main choices you took.
+Output (always one JSON object):
+- Give every distinct visual element of the design an id (short, meaningful, kebab-case such as "hero-title" or "logo-circle"), and group related shapes in a <g id="...">. Later rounds refer to elements by these ids.
+- "svg": a complete, self-contained SVG document with viewBox="0 0 {W} {H}" (the size of the sketch image), so it lines up with the sketch when overlaid. Use only plain SVG elements (no <script>, no event handlers, no external images or fonts; use font-family="system-ui, sans-serif").
+- "patch": edits to the previous design, used instead of "svg". Each edit is {"op", "id", "svg"}: "replace" swaps the element with that id for the new markup in "svg"; "remove" deletes it; "insert_before" and "insert_after" add the markup next to it; "append_to" adds the markup inside it (id "" means the root). "svg" in an edit is one or more complete elements with ids, never a whole document, and is empty for "remove".
+- When a previous design is given and the request says patching is allowed, prefer a patch whenever the changes are local (hints about specific elements, a few new strokes or text boxes): put the edits in "patch" and leave "svg" empty (""). Answer with the whole "svg" and an empty "patch" ([]) when the layout changes broadly, when there is no previous design, or when patching is not allowed. Never fill both.
+- "summary": one or two sentences on what you made or changed and the main choices you took.
 - "answers": one entry for every HINT that asks a question, and for any HINT instruction you could not apply (say why). Reference them by their number n.`;
 
 function describeNotes(req: Omit<DesignRequest, "image">): string {
   if (req.notes.length === 0) return "There are no text items on the board.";
   return req.notes
-    .map((n) => `#${n.n} [${n.intent.toUpperCase()}] at (${n.x}, ${n.y}): ${n.text.trim() || "(empty)"}`)
+    .map((n) => {
+      const head = `#${n.n} [${n.intent.toUpperCase()}] at (${n.x}, ${n.y}): ${n.text.trim() || "(empty)"}`;
+      if (!n.target) return head;
+      const group = n.target.parent ? `, inside group "${n.target.parent}"` : "";
+      return `${head}\n    points at element id="${n.target.id}" (<${n.target.tag}>${group}): ${n.target.snippet}`;
+    })
     .join("\n");
 }
 
 /** The text that goes with the sketch image. */
-export function describeBoard(req: Omit<DesignRequest, "image">): string {
+export function describeBoard(req: Omit<DesignRequest, "image"> & { image: unknown }): string {
   return [
     `Sketch image size: W=${req.width}, H=${req.height}.`,
     req.brief.trim() ? `General context of this board: ${req.brief.trim()}` : "",
     `Items on the board (positions in image pixels: top-left of a TEXT box, the pointed spot of a HINT):\n${describeNotes(req)}`,
+    req.image ? "" : "No image is attached: the previous design's SVG below and the elements the hints point at are the whole picture.",
     req.previous
-      ? `Previous design, drawn in the image at x=${req.previous.x}, y=${req.previous.y}, w=${req.previous.w}, h=${req.previous.h}. Its SVG:\n${req.previous.svg}`
+      ? `Previous design${req.image ? `, drawn in the image at x=${req.previous.x}, y=${req.previous.y}, w=${req.previous.w}, h=${req.previous.h}` : ""}. Its SVG:\n${req.previous.svg}`
+      : "",
+    req.previous
+      ? req.patchable
+        ? 'Patching is allowed: all the new marks lie inside the previous design, which keeps its viewBox. Prefer "patch" for local changes.'
+        : 'Patching is NOT allowed this time: the new marks reach outside the previous design. Answer with the whole "svg" (with the new viewBox), leave "patch" empty.'
       : "",
   ]
     .filter(Boolean)
@@ -42,4 +56,4 @@ export function describeBoard(req: Omit<DesignRequest, "image">): string {
 }
 
 /** Spelled-out output format, for callers that cannot pass a JSON schema. */
-export const JSON_FORMAT = `Reply with only one JSON object, no other text: {"svg": string, "summary": string, "answers": [{"n": number, "answer": string}]}`;
+export const JSON_FORMAT = `Reply with only one JSON object, no other text: {"svg": string, "patch": [{"op": "replace"|"remove"|"insert_before"|"insert_after"|"append_to", "id": string, "svg": string}], "summary": string, "answers": [{"n": number, "answer": string}]}`;

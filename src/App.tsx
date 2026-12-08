@@ -3,6 +3,8 @@ import { inArtifact, requestDesign } from "./agentClient";
 import { Board, MAX_ZOOM, MIN_ZOOM, type Camera } from "./Board";
 import { contentBounds, union } from "./geometry";
 import { download, snapshot } from "./snapshot";
+import { applyPatch, normalizeSvg } from "./svgTools";
+import type { DesignResponse } from "./types";
 import type { Tool } from "./types";
 import { useBoard } from "./useBoard";
 
@@ -112,7 +114,19 @@ export function App() {
     if (!snap) return;
     setStatus({ state: "busy" });
     try {
-      const data = await requestDesign({ ...snap.request, brief: board.context }, snap.canvas);
+      const request = { ...snap.request, brief: board.context };
+      // Edits apply to the previous design; a whole SVG just gets cleaned up.
+      const resolve = (r: DesignResponse) =>
+        r.patch.length > 0 && !r.svg && board.design ? applyPatch(board.design.svg, r.patch) : normalizeSvg(r.svg);
+      let data = await requestDesign(request, snap.canvas);
+      let svg: string;
+      try {
+        svg = resolve(data);
+      } catch {
+        // The edits did not fit the design (or the answer was unusable): ask once for the whole thing.
+        data = await requestDesign({ ...request, image: snap.fullImage, patchable: false }, snap.canvas);
+        svg = resolve(data);
+      }
       // The agent's replies, tied to the hint each one answers (by its number).
       const answers = (data.answers ?? []).flatMap((a) => {
         const hint = board.notes[a.n - 1];
@@ -121,7 +135,7 @@ export function App() {
       // The sketch and hints have done their job: leave just the design on the board.
       update((b) => ({
         ...b,
-        design: { svg: data.svg, summary: data.summary ?? "", rect: snap.rect, createdAt: Date.now(), answers },
+        design: { svg, summary: data.summary ?? "", rect: snap.rect, createdAt: Date.now(), answers },
         strokes: [],
         notes: [],
       }));

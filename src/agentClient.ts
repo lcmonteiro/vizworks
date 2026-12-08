@@ -24,15 +24,15 @@ const SAMPLE_ERRORS: Record<string, string> = {
   session_expired: "Your Claude session expired. Sign in again.",
 };
 
-async function viaArtifact(req: DesignRequest, png: Blob): Promise<DesignResponse> {
+async function viaArtifact(req: DesignRequest, png: Blob | null): Promise<DesignResponse> {
   const sample = await window.claude!.use("sample");
   if (!sample) throw new Error("Claude isn't available in this view.");
   const { image: _image, ...rest } = req;
-  const prompt = `${DESIGN_INSTRUCTIONS}\n\nThe attached image is the sketch.\n\n${describeBoard(rest)}\n\n${JSON_FORMAT}`;
+  const prompt = `${DESIGN_INSTRUCTIONS}\n\n${png ? "The attached image is the sketch.\n\n" : ""}${describeBoard({ ...rest, image: png ? "attached" : null })}\n\n${JSON_FORMAT}`;
   try {
-    const out = await sample.json<DesignResponse>(prompt, { images: [png], modelTier: "complex", cache: false });
+    const out = await sample.json<DesignResponse>(prompt, { ...(png ? { images: [png] } : {}), modelTier: "complex", cache: false });
     if (!out || typeof out.svg !== "string") throw { code: "invalid_json" };
-    return { svg: out.svg, summary: String(out.summary ?? ""), answers: Array.isArray(out.answers) ? out.answers : [] };
+    return { svg: out.svg, patch: Array.isArray(out.patch) ? out.patch : [], summary: String(out.summary ?? ""), answers: Array.isArray(out.answers) ? out.answers : [] };
   } catch (e) {
     const code = (e as { code?: string }).code ?? "";
     if (code === "cancelled") throw new Error("Cancelled.");
@@ -52,13 +52,14 @@ async function viaServer(req: DesignRequest): Promise<DesignResponse> {
     throw new Error("Can't reach the agent server. Is `npm run dev` running?");
   }
   const data = (await res.json().catch(() => ({}))) as Partial<DesignResponse> & { error?: string };
-  if (!res.ok || !data.svg) throw new Error(data.error ?? `Server returned ${res.status}.`);
-  return { svg: data.svg, summary: data.summary ?? "", answers: data.answers ?? [] };
+  if (!res.ok || (!data.svg && !data.patch?.length)) throw new Error(data.error ?? `Server returned ${res.status}.`);
+  return { svg: data.svg ?? "", patch: data.patch ?? [], summary: data.summary ?? "", answers: data.answers ?? [] };
 }
 
 /** Ask the design agent: Claude from the page inside an artifact, else the local server. */
 export function requestDesign(req: DesignRequest, sketch: HTMLCanvasElement): Promise<DesignResponse> {
   if (!inArtifact) return viaServer(req);
+  if (!req.image) return viaArtifact(req, null);
   return new Promise<Blob>((resolve, reject) =>
     sketch.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn't capture the sketch."))), "image/png"),
   ).then((png) => viaArtifact(req, png));

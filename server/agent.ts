@@ -12,6 +12,19 @@ const SCHEMA = {
   type: "object",
   properties: {
     svg: { type: "string" },
+    patch: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          op: { type: "string", enum: ["replace", "remove", "insert_before", "insert_after", "append_to"] },
+          id: { type: "string" },
+          svg: { type: "string" },
+        },
+        required: ["op", "id", "svg"],
+        additionalProperties: false,
+      },
+    },
     summary: { type: "string" },
     answers: {
       type: "array",
@@ -23,7 +36,7 @@ const SCHEMA = {
       },
     },
   },
-  required: ["svg", "summary", "answers"],
+  required: ["svg", "patch", "summary", "answers"],
   additionalProperties: false,
 } as const;
 
@@ -35,10 +48,10 @@ export class AgentError extends Error {
 
 export async function generateDesign(req: DesignRequest): Promise<DesignResponse> {
   const content: Anthropic.Beta.BetaContentBlockParam[] = [
-    { type: "image", source: { type: "base64", media_type: "image/png", data: req.image } },
-    {
-      type: "text",
-      text: describeBoard(req),    },
+    ...(req.image
+      ? [{ type: "image" as const, source: { type: "base64" as const, media_type: "image/png" as const, data: req.image } }]
+      : []),
+    { type: "text", text: describeBoard(req) },
   ];
 
   const stream = client.beta.messages.stream({
@@ -68,5 +81,5 @@ export async function generateDesign(req: DesignRequest): Promise<DesignResponse
   } catch {
     throw new AgentError("The agent returned an unreadable answer.");
   }
-  return parsed;
+  return { ...parsed, patch: Array.isArray(parsed.patch) ? parsed.patch : [] };
 }

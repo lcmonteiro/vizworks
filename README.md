@@ -33,6 +33,13 @@ Production: `npm run build && npm start` serves the app and API on port 8787 (`P
 
 The model defaults to `claude-opus-5-5`; set `VIZWORKS_MODEL` to use another. Credentials stay on the server; the browser never sees them.
 
+## Why updates are cheaper and more precise
+
+- Every element of a design gets an id. A hint is tied to the element under its pointed spot, and the agent receives that element's id and markup, not only x/y coordinates.
+- On updates the agent can answer with edits (replace, remove, insert, append by element id) instead of rewriting the whole SVG. Output tokens, which cost most and set the wait, drop from the whole design to the changed parts. If an edit does not apply, the app asks once more for the whole SVG.
+- When the new marks are only hints tied to elements, the sketch image is not sent at all; the SVG and the targets are enough. A first sketch, new strokes, text boxes, or a hint not on any element still send the image.
+- Patching is only offered when every new mark lies inside the current design; otherwise the agent returns a whole SVG with a larger frame.
+
 ## Claude artifact preview
 
 `npm run build:artifact` writes `dist-artifact/vizworks.html`, the whole app in one file. Published as a Claude artifact (declaring the `sample` capability with images), **Generate design** asks Claude straight from the page on the viewer's own account, with no server or key. Downloads are blocked there, so the SVG and the brief are copied instead.
