@@ -229,11 +229,15 @@ export function App() {
             ))}
           </>
         )}
-        <span className="sep" />
-        <button title="Zoom out (-)" onClick={() => zoomBy(0.8)}>−</button>
-        <span className="zoom" title="Zoom">{Math.round(camera.zoom * 100)}%</span>
-        <button title="Zoom in (+)" onClick={() => zoomBy(1.25)}>+</button>
-        <button title="Fit to drawing (1)" onClick={fit}>⤢</button>
+        {tool === "pan" && (
+          <>
+            <span className="sep" />
+            <button title="Zoom out (-)" onClick={() => zoomBy(0.8)}>−</button>
+            <span className="zoom" title="Zoom">{Math.round(camera.zoom * 100)}%</span>
+            <button title="Zoom in (+)" onClick={() => zoomBy(1.25)}>+</button>
+            <button title="Fit to drawing (1)" onClick={fit}>⤢</button>
+          </>
+        )}
         <span className="sep" />
         <button title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>↶</button>
         <button title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}>↷</button>
