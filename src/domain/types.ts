@@ -52,6 +52,15 @@ export interface Design {
   answers: { text: string; answer: string }[];
 }
 
+/** One entry of the change log: a commit, with the design it produced. */
+export interface Commit {
+  id: string;
+  createdAt: number;
+  svg: string;
+  summary: string;
+  answers: { text: string; answer: string }[];
+}
+
 /** An element of the design the person erased: a pending removal, until the agent applies it. */
 export interface Removal {
   id: string;
@@ -72,6 +81,8 @@ export interface Board {
   context: string;
   /** Persistent layer. */
   design: Design | null;
+  /** Every commit, oldest first. */
+  history?: Commit[];
   /** Changes layer: additions. */
   strokes: Stroke[];
   notes: Note[];

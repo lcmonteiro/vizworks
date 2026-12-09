@@ -16,22 +16,22 @@ interface Props {
   onClose: () => void;
 }
 
-/** Side panel: the design, the agent's answers and ways to take the work elsewhere. */
-export function AgentPanel({
+/** Side panel: every commit, the current design and ways to take the work elsewhere. */
+export function ChangeLog({
   board, showDesign, setShowDesign, designOpacity, setDesignOpacity, copied, copy, onExportBrief, onDiscardDesign, onClose,
 }: Props) {
   const design = board.design;
-  const answers = design?.answers ?? [];
+  const history = board.history ?? [];
   return (
     <aside className="panel">
       <div className="panel-head">
-        <h2>Agent</h2>
+        <h2>Change log</h2>
         <button title="Close panel" onClick={onClose}>×</button>
       </div>
 
       {design && (
         <section>
-          <h3>Design</h3>
+          <h3>Current design</h3>
           <img
             className="preview"
             alt="Design preview"
@@ -70,12 +70,27 @@ export function AgentPanel({
         </section>
       )}
 
-      {answers.length > 0 && (
-        <section>
-          <h3>Answers</h3>
-          <AnswersList answers={answers} />
-        </section>
-      )}
+      <section>
+        <h3>Commits</h3>
+        {history.length === 0 ? (
+          <p className="muted">Nothing committed yet. Sketch, add hints, then press Commit.</p>
+        ) : (
+          <ol className="commits">
+            {[...history].reverse().map((c, i) => (
+              <li key={c.id}>
+                <b>#{history.length - i}</b> <span className="muted">{new Date(c.createdAt).toLocaleString()}</span>
+                <img
+                  className="preview"
+                  alt={`Commit ${history.length - i}`}
+                  src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(c.svg)}`}
+                />
+                {c.summary && <p>{c.summary}</p>}
+                {c.answers.length > 0 && <AnswersList answers={c.answers} />}
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
 
       <section>
         <h3>Hand off elsewhere</h3>

@@ -14,12 +14,7 @@ interface Props {
   /** Nothing on the board: clearing does nothing. */
   empty: boolean;
   onClear: () => void;
-  hasContent: boolean;
   hasDesign: boolean;
-  busy: boolean;
-  onGenerate: () => void;
-  panelOpen: boolean;
-  onTogglePanel: () => void;
   color: string;
   setColor: (c: string) => void;
   width: number;
@@ -37,8 +32,7 @@ interface Props {
 }
 
 export function Toolbar({
-  tool, chooseTool, canUndo, canRedo, undo, redo, empty, onClear, hasContent, hasDesign, busy, onGenerate,
-  panelOpen, onTogglePanel, color, setColor, width, setWidth, eraserSize, setEraserSize, eraserLayer,
+  tool, chooseTool, canUndo, canRedo, undo, redo, empty, onClear, hasDesign, color, setColor, width, setWidth, eraserSize, setEraserSize, eraserLayer,
   setEraserLayer, shownStyle, changeStyle, camera, zoomBy, fit,
 }: Props) {
   return (
@@ -63,19 +57,6 @@ export function Toolbar({
         onClick={onClear}
       >
         <Icon name="trash" />
-      </button>
-      <span className="sep" />
-      <button
-        className="generate"
-        title="Ask the agent to design from your sketch and notes"
-        disabled={busy || !hasContent}
-        onClick={onGenerate}
-      >
-        <Icon name="spark" size={16} />
-        {busy ? "Designing…" : hasDesign ? "Update design" : "Generate design"}
-      </button>
-      <button className={panelOpen ? "on" : ""} title="Design, answers and export" onClick={onTogglePanel}>
-        <Icon name="panel" />
       </button>
       </div>
       {/* Options belong to the selected tool and only show while it is selected. */}
@@ -158,7 +139,7 @@ export function Toolbar({
           <button
             className={`seg${eraserLayer === "design" ? " on" : ""}`}
             disabled={!hasDesign}
-            title={hasDesign ? "Erase parts of the design: they are marked, and removed when you generate" : "No design yet"}
+            title={hasDesign ? "Erase parts of the design: they are marked, and removed when you commit" : "No design yet"}
             onClick={() => setEraserLayer("design")}
           >
             Design

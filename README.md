@@ -5,27 +5,27 @@ A sketch-and-prompt whiteboard. Draw rough shapes, drop notes next to them, and 
 ## Two layers
 
 - **Persistent layer:** the design. The agent keeps it; each round starts from it.
-- **Changes layer:** what you have done since the last design. **Additions** are pencil strokes, text boxes and hints. **Removals** are parts of the design you erased: they show in red until you generate.
+- **Changes layer:** what you have done since the last design. **Additions** are pencil strokes, text boxes and hints. **Removals** are parts of the design you erased: they show in red until you commit.
 
 The **eraser** has two options. **Changes** erases your own marks (strokes, and removals you marked: erasing a red mark takes the removal back); nothing reaches the agent. **Design** erases a part of the persistent layer: the element under the eraser is marked for removal. Press **Update design** and the agent applies the additions and removals and the result becomes the new persistent layer. What you erased stays erased even if the agent forgets to remove it.
 
 ## What goes on a board
 
 - **Brief:** the "Brief" button (top left) opens a text box for the general context of the board: what it is for, audience, tone. It is sent to the agent with every request.
-- **Toolbar:** the top row holds the tools (pencil, text, eraser, eye) plus undo, redo, clear, Generate and the side panel. Each tool's options appear in a second row only while that tool is selected: pencil colour and thickness, text font, bold, italic and size (they change the selected text box, or the next one you place), eraser size, and for the eye zoom and fit to drawing.
+- **Toolbar:** the top row holds the tools (pencil, text, eraser, eye) plus undo, redo and clear. The **Commit** and **Change log** buttons float on the right side of the board. Each tool's options appear in a second row only while that tool is selected: pencil colour and thickness, text font, bold, italic and size (they change the selected text box, or the next one you place), eraser size, and for the eye zoom and fit to drawing.
 - **Pencil and eraser:** draw rough shapes; erase strokes by touching them.
 - **Eye:** drag to look around the board; wheel, Ctrl + wheel, pinch, or the + / − buttons to zoom; **Fit to drawing** frames everything.
 - **Text box:** pick the **T** tool and click where it goes. This is wording that belongs in the design.
 - **Hints for the agent:** hold a spot (long press) and a speech bubble appears with its tail pointing at that spot. Write anything about it: an instruction ("make this a circle"), a question ("what colour fits?"), a suggestion. No categories.
 - **Double-click** the board to switch between the pencil and the eye.
 
-The agent's answers to hints appear in the bubble and in the side panel.
+The agent's answers to hints appear in the bubble and in the change log.
 
 ## The loop
 
-1. Sketch with the pen and add notes. Optionally say what you are designing in the side panel.
-2. Press **Generate design**. The board is rendered to an image with numbered notes and sent to Claude, which returns an SVG design, a short summary and answers to your questions.
-3. The design appears on the board where your sketch was, and your sketch and hints are cleared, leaving just the design. The agent's replies to your hints show in a card over the board (and in the side panel). Draw on top of the design and add hints, then press **Update design**: the agent sees the current design plus your new marks and edits it.
+1. Sketch with the pen and add notes. Optionally say what you are designing in the Brief box.
+2. Press **Commit**. The board is rendered to an image with numbered notes and sent to Claude, which returns an SVG design, a short summary and answers to your questions.
+3. Each commit is recorded in the **Change log** (side panel) with its design, summary and answers. The design appears on the board where your sketch was, and your sketch and hints are cleared, leaving just the design. The agent's replies to your hints show in a card over the board (and in the change log). Draw on top of the design and add hints, then press **Commit** again: the agent sees the current design plus your new marks and edits it.
 
 You can also **Download SVG**, or **Export sketch + brief** (a PNG plus a JSON of every note) to hand the board to any other agent.
 
@@ -50,7 +50,7 @@ The model defaults to `claude-opus-5-5`; set `VIZWORKS_MODEL` to use another. Cr
 
 ## Claude artifact preview
 
-`npm run build:artifact` writes `dist-artifact/vizworks.html`, the whole app in one file. Published as a Claude artifact (declaring the `sample` capability with images), **Generate design** asks Claude straight from the page on the viewer's own account, with no server or key. Downloads are blocked there, so the SVG and the brief are copied instead.
+`npm run build:artifact` writes `dist-artifact/vizworks.html`, the whole app in one file. Published as a Claude artifact (declaring the `sample` capability with images), **Commit** asks Claude straight from the page on the viewer's own account, with no server or key. Downloads are blocked there, so the SVG and the brief are copied instead.
 
 ## Controls
 

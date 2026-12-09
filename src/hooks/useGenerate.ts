@@ -29,6 +29,10 @@ export function useGenerate(
       // The sketch and hints have done their job: leave just the design on the board.
       update((b) => ({
         ...b,
+        history: [
+          ...(b.history ?? []),
+          { id: crypto.randomUUID(), createdAt: Date.now(), svg, summary: data.summary ?? "", answers },
+        ],
         design: { svg, summary: data.summary ?? "", rect: snap.rect, createdAt: Date.now(), answers },
         // The changes layer has been applied to the persistent layer: start the next round clean.
         strokes: [],

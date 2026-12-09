@@ -113,6 +113,20 @@ button:disabled { opacity: 0.4; cursor: default; }
 .answers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .answers i { color: #6b6a66; }
 
+.float-actions {
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%); z-index: 2;
+  display: flex; flex-direction: column; gap: 8px; align-items: stretch;
+}
+.float-actions button {
+  display: inline-flex; align-items: center; gap: 6px; justify-content: center;
+  height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: #fff; color: #1f1f1f;
+  font-size: 14px; font-weight: 600; box-shadow: 0 2px 12px #00000033; white-space: nowrap;
+}
+.float-actions button.on { background: #eceae4; }
+.float-actions button.commit { background: #1f1f1f; color: #fff; }
+.float-actions button.commit:hover:not(:disabled) { background: #333; }
+.float-actions button:disabled { opacity: 0.5; }
+.commits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .toolbar button.generate {
   padding: 0 14px; font-size: 14px; font-weight: 600; background: #1f1f1f; color: #fff;
 }
