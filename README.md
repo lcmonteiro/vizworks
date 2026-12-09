@@ -68,8 +68,11 @@ The board is saved in your browser's local storage.
 
 ## Layout
 
-- `src/Board.tsx`: the canvas (drawing, erasing, notes, pan and zoom, design overlay)
-- `src/App.tsx`: toolbar and agent panel
-- `src/snapshot.ts`: renders the board to the PNG the agent sees, with numbered notes
+- `src/App.tsx`: wires state, hooks and components together
+- `src/domain/`: pure logic and types (geometry, camera math, erasing, SVG tools, prompt, snapshot)
+- `src/agent/`: the `DesignAgent` interface with two implementations (Claude artifact runtime, local server)
+- `src/state/`: board state with undo/redo, and the `BoardStorage` interface (localStorage by default)
+- `src/hooks/`: camera, keyboard shortcuts, long press, generate flow and other behavior
+- `src/components/`: the canvas (`Board`), `NoteCard`, `Toolbar`, `AgentPanel` and other UI
 - `server/agent.ts`: the Claude call (Anthropic TypeScript SDK, structured JSON output)
 - `server/index.ts`: small HTTP server for `/api/design` and the built app

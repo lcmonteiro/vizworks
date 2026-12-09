@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { DESIGN_INSTRUCTIONS, describeBoard } from "../src/prompt";
-import type { DesignRequest, DesignResponse } from "../src/types";
+import { DESIGN_INSTRUCTIONS, describeBoard } from "../src/domain/prompt";
+import type { DesignRequest, DesignResponse } from "../src/domain/types";
 
 export const MODEL = process.env.VIZWORKS_MODEL ?? "claude-opus-5-5";
 

@@ -1,21 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { BUBBLE_LEFT, hitStroke, NOTE_WIDTH, strokePath, TAIL, uid } from "./geometry";
-import { openDesign, type DesignIndex } from "./svgTools";
-import { DEFAULT_TEXT_STYLE, textCss } from "./textStyle";
-import type { Board as BoardData, EraserLayer, Note, Point, Stroke, TextStyle, Tool } from "./types";
-
-export interface Camera {
-  x: number;
-  y: number;
-  zoom: number;
-}
-
-export const MIN_ZOOM = 0.1;
-export const MAX_ZOOM = 5;
-const LONG_PRESS_MS = 550;
-const LONG_PRESS_SLOP = 8; // screen px the pointer may wander during a long press
+import { useRef, useState, type RefObject } from "react";
+import { zoomAround, type Camera } from "../domain/camera";
+import { eraseChanges, hitsChanges, removalAt } from "../domain/erase";
+import { strokePath, uid } from "../domain/geometry";
+import { openDesign, type DesignIndex } from "../domain/svgTools";
+import type { Board as BoardData, EraserLayer, Note, Point, Stroke, TextStyle, Tool } from "../domain/types";
+import { useLongPress } from "../hooks/useLongPress";
+import { useSpaceHeld } from "../hooks/useSpaceHeld";
+import { useWheelCamera } from "../hooks/useWheelCamera";
+import { NoteCard } from "./NoteCard";
 
 interface Props {
+  /** The element the board draws into; the parent owns it to measure it. */
+  viewportRef: RefObject<HTMLDivElement | null>;
   board: BoardData;
   update: (fn: (b: BoardData) => BoardData, record?: boolean) => void;
   checkpoint: () => void;
@@ -47,17 +43,14 @@ type Gesture =
   | { kind: "pinch"; cx: number; cy: number; dist: number }
   | { kind: "move-note"; id: string; last: Point; recorded: boolean };
 
-const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
-
 export function Board(props: Props) {
   const { board, update, checkpoint, tool, camera, setCamera, selectedId, setSelectedId } = props;
-  const viewport = useRef<HTMLDivElement>(null);
+  const viewport = props.viewportRef;
   const gesture = useRef<Gesture | null>(null);
   const pointers = useRef(new Map<number, Point>());
-  const press = useRef<{ timer: number; x: number; y: number } | null>(null);
   const [draft, setDraft] = useState<Stroke | null>(null);
-  const [ring, setRing] = useState<{ x: number; y: number } | null>(null);
-  const [spaceHeld, setSpaceHeld] = useState(false);
+  const spaceHeld = useSpaceHeld();
+  const longPress = useLongPress(viewport);
   const [focusNoteId, setFocusNoteId] = useState<string | null>(null);
 
   const toWorld = (clientX: number, clientY: number): Point => {
@@ -65,65 +58,13 @@ export function Board(props: Props) {
     return [(clientX - r.left) / camera.zoom + camera.x, (clientY - r.top) / camera.zoom + camera.y];
   };
 
-  // Space-to-pan, like most canvas tools.
-  useEffect(() => {
-    const typing = (e: KeyboardEvent) =>
-      e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement;
-    const down = (e: KeyboardEvent) => {
-      if (e.code === "Space" && !typing(e)) {
-        setSpaceHeld(true);
-        e.preventDefault();
-      }
-    };
-    const up = (e: KeyboardEvent) => e.code === "Space" && setSpaceHeld(false);
-    window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
-    return () => {
-      window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
-    };
-  }, []);
-
-  // Wheel pans; ctrl/cmd + wheel (and trackpad pinch) zooms around the cursor.
-  useEffect(() => {
-    const el = viewport.current!;
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      const r = el.getBoundingClientRect();
-      if (e.ctrlKey || e.metaKey) {
-        const sx = e.clientX - r.left;
-        const sy = e.clientY - r.top;
-        setCamera((c) => {
-          const zoom = clampZoom(c.zoom * Math.exp(-e.deltaY * 0.01));
-          const wx = sx / c.zoom + c.x;
-          const wy = sy / c.zoom + c.y;
-          return { zoom, x: wx - sx / zoom, y: wy - sy / zoom };
-        });
-      } else {
-        setCamera((c) => ({ ...c, x: c.x + e.deltaX / c.zoom, y: c.y + e.deltaY / c.zoom }));
-      }
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
-  }, [setCamera]);
-
-  useEffect(() => () => clearPress(), []);
+  useWheelCamera(viewport, setCamera);
 
   const panning = tool === "pan" || spaceHeld;
 
-  function clearPress() {
-    if (press.current) window.clearTimeout(press.current.timer);
-    press.current = null;
-    setRing(null);
-  }
-
   /** Hold still for a moment and a hint bubble for the agent appears, pointing there. */
   const startPress = (e: React.PointerEvent, world: Point) => {
-    clearPress();
-    const r = viewport.current!.getBoundingClientRect();
-    const timer = window.setTimeout(() => {
-      press.current = null;
-      setRing(null);
+    longPress.start(e, () => {
       if (gesture.current?.kind === "erase") gesture.current.index?.close();
       gesture.current = null; // drop the stroke or erase that began with this press
       setDraft(null);
@@ -131,9 +72,7 @@ export function Board(props: Props) {
       update((b) => ({ ...b, notes: [...b.notes, note] }));
       setSelectedId(note.id);
       setFocusNoteId(note.id);
-    }, LONG_PRESS_MS);
-    press.current = { timer, x: e.clientX, y: e.clientY };
-    setRing({ x: e.clientX - r.left, y: e.clientY - r.top });
+    });
   };
 
   const eraseAt = (p: Point) => {
@@ -147,48 +86,25 @@ export function Board(props: Props) {
     };
     if (g.layer === "design") {
       // Persistent layer: mark the design element under the eraser for removal.
-      const design = board.design;
-      if (!design || !g.index) return;
-      const hit = g.index.hit((p[0] - design.rect.x) / design.rect.w, (p[1] - design.rect.y) / design.rect.h);
-      // Never the whole page behind everything by accident.
-      if (!hit || hit.box.fw * hit.box.fh > 0.85 || board.removals.some((r) => r.id === hit.id)) return;
+      if (!g.index) return;
+      const removal = removalAt(board, g.index, p);
+      if (!removal) return;
       record();
-      const box = {
-        x: design.rect.x + hit.box.fx * design.rect.w,
-        y: design.rect.y + hit.box.fy * design.rect.h,
-        w: hit.box.fw * design.rect.w,
-        h: hit.box.fh * design.rect.h,
-      };
       update(
-        (b) =>
-          b.removals.some((r) => r.id === hit.id)
-            ? b
-            : { ...b, removals: [...b.removals, { id: hit.id, tag: hit.tag, snippet: hit.snippet, box }] },
+        (b) => (b.removals.some((r) => r.id === removal.id) ? b : { ...b, removals: [...b.removals, removal] }),
         false,
       );
       return;
     }
-    // Changes layer: strokes you drew, and removals you marked (erasing a mark takes it back).
     const tol = props.eraserSize / camera.zoom;
-    const inBox = (r: { box: { x: number; y: number; w: number; h: number } }) =>
-      p[0] >= r.box.x && p[0] <= r.box.x + r.box.w && p[1] >= r.box.y && p[1] <= r.box.y + r.box.h;
-    const hitStrokes = board.strokes.some((s) => hitStroke(s, p, tol));
-    const hitRemovals = board.removals.some(inBox);
-    if (!hitStrokes && !hitRemovals) return;
+    if (!hitsChanges(board, p, tol)) return;
     record();
-    update(
-      (b) => ({
-        ...b,
-        strokes: b.strokes.filter((s) => !hitStroke(s, p, tol)),
-        removals: b.removals.filter((r) => !inBox(r)),
-      }),
-      false,
-    );
+    update((b) => eraseChanges(b, p, tol), false);
   };
 
   const beginPinch = () => {
     const [a, b] = [...pointers.current.values()];
-    clearPress();
+    longPress.clear();
     setDraft(null);
     if (gesture.current?.kind === "erase") gesture.current.index?.close();
     gesture.current = {
@@ -247,9 +163,7 @@ export function Board(props: Props) {
 
   const onPointerMove = (e: React.PointerEvent) => {
     if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, [e.clientX, e.clientY]);
-    if (press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > LONG_PRESS_SLOP) {
-      clearPress();
-    }
+    longPress.move(e);
     const g = gesture.current;
     if (!g) return;
 
@@ -264,13 +178,10 @@ export function Board(props: Props) {
       g.cx = cx;
       g.cy = cy;
       g.dist = dist;
-      setCamera((c) => {
-        const zoom = clampZoom(c.zoom * (dist / prev.dist));
-        // The world point that was under the old centre ends up under the new one.
-        const wx = (prev.cx - r.left) / c.zoom + c.x;
-        const wy = (prev.cy - r.top) / c.zoom + c.y;
-        return { zoom, x: wx - (cx - r.left) / zoom, y: wy - (cy - r.top) / zoom };
-      });
+      // The world point that was under the old centre ends up under the new one.
+      const from = { x: prev.cx - r.left, y: prev.cy - r.top };
+      const to = { x: cx - r.left, y: cy - r.top };
+      setCamera((c) => zoomAround(c, from, c.zoom * (dist / prev.dist), to));
       return;
     }
     if (g.kind === "pan") {
@@ -305,7 +216,7 @@ export function Board(props: Props) {
 
   const onPointerUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
-    clearPress();
+    longPress.clear();
     const g = gesture.current;
     if (g?.kind === "pinch") {
       if (pointers.current.size < 2) gesture.current = null;
@@ -321,7 +232,6 @@ export function Board(props: Props) {
   };
 
   const onDoubleClick = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest(".note")) return;
     props.onToggleMode();
   };
 
@@ -411,111 +321,7 @@ export function Board(props: Props) {
           />
         ))}
       </div>
-      {ring && <span className="press-ring" style={{ left: ring.x, top: ring.y }} />}
+      {longPress.ring && <span className="press-ring" style={{ left: longPress.ring.x, top: longPress.ring.y }} />}
     </div>
-  );
-}
-
-interface NoteProps {
-  note: Note;
-  selected: boolean;
-  autoFocus: boolean;
-  onFocused: () => void;
-  onDragStart: (e: React.PointerEvent) => void;
-  onSelect: () => void;
-  onEditStart: () => void;
-  onChange: (patch: Partial<Note>, record: boolean) => void;
-  onDelete: () => void;
-  onEmptyBlur: () => void;
-}
-
-function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, onSelect, onEditStart, onChange, onDelete, onEmptyBlur }: NoteProps) {
-  const text = useRef<HTMLTextAreaElement>(null);
-  const editing = useRef(false);
-  const isText = note.intent === "text";
-
-  useLayoutEffect(() => {
-    const t = text.current!;
-    t.style.height = "auto";
-    t.style.height = `${t.scrollHeight}px`;
-  }, [note.text]);
-
-  useEffect(() => {
-    if (autoFocus) {
-      text.current!.focus();
-      onFocused();
-    }
-  }, [autoFocus, onFocused]);
-
-  const field = (
-    <textarea
-      ref={text}
-      rows={1}
-      value={note.text}
-      style={isText ? textCss(note.style ?? DEFAULT_TEXT_STYLE) : undefined}
-      placeholder={
-        isText ? "Type text…" : "Hint for the agent about this spot… e.g. make this a circle"
-      }
-      onBlur={() => {
-        editing.current = false;
-        onEmptyBlur();
-      }}
-      onChange={(e) => {
-        // One undo step per editing session, taken on the first keystroke.
-        if (!editing.current) {
-          onEditStart();
-          editing.current = true;
-        }
-        onChange({ text: e.target.value }, false);
-      }}
-    />
-  );
-
-  if (isText) {
-    return (
-      <div
-        className={`note text-box${selected ? " selected" : ""}`}
-        style={{ left: note.x, top: note.y, width: NOTE_WIDTH }}
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          onSelect();
-        }}
-      >
-        <div className="text-bar">
-          <span className="grip" title="Drag to move" onPointerDown={onDragStart}>⠿</span>
-          <button
-            title="Delete text"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={onDelete}
-          >
-            ×
-          </button>
-        </div>
-        {field}
-      </div>
-    );
-  }
-
-  // A hint: a speech bubble above the spot it points at, tail down to the pin.
-  return (
-    <>
-      <span className="pin" style={{ left: note.x, top: note.y }} />
-      <div
-        className={`note hint-bubble${selected ? " selected" : ""}`}
-        style={{ left: note.x - BUBBLE_LEFT, top: note.y - TAIL, width: NOTE_WIDTH }}
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          onSelect();
-        }}
-      >
-        <div className="text-bar">
-          <span className="grip" title="Drag to move" onPointerDown={onDragStart}>⠿</span>
-          <button title="Delete hint" onPointerDown={(e) => e.stopPropagation()} onClick={onDelete}>
-            ×
-          </button>
-        </div>
-        {field}
-      </div>
-    </>
   );
 }

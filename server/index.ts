@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Anthropic from "@anthropic-ai/sdk";
 import { AgentError, generateDesign, MODEL } from "./agent";
-import type { DesignRequest } from "../src/types";
+import type { DesignRequest } from "../src/domain/types";
 
 const PORT = Number(process.env.PORT ?? 8787);
 const MAX_BODY = 20 * 1024 * 1024;
