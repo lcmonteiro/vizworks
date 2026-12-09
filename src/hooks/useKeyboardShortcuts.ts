@@ -1,0 +1,46 @@
+import { useEffect } from "react";
+import type { Tool } from "../domain/types";
+
+interface Shortcuts {
+  undo: () => void;
+  redo: () => void;
+  deleteSelected: () => void;
+  clearSelection: () => void;
+  chooseTool: (t: Tool) => void;
+  /** Tool picked by a bare key, if any. */
+  toolForKey: (key: string) => Tool | undefined;
+  fit: () => void;
+  zoomBy: (factor: number) => void;
+}
+
+/** Window-level keyboard shortcuts; they stay out of the way while typing. */
+export function useKeyboardShortcuts(s: Shortcuts) {
+  const { undo, redo, deleteSelected, clearSelection, chooseTool, toolForKey, fit, zoomBy } = s;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t instanceof HTMLTextAreaElement || t instanceof HTMLInputElement) return;
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if (mod && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        redo();
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        deleteSelected();
+      } else if (e.key === "Escape") {
+        clearSelection();
+      } else if (!mod) {
+        const tool = toolForKey(e.key.toLowerCase());
+        if (tool) chooseTool(tool);
+        if (e.key === "1") fit();
+        if (e.key === "+" || e.key === "=") zoomBy(1.25);
+        if (e.key === "-") zoomBy(0.8);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undo, redo, deleteSelected, clearSelection, chooseTool, toolForKey, fit, zoomBy]);
+}

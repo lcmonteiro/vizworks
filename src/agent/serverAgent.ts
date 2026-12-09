@@ -1,0 +1,21 @@
+import type { DesignResponse } from "../domain/types";
+import type { DesignAgent } from "./DesignAgent";
+
+/** Asks the local agent server (`npm run dev`). */
+export const serverAgent: DesignAgent = {
+  async design(req): Promise<DesignResponse> {
+    let res: Response;
+    try {
+      res = await fetch("/api/design", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(req),
+      });
+    } catch {
+      throw new Error("Can't reach the agent server. Is `npm run dev` running?");
+    }
+    const data = (await res.json().catch(() => ({}))) as Partial<DesignResponse> & { error?: string };
+    if (!res.ok || (!data.svg && !data.patch?.length)) throw new Error(data.error ?? `Server returned ${res.status}.`);
+    return { svg: data.svg ?? "", patch: data.patch ?? [], summary: data.summary ?? "", answers: data.answers ?? [] };
+  },
+};
