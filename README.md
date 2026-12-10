@@ -16,7 +16,7 @@ The **eraser** has two options. **Changes** erases your own marks (strokes, and 
 - **Pencil and eraser:** draw rough shapes; erase strokes by touching them.
 - **Eye:** drag to look around the board; wheel, Ctrl + wheel, pinch, or the + / − buttons to zoom; **Fit to drawing** frames everything.
 - **Text box:** pick the **T** tool and long-press where it goes. This is wording that belongs in the design. The frame only shows while you edit or select the text; otherwise the board shows just the text.
-- **Hints for the agent:** hold a spot (long press) and a speech bubble appears with its tail pointing at that spot. Write anything about it: an instruction ("make this a circle"), a question ("what colour fits?"), a suggestion. No categories.
+- **Hints for the agent:** in the eye (navigation) mode, hold a spot (long press) and a speech bubble appears with its tail pointing at that spot. Write anything about it: an instruction ("make this a circle"), a question ("what colour fits?"), a suggestion. No categories.
 - **Double-click** the board to switch between the pencil and the eye.
 
 The agent's answers to hints appear in the bubble and in the change log.
@@ -58,7 +58,8 @@ The model defaults to `claude-opus-5-5`; set `VIZWORKS_MODEL` to use another. Cr
 |---|---|
 | P / T / E / V | Pencil / text box / eraser / eye (look around and zoom) |
 | Double-click | Toggle pencil and eye |
-| Long press | Hint bubble for the agent, pointing at that spot |
+| Long press (eye mode) | Hint bubble for the agent, pointing at that spot |
+| Long press (text tool) | New text at that spot |
 | Wheel, Ctrl + wheel, pinch | Scroll, zoom |
 | + / − / 1 | Zoom in / zoom out / fit to drawing |
 | Space (held) | Move |

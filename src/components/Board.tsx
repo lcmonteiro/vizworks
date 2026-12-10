@@ -62,7 +62,7 @@ export function Board(props: Props) {
 
   const panning = tool === "pan" || spaceHeld;
 
-  /** Hold still for a moment and a hint bubble for the agent appears, pointing there. */
+  /** Eye mode: hold still for a moment and a hint bubble for the agent appears, pointing there. */
   const startPress = (e: React.PointerEvent, world: Point, kind: "hint" | "text" = "hint") => {
     longPress.start(e, () => {
       if (gesture.current?.kind === "erase") gesture.current.index?.close();
@@ -141,7 +141,6 @@ export function Board(props: Props) {
         const stroke: Stroke = { id: uid(), points: [p], color: props.color, width: props.width };
         gesture.current = { kind: "draw", stroke };
         setDraft(stroke);
-        startPress(e, p);
         break;
       }
       case "eraser":
@@ -152,7 +151,6 @@ export function Board(props: Props) {
           index: props.eraserLayer === "design" && board.design ? openDesign(board.design.svg) : null,
         };
         eraseAt(p);
-        startPress(e, p);
         break;
       case "text":
         // Text is placed with a long press, so a tap or a drag never leaves stray boxes.
