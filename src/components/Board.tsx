@@ -33,8 +33,8 @@ interface Props {
   selectedId: string | null;
   setSelectedId: (id: string | null) => void;
   showDesign: boolean;
-  /** A past commit to show instead of the latest design: faded base plus the commit's own changes. */
-  timeline: { base: string | null; top: string; rect: Rect | null } | null;
+  /** A past commit to show instead of the latest design: the design as of then, earlier work faded. */
+  timeline: { svg: string; rect: Rect | null } | null;
   designOpacity: number;
 }
 
@@ -273,28 +273,19 @@ export function Board(props: Props) {
         style={{ transform: `scale(${camera.zoom}) translate(${-camera.x}px, ${-camera.y}px)` }}
       >
         {props.timeline && props.timeline.rect && props.showDesign ? (
-          [
-            props.timeline.base ? { svg: props.timeline.base, opacity: props.designOpacity * 0.35 } : null,
-            { svg: props.timeline.top, opacity: props.designOpacity },
-          ].map((layer, i) =>
-            layer ? (
-              <img
-                key={i}
-                className="design-layer"
-                alt={i === 0 ? "Earlier commits, faded" : "This commit's changes"}
-                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(layer.svg)}`}
-                style={{
-                  left: props.timeline!.rect!.x,
-                  top: props.timeline!.rect!.y,
-                  width: props.timeline!.rect!.w,
-                  height: props.timeline!.rect!.h,
-                  opacity: layer.opacity,
-                  ...(i === 1 && props.timeline!.base ? { background: "transparent", boxShadow: "none" } : null),
-                }}
-                draggable={false}
-              />
-            ) : null,
-          )
+          <img
+            className="design-layer"
+            alt="The design as of the chosen commit"
+            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(props.timeline.svg)}`}
+            style={{
+              left: props.timeline.rect.x,
+              top: props.timeline.rect.y,
+              width: props.timeline.rect.w,
+              height: props.timeline.rect.h,
+              opacity: props.designOpacity,
+            }}
+            draggable={false}
+          />
         ) : (
           design && props.showDesign && (
             <img

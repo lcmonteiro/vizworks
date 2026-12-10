@@ -113,7 +113,7 @@ export function App() {
   const timeline = useMemo(() => {
     if (viewing === null || viewing >= history.length) return null;
     try {
-      return { ...timelineAt(history, viewing), rect: history[viewing].rect ?? board.design?.rect ?? null };
+      return { svg: timelineAt(history, viewing), rect: history[viewing].rect ?? board.design?.rect ?? null };
     } catch {
       return null;
     }

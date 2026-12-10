@@ -1,4 +1,4 @@
-import { applyPatch, normalizeSvg, removeElements } from "./svgTools";
+import { applyPatch, normalizeSvg } from "./svgTools";
 import type { Commit, PatchOp } from "./types";
 
 function parse(svg: string): Element {
@@ -89,16 +89,33 @@ export function designAt(history: Edits[], k: number): string {
 
 const idOf = (svg: string) => svg.match(/\sid="([^"]*)"/)?.[1];
 
+const NOT_DRAWN = "defs, clipPath, mask, pattern, symbol, marker, linearGradient, radialGradient, filter, style, title, desc, metadata";
+const FADE = 0.35;
+
 /**
- * Commit `k` in its place in time: `base` is the design then without what this
- * commit touched (to be shown faded), `top` is just what it added or changed.
+ * Commit `k` in its place in time, as one picture: the design as it stood right
+ * after it, with everything this commit did not add or change drawn faded.
+ * Fading happens in place, so the stacking order stays what the design says.
  */
-export function timelineAt(history: Edits[], k: number): { base: string | null; top: string } {
+export function timelineAt(history: Edits[], k: number): string {
   const c = history[k];
   const state = designAt(history, k);
-  if (c.rewrite !== undefined) return { base: null, top: state };
-  const touched = c.delta.flatMap((o) => (o.op === "remove" ? [] : [o.op === "replace" ? o.id : idOf(o.svg)])).filter(Boolean) as string[];
-  return { base: removeElements(state, touched), top: deltaPreview(c) };
+  if (c.rewrite !== undefined) return state;
+  const touched = new Set(
+    c.delta.flatMap((o) => (o.op === "remove" ? [] : [o.op === "replace" ? o.id : idOf(o.svg)])).filter(Boolean) as string[],
+  );
+  const doc = parse(state).ownerDocument;
+  const faded = new Set<Element>();
+  for (const el of doc.documentElement.querySelectorAll("*")) {
+    if (el.localName === "g" || el.closest(NOT_DRAWN)) continue;
+    let skip = false;
+    for (let a: Element | null = el; a && !skip; a = a.parentElement) skip = (a.id !== "" && touched.has(a.id)) || faded.has(a);
+    if (skip) continue;
+    const own = Number(el.getAttribute("opacity") ?? 1);
+    el.setAttribute("opacity", String((Number.isFinite(own) ? own : 1) * FADE));
+    faded.add(el);
+  }
+  return markup(doc.documentElement);
 }
 
 /** One line per edit, in words: "added circle el-3", "changed path el-1", "removed el-2". */
