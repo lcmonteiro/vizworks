@@ -5,9 +5,11 @@ import type { TextStyle } from "./types";
 export const FONTS: Record<TextStyle["font"], { label: string; css: string }> = {
   sans: { label: "Sans", css: "system-ui, -apple-system, 'Segoe UI', sans-serif" },
   serif: { label: "Serif", css: "Georgia, 'Times New Roman', serif" },
-  mono: { label: "Mono", css: "ui-monospace, Menlo, Consolas, monospace" },
-  hand: { label: "Handwritten", css: "'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" },
+  hand: { label: "Handwriting", css: "'Segoe Print', 'Bradley Hand', 'Chalkboard SE', 'Comic Sans MS', cursive" },
 };
+
+/** Boards saved with a font that is no longer offered fall back to sans. */
+const fontOf = (style: TextStyle) => FONTS[style.font] ?? FONTS.sans;
 
 export const FONT_IDS = Object.keys(FONTS) as TextStyle["font"][];
 export const TEXT_SIZES: { size: number; label: string }[] = [
@@ -21,7 +23,7 @@ export const TEXT_LINE_HEIGHT = 1.3;
 
 export function textCss(style: TextStyle): CSSProperties {
   return {
-    fontFamily: FONTS[style.font].css,
+    fontFamily: fontOf(style).css,
     fontWeight: style.bold ? 700 : 400,
     fontStyle: style.italic ? "italic" : "normal",
     fontSize: style.size,
@@ -31,11 +33,11 @@ export function textCss(style: TextStyle): CSSProperties {
 
 /** The same style as a canvas font string, at a scale. */
 export function canvasFont(style: TextStyle, scale = 1): string {
-  return `${style.italic ? "italic " : ""}${style.bold ? "bold " : ""}${style.size * scale}px ${FONTS[style.font].css}`;
+  return `${style.italic ? "italic " : ""}${style.bold ? "bold " : ""}${style.size * scale}px ${fontOf(style).css}`;
 }
 
 /** A short plain-words description of a style, for the agent. */
 export function describeStyle(style: TextStyle, scale = 1): string {
-  const looks = [FONTS[style.font].label.toLowerCase(), style.bold && "bold", style.italic && "italic"].filter(Boolean);
+  const looks = [fontOf(style).label.toLowerCase(), style.bold && "bold", style.italic && "italic"].filter(Boolean);
   return `${looks.join(" ")}, about ${Math.round(style.size * scale)}px tall`;
 }

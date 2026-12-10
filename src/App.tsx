@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { defaultAgent, inArtifact } from "./agent";
-import { AgentPanel } from "./components/AgentPanel";
+import { ChangeLog } from "./components/ChangeLog";
 import { AnswersCard } from "./components/AnswersCard";
 import { Board } from "./components/Board";
 import { BriefBox } from "./components/BriefBox";
 import { EmptyHint } from "./components/EmptyHint";
+import { Icon } from "./components/icons";
 import { Toolbar } from "./components/Toolbar";
 import { COLORS, ERASER_SIZES, TOOLS, WIDTHS } from "./components/toolbarConfig";
 import { contentBounds, union } from "./domain/geometry";
@@ -32,9 +33,9 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showDesign, setShowDesign] = useState(true);
   const [designOpacity, setDesignOpacity] = useState(1);
-  // Just the whiteboard by default; the agent panel opens on demand.
+  // Just the whiteboard by default; the change log opens on demand.
   const [panelOpen, setPanelOpen] = useState(false);
-  // The agent's replies show over the board after each design, until dismissed.
+  // The agent's replies show over the board after each commit, until dismissed.
   const [answersOpen, setAnswersOpen] = useState(false);
 
   const { status, setStatus, generate } = useGenerate(defaultAgent, board, update, (answerCount) => {
@@ -139,12 +140,7 @@ export function App() {
           redo={redo}
           empty={empty}
           onClear={() => update((b) => ({ context: b.context, strokes: [], notes: [], removals: [], design: null }))}
-          hasContent={hasContent}
           hasDesign={!!board.design}
-          busy={status.state === "busy"}
-          onGenerate={generate}
-          panelOpen={panelOpen}
-          onTogglePanel={() => setPanelOpen((o) => !o)}
           color={color}
           setColor={setColor}
           width={width}
@@ -165,11 +161,31 @@ export function App() {
             {status.message}
           </div>
         )}
-        {status.state === "busy" && <div className="toast">Claude is thinking. This can take a minute or two.</div>}
+        {status.state === "busy" && <div className="toast">Committing: Claude is thinking. This can take a minute or two.</div>}
 
         {answersOpen && answers.length > 0 && board.design && (
           <AnswersCard design={board.design} onClose={() => setAnswersOpen(false)} />
         )}
+
+        <div className="float-actions">
+          <button
+            className="commit"
+            title="Commit: the agent turns your sketch and notes into the design, and logs it"
+            aria-label="Commit"
+            disabled={status.state === "busy" || !hasContent}
+            onClick={generate}
+          >
+            <Icon name="spark" size={22} />
+          </button>
+          <button
+            className={panelOpen ? "on" : ""}
+            title={`Change log: every commit, the current design and export${(board.history?.length ?? 0) > 0 ? ` (${board.history!.length})` : ""}`}
+            aria-label="Change log"
+            onClick={() => setPanelOpen((o) => !o)}
+          >
+            <Icon name="panel" size={22} />
+          </button>
+        </div>
 
         <BriefBox value={board.context} onChange={(context) => update((b) => ({ ...b, context }), false)} />
 
@@ -177,7 +193,7 @@ export function App() {
       </div>
 
       {panelOpen && (
-        <AgentPanel
+        <ChangeLog
           board={board}
           showDesign={showDesign}
           setShowDesign={setShowDesign}

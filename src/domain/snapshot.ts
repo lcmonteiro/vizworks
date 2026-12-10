@@ -105,15 +105,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
     const n = i + 1;
     const h = noteHeight(note);
     if (note.intent === "text") {
-      // A plain text box: dashed outline, dark text, tiny number for reference.
-      ctx.save();
-      ctx.setLineDash([5, 4]);
-      ctx.strokeStyle = "#b5b3ac";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(note.x, note.y, NOTE_WIDTH, h, 6);
-      ctx.stroke();
-      ctx.restore();
+      // Plain text: dark text and a tiny number for reference, no outline.
       ctx.fillStyle = "#8a8a85";
       ctx.font = "bold 11px system-ui, sans-serif";
       ctx.fillText(`#${n}`, note.x, note.y - 4);

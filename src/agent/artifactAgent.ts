@@ -3,7 +3,7 @@ import type { DesignRequest, DesignResponse } from "../domain/types";
 import type { DesignAgent } from "./DesignAgent";
 
 const SAMPLE_ERRORS: Record<string, string> = {
-  not_granted: "Claude wasn't allowed for this page. Reload and allow it to generate designs.",
+  not_granted: "Claude wasn't allowed for this page. Reload and allow it to commit designs.",
   sampling_disabled: "Claude isn't available for this account.",
   rate_limited: "Too many requests right now. Try again in a little while.",
   refused: "Claude declined this sketch. Try changing the notes.",
