@@ -52,11 +52,21 @@ export interface Design {
   answers: { text: string; answer: string }[];
 }
 
-/** One entry of the change log: a commit, with the design it produced. */
+/**
+ * One entry of the change log: a commit. It holds only what changed since the
+ * previous commit, as edits by element id; applying every commit's delta in
+ * order, from nothing, gives the current design. `rewrite` is the whole
+ * design, kept only when the change cannot be said as edits.
+ */
 export interface Commit {
   id: string;
   createdAt: number;
-  svg: string;
+  delta: PatchOp[];
+  rewrite?: string;
+  /** The design's root element (size, viewBox) at this commit: the frame the delta applies in. */
+  root: string;
+  /** Where the design sat on the board at this commit. */
+  rect?: Rect;
   summary: string;
   answers: { text: string; answer: string }[];
 }

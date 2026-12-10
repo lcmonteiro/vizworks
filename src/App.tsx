@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { defaultAgent, inArtifact } from "./agent";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { defaultAgent } from "./agent";
 import { ChangeLog } from "./components/ChangeLog";
 import { AnswersCard } from "./components/AnswersCard";
 import { Board } from "./components/Board";
@@ -9,7 +9,7 @@ import { Icon } from "./components/icons";
 import { Toolbar } from "./components/Toolbar";
 import { COLORS, ERASER_SIZES, TOOLS, WIDTHS } from "./components/toolbarConfig";
 import { contentBounds, union } from "./domain/geometry";
-import { download, snapshot } from "./domain/snapshot";
+import { designAt, removeCommit, timelineAt } from "./domain/designDelta";
 import { DEFAULT_TEXT_STYLE } from "./domain/textStyle";
 import type { EraserLayer, TextStyle, Tool } from "./domain/types";
 import { useCamera } from "./hooks/useCamera";
@@ -31,15 +31,12 @@ export function App() {
   const [textStyle, setTextStyle] = useState<TextStyle>(DEFAULT_TEXT_STYLE);
   const [eraserLayer, setEraserLayer] = useState<EraserLayer>("changes");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [showDesign, setShowDesign] = useState(true);
-  const [designOpacity, setDesignOpacity] = useState(1);
   // Just the whiteboard by default; the change log opens on demand.
   const [panelOpen, setPanelOpen] = useState(false);
   // The agent's replies show over the board after each commit, until dismissed.
   const [answersOpen, setAnswersOpen] = useState(false);
 
   const { status, setStatus, generate } = useGenerate(defaultAgent, board, update, (answerCount) => {
-    setShowDesign(true);
     setAnswersOpen(answerCount > 0);
   });
   const { copied, copy } = useClipboard(() =>
@@ -92,17 +89,62 @@ export function App() {
   const empty = board.strokes.length === 0 && board.notes.length === 0 && !board.design;
   const hasContent = board.strokes.length > 0 || board.notes.length > 0 || board.removals.length > 0;
 
-  const exportBrief = async () => {
-    const snap = await snapshot(board);
-    if (!snap) return;
-    const { image: _image, ...rest } = snap.request;
-    if (inArtifact) {
-      // Downloads are blocked inside an artifact: copy the brief instead.
-      return copy("brief", JSON.stringify({ brief: board.context, ...rest }, null, 2));
+  // A commit picked in the change log: the board shows its design as of then, that commit's changes
+  // at full strength over everything before it, faded.
+  const [viewing, setViewing] = useState<number | null>(null);
+  const history = board.history ?? [];
+  const timeline = useMemo(() => {
+    if (viewing === null || viewing >= history.length) return null;
+    try {
+      return { svg: timelineAt(history, viewing), rect: history[viewing].rect ?? board.design?.rect ?? null };
+    } catch {
+      return null;
     }
-    download("vizworks-sketch.png", snap.canvas.toDataURL("image/png"));
-    const json = JSON.stringify({ brief: board.context, ...rest, image: "vizworks-sketch.png" }, null, 2);
-    download("vizworks-brief.json", URL.createObjectURL(new Blob([json], { type: "application/json" })));
+  }, [viewing, history, board.design?.rect]);
+  useEffect(() => {
+    if (viewing !== null && viewing >= history.length) setViewing(null);
+  }, [viewing, history.length]);
+
+  // What Copy SVG gives: the design as of the chosen commit, else the latest one.
+  const copySvg = useMemo(() => {
+    if (viewing === null || viewing >= history.length) return board.design?.svg ?? null;
+    try {
+      return designAt(history, viewing);
+    } catch {
+      return null;
+    }
+  }, [viewing, history, board.design?.svg]);
+
+  /** Back to commit k: later commits are dropped and the design is what it was then. */
+  const resetHead = (k: number) => {
+    update((b) => {
+      const h = (b.history ?? []).slice(0, k + 1);
+      const c = h[k];
+      return {
+        ...b,
+        history: h,
+        design: { svg: designAt(h, k), summary: c.summary, answers: c.answers, createdAt: c.createdAt, rect: c.rect ?? b.design?.rect ?? { x: 0, y: 0, w: 1, h: 1 } },
+        removals: [],
+      };
+    });
+    setViewing(null);
+  };
+
+  /** Drop commit k alone; the later ones are applied again where they still fit. */
+  const removeOne = (k: number) => {
+    update((b) => {
+      const r = removeCommit(b.history ?? [], k);
+      const last = r.history[r.history.length - 1];
+      return {
+        ...b,
+        history: r.history,
+        design: r.svg
+          ? { svg: r.svg, summary: last?.summary ?? "", answers: last?.answers ?? [], createdAt: last?.createdAt ?? Date.now(), rect: last?.rect ?? b.design?.rect ?? { x: 0, y: 0, w: 1, h: 1 } }
+          : null,
+        removals: [],
+      };
+    });
+    setViewing(null);
   };
 
   const answers = board.design?.answers ?? [];
@@ -127,8 +169,9 @@ export function App() {
           setCamera={setCamera}
           selectedId={selectedId}
           setSelectedId={setSelectedId}
-          showDesign={showDesign}
-          designOpacity={designOpacity}
+          showDesign
+          designOpacity={1}
+          timeline={timeline}
         />
 
         <Toolbar
@@ -167,6 +210,12 @@ export function App() {
           <AnswersCard design={board.design} onClose={() => setAnswersOpen(false)} />
         )}
 
+        {timeline && viewing !== null && (
+          <div className="toast time-travel" onClick={() => setViewing(null)}>
+            Showing commit #{viewing + 1}. Tap to go back to the latest.
+          </div>
+        )}
+
         <div className="float-actions">
           <button
             className="commit"
@@ -195,15 +244,14 @@ export function App() {
       {panelOpen && (
         <ChangeLog
           board={board}
-          showDesign={showDesign}
-          setShowDesign={setShowDesign}
-          designOpacity={designOpacity}
-          setDesignOpacity={setDesignOpacity}
+          svg={copySvg}
           copied={copied}
           copy={copy}
-          onExportBrief={exportBrief}
-          onDiscardDesign={() => update((b) => ({ ...b, design: null, removals: [] }))}
           onClose={() => setPanelOpen(false)}
+          viewing={viewing}
+          onView={setViewing}
+          onResetHead={resetHead}
+          onRemove={removeOne}
         />
       )}
     </div>

@@ -1,26 +1,25 @@
-import { inArtifact } from "../agent";
-import { download } from "../domain/snapshot";
+import { deltaThumb, describeDelta } from "../domain/designDelta";
 import type { Board } from "../domain/types";
 import { AnswersList } from "./AnswersList";
 
 interface Props {
   board: Board;
-  showDesign: boolean;
-  setShowDesign: (v: boolean) => void;
-  designOpacity: number;
-  setDesignOpacity: (v: number) => void;
+  /** The design to copy: the chosen commit's, or the latest. */
+  svg: string | null;
   copied: string | null;
   copy: (what: string, text: string) => void;
-  onExportBrief: () => void;
-  onDiscardDesign: () => void;
   onClose: () => void;
+  /** The commit the board is showing at its point in time, if any. */
+  viewing: number | null;
+  onView: (k: number | null) => void;
+  /** Drop every commit after this one: the design goes back to it. */
+  onResetHead: (k: number) => void;
+  /** Drop just this commit's changes and apply the later ones again. */
+  onRemove: (k: number) => void;
 }
 
-/** Side panel: every commit, the current design and ways to take the work elsewhere. */
-export function ChangeLog({
-  board, showDesign, setShowDesign, designOpacity, setDesignOpacity, copied, copy, onExportBrief, onDiscardDesign, onClose,
-}: Props) {
-  const design = board.design;
+/** Side panel: the commits, each with only what it changed. */
+export function ChangeLog({ board, svg, copied, copy, onClose, viewing, onView, onResetHead, onRemove }: Props) {
   const history = board.history ?? [];
   return (
     <aside className="panel">
@@ -29,45 +28,10 @@ export function ChangeLog({
         <button title="Close panel" onClick={onClose}>×</button>
       </div>
 
-      {design && (
-        <section>
-          <h3>Current design</h3>
-          <img
-            className="preview"
-            alt="Design preview"
-            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(design.svg)}`}
-          />
-          {design.summary && <p>{design.summary}</p>}
-          <label className="row">
-            <input type="checkbox" checked={showDesign} onChange={(e) => setShowDesign(e.target.checked)} />
-            Show on board
-          </label>
-          <label className="row">
-            Opacity
-            <input
-              type="range"
-              min={0.1}
-              max={1}
-              step={0.05}
-              value={designOpacity}
-              onChange={(e) => setDesignOpacity(Number(e.target.value))}
-            />
-          </label>
-          <div className="buttons">
-            {inArtifact ? (
-              <button onClick={() => copy("svg", design.svg)}>{copied === "svg" ? "Copied" : "Copy SVG"}</button>
-            ) : (
-              <button
-                onClick={() =>
-                  download("vizworks-design.svg", URL.createObjectURL(new Blob([design.svg], { type: "image/svg+xml" })))
-                }
-              >
-                Download SVG
-              </button>
-            )}
-            <button onClick={onDiscardDesign}>Discard design</button>
-          </div>
-        </section>
+      {svg && (
+        <div className="buttons">
+          <button onClick={() => copy("svg", svg)}>{copied === "svg" ? "Copied" : "Copy SVG"}</button>
+        </div>
       )}
 
       <section>
@@ -76,32 +40,50 @@ export function ChangeLog({
           <p className="muted">Nothing committed yet. Sketch, add hints, then press Commit.</p>
         ) : (
           <ol className="commits">
-            {[...history].reverse().map((c, i) => (
-              <li key={c.id}>
-                <b>#{history.length - i}</b> <span className="muted">{new Date(c.createdAt).toLocaleString()}</span>
-                <img
-                  className="preview"
-                  alt={`Commit ${history.length - i}`}
-                  src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(c.svg)}`}
-                />
-                {c.summary && <p>{c.summary}</p>}
-                {c.answers.length > 0 && <AnswersList answers={c.answers} />}
-              </li>
-            ))}
+            {history.map((_, k) => k).reverse().map((k) => {
+              const c = history[k];
+              const on = viewing === k;
+              return (
+                <li
+                  key={c.id}
+                  className={on ? "on" : ""}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={on}
+                  title={on ? "Back to the latest design" : "Show the board as of this commit"}
+                  onClick={() => onView(on ? null : k)}
+                  onKeyDown={(e) => e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onView(on ? null : k))}
+                >
+                  <div className="head"><b>#{k + 1}</b> <span className="muted">{new Date(c.createdAt).toLocaleString()}</span></div>
+                  {c.summary && <p>{c.summary}</p>}
+                  <img
+                    className="preview"
+                    alt={`Changes in commit ${k + 1}`}
+                    src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(deltaThumb(c))}`}
+                  />
+                  <ul className="delta">
+                    {describeDelta(c).map((line, j) => <li key={j}>{line}</li>)}
+                  </ul>
+                  {c.answers.length > 0 && <AnswersList answers={c.answers} />}
+                  {on && (
+                    <div className="commit-actions" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        disabled={k === history.length - 1}
+                        title="Drop every commit after this one and go back to it (Ctrl+Z undoes)"
+                        onClick={() => onResetHead(k)}
+                      >
+                        Reset head here
+                      </button>
+                      <button title="Drop this commit's changes and keep the later ones where they still fit (Ctrl+Z undoes)" onClick={() => onRemove(k)}>
+                        Remove commit
+                      </button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         )}
-      </section>
-
-      <section>
-        <h3>Hand off elsewhere</h3>
-        <p className="muted">
-          {inArtifact
-            ? "Copy a JSON brief with every note and its position, for any other agent."
-            : "Download the sketch as a PNG plus a JSON brief with every note, for any other agent."}
-        </p>
-        <button disabled={board.strokes.length === 0 && board.notes.length === 0} onClick={onExportBrief}>
-          {inArtifact ? (copied === "brief" ? "Copied" : "Copy brief") : "Export sketch + brief"}
-        </button>
       </section>
     </aside>
   );

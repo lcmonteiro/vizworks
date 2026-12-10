@@ -23,6 +23,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .ink { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .ink path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.toast.time-travel { top: auto; bottom: 16px; cursor: pointer; background: #1a56db; }
 .design-layer { position: absolute; pointer-events: none; box-shadow: 0 0 0 1px #0001; background: #fff; }
 
 .note {
@@ -126,6 +127,18 @@ button:disabled { opacity: 0.4; cursor: default; }
 .float-actions button.commit { background: #1f1f1f; color: #fff; }
 .float-actions button.commit:hover:not(:disabled) { background: #333; }
 .float-actions button:disabled { opacity: 0.5; }
+.commits > li { display: grid; grid-template-columns: 88px 1fr; column-gap: 10px; align-items: start; }
+.commits > li > .head { grid-column: 2; }
+.commits > li > .preview { grid-column: 1; grid-row: 1 / span 3; width: 88px; height: 66px; object-fit: contain; margin: 0; }
+.commits > li > :not(.preview):not(.head) { grid-column: 2; }
+.commits > li p { margin: 2px 0; }
+.commits > li .delta { margin: 0; }
+.delta { margin: 4px 0 0; padding-left: 18px; font-size: 12px; color: #6b6a66; }
+.commits > li { cursor: pointer; border-radius: 10px; padding: 8px; margin: -8px; border: 1px solid transparent; }
+.commits > li:hover { background: #f7f6f3; }
+.commits > li.on { border-color: #4f8cf7; background: #f1f6ff; }
+.commits .commit-actions { grid-column: 1 / -1; display: flex; gap: 6px; margin-top: 8px; }
+.commits .commit-actions button { flex: 1; font-size: 13px; padding: 6px 8px; }
 .commits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .toolbar button.generate {
   padding: 0 14px; font-size: 14px; font-weight: 600; background: #1f1f1f; color: #fff;
