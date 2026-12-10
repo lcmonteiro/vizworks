@@ -5,7 +5,7 @@ import type { TextStyle } from "./types";
 export const FONTS: Record<TextStyle["font"], { label: string; css: string }> = {
   sans: { label: "Sans", css: "system-ui, -apple-system, 'Segoe UI', sans-serif" },
   serif: { label: "Serif", css: "Georgia, 'Times New Roman', serif" },
-  mono: { label: "Mono", css: "ui-monospace, Menlo, Consolas, monospace" },
+  hand: { label: "Handwriting", css: "'Segoe Print', 'Bradley Hand', 'Chalkboard SE', 'Comic Sans MS', cursive" },
 };
 
 /** Boards saved with a font that is no longer offered fall back to sans. */

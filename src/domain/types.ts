@@ -17,7 +17,7 @@ export type NoteIntent = "text" | "hint";
 
 /** How a text box is set. */
 export interface TextStyle {
-  font: "sans" | "serif" | "mono";
+  font: "sans" | "serif" | "hand";
   bold: boolean;
   italic: boolean;
   /** Font size in board pixels. */
