@@ -1,7 +1,7 @@
 import { inArtifact } from "../agent";
 import { download } from "../domain/snapshot";
 import type { Board } from "../domain/types";
-import { deltaPreview, describeDelta } from "../domain/designDelta";
+import { deltaThumb, describeDelta } from "../domain/designDelta";
 import { AnswersList } from "./AnswersList";
 
 interface Props {
@@ -95,12 +95,12 @@ export function ChangeLog({
                   onClick={() => onView(on ? null : k)}
                   onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onView(on ? null : k))}
                 >
-                  <b>#{k + 1}</b> <span className="muted">{new Date(c.createdAt).toLocaleString()}</span>
+                  <div className="head"><b>#{k + 1}</b> <span className="muted">{new Date(c.createdAt).toLocaleString()}</span></div>
                   {c.summary && <p>{c.summary}</p>}
                   <img
                     className="preview"
                     alt={`Changes in commit ${k + 1}`}
-                    src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(deltaPreview(c))}`}
+                    src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(deltaThumb(c))}`}
                   />
                   <ul className="delta">
                     {describeDelta(c).map((line, j) => <li key={j}>{line}</li>)}

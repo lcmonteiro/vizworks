@@ -121,3 +121,43 @@ export function deltaPreview(c: Edits): string {
   const root = c.root.replace(/\/>$/, ">").replace(/<\/svg>$/, "");
   return `${root}${c.delta.filter((o) => o.op !== "remove").map((o) => o.svg).join("")}</svg>`;
 }
+
+/** Where a commit's own marks sit, as a viewBox "x y w h" with some air around it; null if it cannot be measured. */
+export function deltaViewBox(c: Edits): string | null {
+  if (c.rewrite !== undefined || typeof document === "undefined") return null;
+  const root = parse(c.root);
+  const vb = root.getAttribute("viewBox")?.trim().split(/[\s,]+/).map(Number);
+  if (!vb || vb.length !== 4 || vb.some((n) => !Number.isFinite(n)) || vb[2] <= 0 || vb[3] <= 0) return null;
+  const [vx, vy, vw, vh] = vb;
+  const host = document.createElement("div");
+  host.style.cssText = "position:absolute;left:-99999px;top:0;visibility:hidden;pointer-events:none";
+  host.innerHTML = deltaPreview(c).replace(/^<svg/, `<svg width="${vw}" height="${vh}"`);
+  document.body.appendChild(host);
+  try {
+    const svg = host.firstElementChild as SVGSVGElement;
+    const frame = svg.getBoundingClientRect();
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const el of svg.children) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      x0 = Math.min(x0, r.left - frame.left); y0 = Math.min(y0, r.top - frame.top);
+      x1 = Math.max(x1, r.right - frame.left); y1 = Math.max(y1, r.bottom - frame.top);
+    }
+    if (!Number.isFinite(x0)) return null;
+    const pad = Math.max(8, 0.08 * Math.max(x1 - x0, y1 - y0));
+    x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
+    x1 = Math.min(vw, x1 + pad); y1 = Math.min(vh, y1 + pad);
+    return `${vx + x0} ${vy + y0} ${Math.max(1, x1 - x0)} ${Math.max(1, y1 - y0)}`;
+  } finally {
+    host.remove();
+  }
+}
+
+/** The commit's own marks, zoomed in on where they are. */
+export function deltaThumb(c: Edits): string {
+  const svg = deltaPreview(c);
+  const box = deltaViewBox(c);
+  if (!box) return svg;
+  return svg.replace(/^<svg([^>]*)>/, (_m, attrs: string) =>
+    `<svg${attrs.replace(/\s(viewBox|width|height)="[^"]*"/g, "")} viewBox="${box}">`);
+}
