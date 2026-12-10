@@ -1,6 +1,7 @@
 import { inArtifact } from "../agent";
 import { download } from "../domain/snapshot";
 import type { Board } from "../domain/types";
+import { deltaPreview, describeDelta } from "../domain/designDelta";
 import { AnswersList } from "./AnswersList";
 
 interface Props {
@@ -22,6 +23,8 @@ export function ChangeLog({
 }: Props) {
   const design = board.design;
   const history = board.history ?? [];
+  // The drawing frame (size, viewBox) the previews are drawn in.
+  const frame = design?.svg ?? history.find((c) => c.rewrite !== undefined)?.rewrite;
   return (
     <aside className="panel">
       <div className="panel-head">
@@ -72,6 +75,7 @@ export function ChangeLog({
 
       <section>
         <h3>Commits</h3>
+        {history.length > 0 && <p className="muted">Each commit shows only what it changed. All of them added up make the current design.</p>}
         {history.length === 0 ? (
           <p className="muted">Nothing committed yet. Sketch, add hints, then press Commit.</p>
         ) : (
@@ -79,12 +83,17 @@ export function ChangeLog({
             {[...history].reverse().map((c, i) => (
               <li key={c.id}>
                 <b>#{history.length - i}</b> <span className="muted">{new Date(c.createdAt).toLocaleString()}</span>
-                <img
-                  className="preview"
-                  alt={`Commit ${history.length - i}`}
-                  src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(c.svg)}`}
-                />
                 {c.summary && <p>{c.summary}</p>}
+                {frame && (
+                  <img
+                    className="preview"
+                    alt={`Changes in commit ${history.length - i}`}
+                    src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(deltaPreview(frame, c))}`}
+                  />
+                )}
+                <ul className="delta">
+                  {describeDelta(c).map((line, j) => <li key={j}>{line}</li>)}
+                </ul>
                 {c.answers.length > 0 && <AnswersList answers={c.answers} />}
               </li>
             ))}

@@ -25,7 +25,7 @@ The agent's answers to hints appear in the bubble and in the change log.
 
 1. Sketch with the pen and add notes. Optionally say what you are designing in the Brief box.
 2. Press **Commit**. The board is rendered to an image with numbered notes and sent to Claude, which returns an SVG design, a short summary and answers to your questions.
-3. Each commit is recorded in the **Change log** (side panel) with its design, summary and answers. The design appears on the board where your sketch was, and your sketch and hints are cleared, leaving just the design. The agent's replies to your hints show in a card over the board (and in the change log). Draw on top of the design and add hints, then press **Commit** again: the agent sees the current design plus your new marks and edits it.
+3. Each commit is recorded in the **Change log** (side panel) as a delta: only what it added, changed or removed (with a picture of just that), plus the summary and answers. All the deltas added up make the current design. The design appears on the board where your sketch was, and your sketch and hints are cleared, leaving just the design. The agent's replies to your hints show in a card over the board (and in the change log). Draw on top of the design and add hints, then press **Commit** again: the agent sees the current design plus your new marks and edits it.
 
 You can also **Download SVG**, or **Export sketch + brief** (a PNG plus a JSON of every note) to hand the board to any other agent.
 

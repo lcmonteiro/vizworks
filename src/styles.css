@@ -126,6 +126,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .float-actions button.commit { background: #1f1f1f; color: #fff; }
 .float-actions button.commit:hover:not(:disabled) { background: #333; }
 .float-actions button:disabled { opacity: 0.5; }
+.delta { margin: 4px 0 0; padding-left: 18px; font-size: 12px; color: #6b6a66; }
 .commits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .toolbar button.generate {
   padding: 0 14px; font-size: 14px; font-weight: 600; background: #1f1f1f; color: #fff;
