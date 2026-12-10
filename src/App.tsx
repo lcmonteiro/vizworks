@@ -171,19 +171,19 @@ export function App() {
           <button
             className="commit"
             title="Commit: the agent turns your sketch and notes into the design, and logs it"
+            aria-label="Commit"
             disabled={status.state === "busy" || !hasContent}
             onClick={generate}
           >
-            <Icon name="spark" size={16} />
-            {status.state === "busy" ? "Committing…" : "Commit"}
+            <Icon name="spark" size={22} />
           </button>
           <button
             className={panelOpen ? "on" : ""}
-            title="Change log: every commit, the current design and export"
+            title={`Change log: every commit, the current design and export${(board.history?.length ?? 0) > 0 ? ` (${board.history!.length})` : ""}`}
+            aria-label="Change log"
             onClick={() => setPanelOpen((o) => !o)}
           >
-            <Icon name="panel" size={16} />
-            Change log{(board.history?.length ?? 0) > 0 ? ` (${board.history!.length})` : ""}
+            <Icon name="panel" size={22} />
           </button>
         </div>
 
