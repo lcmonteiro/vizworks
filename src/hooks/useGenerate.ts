@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { produceDesign } from "../agent/designFlow";
 import type { DesignAgent } from "../agent";
-import { commitDelta } from "../domain/designDelta";
+import { commitDelta, emptyLike } from "../domain/designDelta";
 import { snapshot } from "../domain/snapshot";
 import type { Board } from "../domain/types";
 
@@ -36,7 +36,8 @@ export function useGenerate(
             id: crypto.randomUUID(),
             createdAt: Date.now(),
             // With no design on the board the log restarts: the new design replaces whatever the earlier deltas built.
-            ...(!b.design && (b.history?.length ?? 0) > 0 ? { delta: [], rewrite: svg } : commitDelta(b.design?.svg ?? null, svg)),
+            ...(!b.design && (b.history?.length ?? 0) > 0 ? { delta: [], rewrite: svg, root: emptyLike(svg) } : commitDelta(b.design?.svg ?? null, svg)),
+            rect: snap.rect,
             summary: data.summary ?? "",
             answers,
           },

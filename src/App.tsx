@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { defaultAgent, inArtifact } from "./agent";
 import { ChangeLog } from "./components/ChangeLog";
 import { AnswersCard } from "./components/AnswersCard";
@@ -9,6 +9,7 @@ import { Icon } from "./components/icons";
 import { Toolbar } from "./components/Toolbar";
 import { COLORS, ERASER_SIZES, TOOLS, WIDTHS } from "./components/toolbarConfig";
 import { contentBounds, union } from "./domain/geometry";
+import { timelineAt } from "./domain/designDelta";
 import { download, snapshot } from "./domain/snapshot";
 import { DEFAULT_TEXT_STYLE } from "./domain/textStyle";
 import type { EraserLayer, TextStyle, Tool } from "./domain/types";
@@ -105,6 +106,22 @@ export function App() {
     download("vizworks-brief.json", URL.createObjectURL(new Blob([json], { type: "application/json" })));
   };
 
+  // A commit picked in the change log: the board shows its design as of then, that commit's changes
+  // at full strength over everything before it, faded.
+  const [viewing, setViewing] = useState<number | null>(null);
+  const history = board.history ?? [];
+  const timeline = useMemo(() => {
+    if (viewing === null || viewing >= history.length) return null;
+    try {
+      return { ...timelineAt(history, viewing), rect: history[viewing].rect ?? board.design?.rect ?? null };
+    } catch {
+      return null;
+    }
+  }, [viewing, history, board.design?.rect]);
+  useEffect(() => {
+    if (viewing !== null && viewing >= history.length) setViewing(null);
+  }, [viewing, history.length]);
+
   const answers = board.design?.answers ?? [];
 
   return (
@@ -129,6 +146,7 @@ export function App() {
           setSelectedId={setSelectedId}
           showDesign={showDesign}
           designOpacity={designOpacity}
+          timeline={timeline}
         />
 
         <Toolbar
@@ -165,6 +183,12 @@ export function App() {
 
         {answersOpen && answers.length > 0 && board.design && (
           <AnswersCard design={board.design} onClose={() => setAnswersOpen(false)} />
+        )}
+
+        {timeline && viewing !== null && (
+          <div className="toast time-travel" onClick={() => setViewing(null)}>
+            Showing commit #{viewing + 1}. Tap to go back to the latest.
+          </div>
         )}
 
         <div className="float-actions">
@@ -204,6 +228,8 @@ export function App() {
           onExportBrief={exportBrief}
           onDiscardDesign={() => update((b) => ({ ...b, design: null, removals: [] }))}
           onClose={() => setPanelOpen(false)}
+          viewing={viewing}
+          onView={setViewing}
         />
       )}
     </div>

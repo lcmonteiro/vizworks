@@ -63,6 +63,10 @@ export interface Commit {
   createdAt: number;
   delta: PatchOp[];
   rewrite?: string;
+  /** The design's root element (size, viewBox) at this commit: the frame the delta applies in. */
+  root: string;
+  /** Where the design sat on the board at this commit. */
+  rect?: Rect;
   summary: string;
   answers: { text: string; answer: string }[];
 }

@@ -15,16 +15,17 @@ interface Props {
   onExportBrief: () => void;
   onDiscardDesign: () => void;
   onClose: () => void;
+  /** The commit the board is showing at its point in time, if any. */
+  viewing: number | null;
+  onView: (k: number | null) => void;
 }
 
 /** Side panel: every commit, the current design and ways to take the work elsewhere. */
 export function ChangeLog({
-  board, showDesign, setShowDesign, designOpacity, setDesignOpacity, copied, copy, onExportBrief, onDiscardDesign, onClose,
+  board, showDesign, setShowDesign, designOpacity, setDesignOpacity, copied, copy, onExportBrief, onDiscardDesign, onClose, viewing, onView,
 }: Props) {
   const design = board.design;
   const history = board.history ?? [];
-  // The drawing frame (size, viewBox) the previews are drawn in.
-  const frame = design?.svg ?? history.find((c) => c.rewrite !== undefined)?.rewrite;
   return (
     <aside className="panel">
       <div className="panel-head">
@@ -80,23 +81,34 @@ export function ChangeLog({
           <p className="muted">Nothing committed yet. Sketch, add hints, then press Commit.</p>
         ) : (
           <ol className="commits">
-            {[...history].reverse().map((c, i) => (
-              <li key={c.id}>
-                <b>#{history.length - i}</b> <span className="muted">{new Date(c.createdAt).toLocaleString()}</span>
-                {c.summary && <p>{c.summary}</p>}
-                {frame && (
+            {[...history].map((c, k) => k).reverse().map((k) => {
+              const c = history[k];
+              const on = viewing === k;
+              return (
+                <li
+                  key={c.id}
+                  className={on ? "on" : ""}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={on}
+                  title={on ? "Back to the latest design" : "Show the board as of this commit"}
+                  onClick={() => onView(on ? null : k)}
+                  onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onView(on ? null : k))}
+                >
+                  <b>#{k + 1}</b> <span className="muted">{new Date(c.createdAt).toLocaleString()}</span>
+                  {c.summary && <p>{c.summary}</p>}
                   <img
                     className="preview"
-                    alt={`Changes in commit ${history.length - i}`}
-                    src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(deltaPreview(frame, c))}`}
+                    alt={`Changes in commit ${k + 1}`}
+                    src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(deltaPreview(c))}`}
                   />
-                )}
-                <ul className="delta">
-                  {describeDelta(c).map((line, j) => <li key={j}>{line}</li>)}
-                </ul>
-                {c.answers.length > 0 && <AnswersList answers={c.answers} />}
-              </li>
-            ))}
+                  <ul className="delta">
+                    {describeDelta(c).map((line, j) => <li key={j}>{line}</li>)}
+                  </ul>
+                  {c.answers.length > 0 && <AnswersList answers={c.answers} />}
+                </li>
+              );
+            })}
           </ol>
         )}
       </section>

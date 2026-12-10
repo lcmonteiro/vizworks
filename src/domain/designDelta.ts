@@ -1,4 +1,4 @@
-import { applyPatch, normalizeSvg } from "./svgTools";
+import { applyPatch, normalizeSvg, removeElements } from "./svgTools";
 import type { Commit, PatchOp } from "./types";
 
 function parse(svg: string): Element {
@@ -67,14 +67,38 @@ export function emptyLike(svg: string): string {
 }
 
 /** The delta from the design before a commit (or from nothing) to the design after it. */
-export function commitDelta(before: string | null, after: string): Pick<Commit, "delta" | "rewrite"> {
-  const delta = designDelta(before ?? emptyLike(after), after);
-  return delta ? { delta } : { delta: [], rewrite: after };
+export function commitDelta(before: string | null, after: string): Pick<Commit, "delta" | "rewrite" | "root"> {
+  const root = emptyLike(after);
+  const delta = designDelta(before ?? root, after);
+  return delta ? { delta, root } : { delta: [], rewrite: after, root };
 }
 
+type Edits = Pick<Commit, "delta" | "rewrite" | "root">;
+
 /** The design after applying a commit's delta to the one before it. */
-export function applyDelta(before: string | null, c: Pick<Commit, "delta" | "rewrite">, rootOf: string): string {
-  return c.rewrite ?? applyPatch(before ?? emptyLike(rootOf), c.delta);
+export function applyDelta(before: string | null, c: Edits): string {
+  return c.rewrite ?? applyPatch(before ?? c.root, c.delta);
+}
+
+/** The design as it stood after commit `k`, built by adding up the deltas. */
+export function designAt(history: Edits[], k: number): string {
+  let svg: string | null = null;
+  for (let i = 0; i <= k; i++) svg = applyDelta(svg, history[i]);
+  return svg!;
+}
+
+const idOf = (svg: string) => svg.match(/\sid="([^"]*)"/)?.[1];
+
+/**
+ * Commit `k` in its place in time: `base` is the design then without what this
+ * commit touched (to be shown faded), `top` is just what it added or changed.
+ */
+export function timelineAt(history: Edits[], k: number): { base: string | null; top: string } {
+  const c = history[k];
+  const state = designAt(history, k);
+  if (c.rewrite !== undefined) return { base: null, top: state };
+  const touched = c.delta.flatMap((o) => (o.op === "remove" ? [] : [o.op === "replace" ? o.id : idOf(o.svg)])).filter(Boolean) as string[];
+  return { base: removeElements(state, touched), top: deltaPreview(c) };
 }
 
 /** One line per edit, in words: "added circle el-3", "changed path el-1", "removed el-2". */
@@ -92,8 +116,8 @@ export function describeDelta(c: Pick<Commit, "delta" | "rewrite">): string[] {
 }
 
 /** A picture of only what a commit added or changed, drawn in the design's own frame. */
-export function deltaPreview(rootOf: string, c: Pick<Commit, "delta" | "rewrite">): string {
+export function deltaPreview(c: Edits): string {
   if (c.rewrite !== undefined) return c.rewrite;
-  const root = emptyLike(rootOf).replace(/\/>$/, ">").replace(/<\/svg>$/, "");
+  const root = c.root.replace(/\/>$/, ">").replace(/<\/svg>$/, "");
   return `${root}${c.delta.filter((o) => o.op !== "remove").map((o) => o.svg).join("")}</svg>`;
 }

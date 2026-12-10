@@ -3,7 +3,7 @@ import { zoomAround, type Camera } from "../domain/camera";
 import { eraseChanges, hitsChanges, removalAt } from "../domain/erase";
 import { strokePath, uid } from "../domain/geometry";
 import { openDesign, type DesignIndex } from "../domain/svgTools";
-import type { Board as BoardData, EraserLayer, Note, Point, Stroke, TextStyle, Tool } from "../domain/types";
+import type { Board as BoardData, EraserLayer, Note, Point, Rect, Stroke, TextStyle, Tool } from "../domain/types";
 import { useLongPress } from "../hooks/useLongPress";
 import { useSpaceHeld } from "../hooks/useSpaceHeld";
 import { useWheelCamera } from "../hooks/useWheelCamera";
@@ -33,6 +33,8 @@ interface Props {
   selectedId: string | null;
   setSelectedId: (id: string | null) => void;
   showDesign: boolean;
+  /** A past commit to show instead of the latest design: faded base plus the commit's own changes. */
+  timeline: { base: string | null; top: string; rect: Rect | null } | null;
   designOpacity: number;
 }
 
@@ -270,20 +272,45 @@ export function Board(props: Props) {
         className="world"
         style={{ transform: `scale(${camera.zoom}) translate(${-camera.x}px, ${-camera.y}px)` }}
       >
-        {design && props.showDesign && (
-          <img
-            className="design-layer"
-            alt="Agent design"
-            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(design.svg)}`}
-            style={{
-              left: design.rect.x,
-              top: design.rect.y,
-              width: design.rect.w,
-              height: design.rect.h,
-              opacity: props.designOpacity,
-            }}
-            draggable={false}
-          />
+        {props.timeline && props.timeline.rect && props.showDesign ? (
+          [
+            props.timeline.base ? { svg: props.timeline.base, opacity: props.designOpacity * 0.35 } : null,
+            { svg: props.timeline.top, opacity: props.designOpacity },
+          ].map((layer, i) =>
+            layer ? (
+              <img
+                key={i}
+                className="design-layer"
+                alt={i === 0 ? "Earlier commits, faded" : "This commit's changes"}
+                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(layer.svg)}`}
+                style={{
+                  left: props.timeline!.rect!.x,
+                  top: props.timeline!.rect!.y,
+                  width: props.timeline!.rect!.w,
+                  height: props.timeline!.rect!.h,
+                  opacity: layer.opacity,
+                  ...(i === 1 && props.timeline!.base ? { background: "transparent", boxShadow: "none" } : null),
+                }}
+                draggable={false}
+              />
+            ) : null,
+          )
+        ) : (
+          design && props.showDesign && (
+            <img
+              className="design-layer"
+              alt="Agent design"
+              src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(design.svg)}`}
+              style={{
+                left: design.rect.x,
+                top: design.rect.y,
+                width: design.rect.w,
+                height: design.rect.h,
+                opacity: props.designOpacity,
+              }}
+              draggable={false}
+            />
+          )
         )}
         {board.removals.map((r) => (
           <span
