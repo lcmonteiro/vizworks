@@ -179,38 +179,84 @@ export function deltaThumb(c: Edits): string {
     `<svg${attrs.replace(/\s(viewBox|width|height)="[^"]*"/g, "")} viewBox="${box}">`);
 }
 
+const byId = (root: Element, id: string) => root.querySelector(`[id="${CSS.escape(id)}"]`);
+
+/** What an element is, for telling whether it changed: its own markup, children aside when it has some. */
+const identity = (el: Element) => (el.children.length > 0 ? shallow(el) : markup(el));
+
 /**
- * History without commit `k`: its delta is dropped and every later delta is
- * applied again on top of what is left, edit by edit. An edit that no longer
- * fits (it pointed at something the removed commit made) is skipped and counted.
- * `svg` is the design that results, null when nothing is left.
+ * Takes the work of one commit back out of a design. The commit is the step
+ * from `before` to `after`; this finds what it added, changed and removed (by
+ * element id) and undoes just that in `design`, wherever those elements sit
+ * now. Returns the new design and how many changes could not be undone
+ * because something later changed the same element.
  */
-export function removeCommit(history: Commit[], k: number): { history: Commit[]; svg: string | null; skipped: number } {
-  const out = history.slice(0, k);
-  let state: string | null = k > 0 ? designAt(out, k - 1) : null;
-  let skipped = 0;
-  for (const c of history.slice(k + 1)) {
-    if (c.rewrite !== undefined) {
-      out.push(c);
-      state = c.rewrite;
+function undoStep(design: string, before: string, after: string): { svg: string; conflicts: number } {
+  const doc = parse(design).ownerDocument;
+  const root = doc.documentElement;
+  const b = parse(before);
+  const a = parse(after);
+  const ids = (r: Element) => new Map([...r.querySelectorAll("[id]")].map((e) => [e.id, e]));
+  const was = ids(b);
+  const now = ids(a);
+  let conflicts = 0;
+
+  // Added by the commit: take it out.
+  for (const id of now.keys()) if (!was.has(id)) byId(root, id)?.remove();
+
+  // Changed by the commit: put the earlier version back, unless something later changed it again.
+  for (const [id, el] of now) {
+    const old = was.get(id);
+    if (!old || identity(old) === identity(el)) continue;
+    const cur = byId(root, id);
+    if (!cur) continue;
+    if (identity(cur) !== identity(el)) {
+      conflicts++;
       continue;
     }
-    let next: string = state ?? c.root;
-    for (const op of c.delta) {
-      try {
-        next = applyPatch(next, [op]);
-      } catch {
-        // An insertion whose neighbour is gone still lands, at the end of the drawing.
-        try {
-          if (op.op !== "insert_after" && op.op !== "insert_before") throw new Error("skip");
-          next = applyPatch(next, [{ ...op, op: "append_to", id: "" }]);
-        } catch {
-          skipped++;
-        }
-      }
+    if (old.children.length > 0 && cur.children.length > 0) {
+      for (const at of [...cur.attributes]) cur.removeAttribute(at.name);
+      for (const at of [...old.attributes]) cur.setAttribute(at.name, at.value);
+    } else {
+      cur.replaceWith(doc.importNode(old, true));
     }
-    out.push({ ...c, ...commitDelta(state, next) });
-    state = next;
   }
-  return { history: out, svg: state, skipped };
+
+  // Removed by the commit: bring it back next to where it was.
+  for (const [id, old] of was) {
+    if (now.has(id) || byId(root, id)) continue;
+    const parentId = old.parentElement?.id ?? "";
+    const parent = old.parentElement === b || parentId === "" ? root : byId(root, parentId);
+    if (!parent) continue;
+    const copy = doc.importNode(old, true);
+    const prev = [...(old.parentElement?.children ?? [])].slice(0, [...(old.parentElement?.children ?? [])].indexOf(old)).reverse().find((e) => e.id && byId(root, e.id));
+    if (prev) byId(root, prev.id)!.after(copy);
+    else parent.append(copy);
+  }
+  return { svg: normalizeSvg(markup(root)), conflicts };
+}
+
+/**
+ * History without commit `k`. Every later design has that commit's changes
+ * taken out of it, and each later commit is rewritten as the step between the
+ * designs that result, so the commits always add up to the design on the board.
+ * `skipped` counts changes that could not be undone because a later commit
+ * changed the same element. `svg` is the resulting design, null if none is left.
+ */
+export function removeCommit(history: Commit[], k: number): { history: Commit[]; svg: string | null; skipped: number } {
+  const rootOfAfter = (svg: string) => emptyLike(svg);
+  const afterK = designAt(history, k);
+  const beforeK = k > 0 ? designAt(history, k - 1) : rootOfAfter(afterK);
+  const out = history.slice(0, k);
+  let prev: string | null = k > 0 ? beforeK : null;
+  let skipped = 0;
+  for (let i = k + 1; i < history.length; i++) {
+    const later = history[i];
+    const { svg, conflicts } = undoStep(designAt(history, i), beforeK, afterK);
+    skipped += conflicts;
+    // A later "new design" stays one: it never built on what came before.
+    out.push(later.rewrite !== undefined ? { ...later, rewrite: svg, root: emptyLike(svg) } : { ...later, ...commitDelta(prev, svg) });
+    prev = svg;
+  }
+  return { history: out, svg: out.length > 0 ? designAt(out, out.length - 1) : null, skipped };
 }
