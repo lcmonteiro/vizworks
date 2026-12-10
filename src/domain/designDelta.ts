@@ -178,3 +178,39 @@ export function deltaThumb(c: Edits): string {
   return svg.replace(/^<svg([^>]*)>/, (_m, attrs: string) =>
     `<svg${attrs.replace(/\s(viewBox|width|height)="[^"]*"/g, "")} viewBox="${box}">`);
 }
+
+/**
+ * History without commit `k`: its delta is dropped and every later delta is
+ * applied again on top of what is left, edit by edit. An edit that no longer
+ * fits (it pointed at something the removed commit made) is skipped and counted.
+ * `svg` is the design that results, null when nothing is left.
+ */
+export function removeCommit(history: Commit[], k: number): { history: Commit[]; svg: string | null; skipped: number } {
+  const out = history.slice(0, k);
+  let state: string | null = k > 0 ? designAt(out, k - 1) : null;
+  let skipped = 0;
+  for (const c of history.slice(k + 1)) {
+    if (c.rewrite !== undefined) {
+      out.push(c);
+      state = c.rewrite;
+      continue;
+    }
+    let next: string = state ?? c.root;
+    for (const op of c.delta) {
+      try {
+        next = applyPatch(next, [op]);
+      } catch {
+        // An insertion whose neighbour is gone still lands, at the end of the drawing.
+        try {
+          if (op.op !== "insert_after" && op.op !== "insert_before") throw new Error("skip");
+          next = applyPatch(next, [{ ...op, op: "append_to", id: "" }]);
+        } catch {
+          skipped++;
+        }
+      }
+    }
+    out.push({ ...c, ...commitDelta(state, next) });
+    state = next;
+  }
+  return { history: out, svg: state, skipped };
+}
