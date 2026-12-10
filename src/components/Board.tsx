@@ -63,12 +63,15 @@ export function Board(props: Props) {
   const panning = tool === "pan" || spaceHeld;
 
   /** Hold still for a moment and a hint bubble for the agent appears, pointing there. */
-  const startPress = (e: React.PointerEvent, world: Point) => {
+  const startPress = (e: React.PointerEvent, world: Point, kind: "hint" | "text" = "hint") => {
     longPress.start(e, () => {
       if (gesture.current?.kind === "erase") gesture.current.index?.close();
       gesture.current = null; // drop the stroke or erase that began with this press
       setDraft(null);
-      const note: Note = { id: uid(), x: world[0], y: world[1], text: "", intent: "hint" };
+      const note: Note =
+        kind === "text"
+          ? { id: uid(), x: world[0], y: world[1], text: "", intent: "text", style: props.textStyle }
+          : { id: uid(), x: world[0], y: world[1], text: "", intent: "hint" };
       update((b) => ({ ...b, notes: [...b.notes, note] }));
       setSelectedId(note.id);
       setFocusNoteId(note.id);
@@ -151,13 +154,10 @@ export function Board(props: Props) {
         eraseAt(p);
         startPress(e, p);
         break;
-      case "text": {
-        const note: Note = { id: uid(), x: p[0], y: p[1], text: "", intent: "text", style: props.textStyle };
-        update((b) => ({ ...b, notes: [...b.notes, note] }));
-        setSelectedId(note.id);
-        setFocusNoteId(note.id);
+      case "text":
+        // Text is placed with a long press, so a tap or a drag never leaves stray boxes.
+        startPress(e, p, "text");
         break;
-      }
     }
   };
 

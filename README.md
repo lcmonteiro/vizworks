@@ -15,7 +15,7 @@ The **eraser** has two options. **Changes** erases your own marks (strokes, and 
 - **Toolbar:** the top row holds the tools (pencil, text, eraser, eye) plus undo, redo and clear. The **Commit** and **Change log** buttons float as round icon buttons in the bottom-right corner of the board. Each tool's options appear in a second row only while that tool is selected: pencil colour and thickness, text font, bold, italic and size (they change the selected text box, or the next one you place), eraser size, and for the eye zoom and fit to drawing.
 - **Pencil and eraser:** draw rough shapes; erase strokes by touching them.
 - **Eye:** drag to look around the board; wheel, Ctrl + wheel, pinch, or the + / − buttons to zoom; **Fit to drawing** frames everything.
-- **Text box:** pick the **T** tool and click where it goes. This is wording that belongs in the design.
+- **Text box:** pick the **T** tool and long-press where it goes. This is wording that belongs in the design. The frame only shows while you edit or select the text; otherwise the board shows just the text.
 - **Hints for the agent:** hold a spot (long press) and a speech bubble appears with its tail pointing at that spot. Write anything about it: an instruction ("make this a circle"), a question ("what colour fits?"), a suggestion. No categories.
 - **Double-click** the board to switch between the pencil and the eye.
 

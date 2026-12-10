@@ -159,8 +159,9 @@ button:disabled { opacity: 0.4; cursor: default; }
   box-shadow: 0 2px 12px #00000022; outline: none;
 }
 
-.note.text-box { background: transparent; border: 1.5px dashed #b5b3ac; border-radius: 6px; box-shadow: none; overflow: visible; }
-.note.text-box.selected { border-color: #4f8cf7; }
+.note.text-box { background: transparent; border: 1.5px solid transparent; border-radius: 6px; box-shadow: none; overflow: visible; }
+/* Only plain text on the board; the frame shows while the box is selected or being edited. */
+.note.text-box.selected { border: 1.5px dashed #4f8cf7; }
 .note.text-box textarea { padding: 6px 8px 6px; }
 .options .font-btn { font-size: 16px; min-width: 38px; }
 .options .font-btn.on, .options .fmt.on { background: #e8f0fe; color: #1a56db; }
