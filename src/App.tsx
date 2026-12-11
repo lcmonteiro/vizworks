@@ -24,7 +24,7 @@ export function App() {
   const { board, update, checkpoint, undo, redo, canUndo, canRedo } = useBoard();
   const viewport = useRef<HTMLDivElement>(null);
   const { camera, setCamera, fit: fitTo, zoomBy } = useCamera(viewport);
-  const [tool, setTool] = useState<Tool>("pen");
+  const [tool, setTool] = useState<Tool>("pan");
   const [color, setColor] = useState(COLORS[0]);
   const [width, setWidth] = useState(WIDTHS[1]);
   const [eraserSize, setEraserSize] = useState(ERASER_SIZES[0]);
@@ -244,7 +244,7 @@ export function App() {
 
         <BriefBox value={board.context} onChange={(context) => update((b) => ({ ...b, context }), false)} />
 
-        {empty && <EmptyHint />}
+        {empty && tool === "pan" && <EmptyHint />}
       </div>
 
       {panelOpen && (
