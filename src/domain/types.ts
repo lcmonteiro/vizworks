@@ -63,6 +63,10 @@ export interface Commit {
   createdAt: number;
   delta: PatchOp[];
   rewrite?: string;
+  /** Why the whole design is kept instead of edits (absent for a deliberate fresh start). */
+  why?: string;
+  /** A deliberate fresh start (the board had no design), not a fallback. */
+  fresh?: boolean;
   /** The design's root element (size, viewBox) at this commit: the frame the delta applies in. */
   root: string;
   /** Where the design sat on the board at this commit. */

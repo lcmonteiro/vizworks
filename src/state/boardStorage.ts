@@ -1,4 +1,4 @@
-import { commitDelta, emptyLike } from "../domain/designDelta";
+import { commitDelta, emptyLike, tidyHistory } from "../domain/designDelta";
 import type { Board, Commit } from "../domain/types";
 
 /** Earlier versions kept the whole design in each commit: turn those into deltas. */
@@ -39,7 +39,7 @@ export const localBoardStorage: BoardStorage = {
         const saved = JSON.parse(raw) as Board;
         // Older boards had Idea / Change / Ask notes: they are all hints now.
         const notes = (saved.notes ?? []).map((n) => ({ ...n, intent: n.intent === "text" ? "text" : "hint" }) as Board["notes"][number]);
-        return { ...EMPTY_BOARD, ...saved, notes, removals: saved.removals ?? [], history: migrateHistory(saved.history, saved.design?.svg) };
+        return { ...EMPTY_BOARD, ...saved, notes, removals: saved.removals ?? [], history: tidyHistory(migrateHistory(saved.history, saved.design?.svg)) };
       }
     } catch {
       /* corrupted storage: start fresh */

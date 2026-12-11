@@ -36,7 +36,7 @@ export function useGenerate(
             id: crypto.randomUUID(),
             createdAt: Date.now(),
             // With no design on the board the log restarts: the new design replaces whatever the earlier deltas built.
-            ...(!b.design && (b.history?.length ?? 0) > 0 ? { delta: [], rewrite: svg, root: emptyLike(svg) } : commitDelta(b.design?.svg ?? null, svg)),
+            ...(!b.design && (b.history?.length ?? 0) > 0 ? { delta: [], rewrite: svg, root: emptyLike(svg), fresh: true } : commitDelta(b.design?.svg ?? null, svg)),
             rect: snap.rect,
             summary: data.summary ?? "",
             answers,
