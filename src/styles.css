@@ -166,6 +166,18 @@ button:disabled { opacity: 0.4; cursor: default; }
   box-shadow: 0 2px 12px #00000022; color: #6b6a66;
 }
 .context > button.filled { color: #1f1f1f; font-weight: 600; }
+.context > button.file-btn {
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 14px; border: 0; border-radius: 20px;
+  background: #1f1f1f; color: #fff; font-size: 14px; font-weight: 600; box-shadow: 0 2px 12px #00000033; max-width: 100%;
+}
+.context > button.file-btn:hover { background: #333; }
+.file-btn .file-label { opacity: 0.7; font-weight: 500; }
+.file-btn .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-panel section { display: flex; flex-direction: column; gap: 8px; }
+.board-panel section + section { border-top: 1px solid #eeece7; padding-top: 10px; }
+.board-panel h3 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: #6b6a66; }
+.board-panel .row-buttons { align-items: center; }
+.board-panel .vault-where { border-top: 0; padding-top: 0; }
 .board-panel .card {
   margin-top: 6px; background: #fff; border-radius: 10px; box-shadow: 0 2px 12px #00000022;
   padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px;

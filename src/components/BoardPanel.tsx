@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Board } from "../domain/types";
 import { vault, type VaultEntry } from "../state/vault";
+import { Icon } from "./icons";
 
 interface Props {
   board: Board;
@@ -15,10 +16,9 @@ interface Props {
 
 const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
-/** The board as a document: its name, brief, save and open, and where the vault lives. */
+/** File: this sheet (name, brief, save), and the boards saved in the vault (search, open, new, delete). */
 export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard }: Props) {
   const [open, setOpen] = useState(false);
-  const [browsing, setBrowsing] = useState(false);
   const [query, setQuery] = useState("");
   const [entries, setEntries] = useState<VaultEntry[]>([]);
   const [note, setNote] = useState("");
@@ -27,7 +27,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard }: Pr
   const refresh = () => setEntries(vault.list());
   useEffect(() => {
     if (open) refresh();
-  }, [open, browsing]);
+  }, [open]);
 
   const saved = entries.find((e) => e.id === board.vaultId);
   const shown = useMemo(() => {
@@ -47,54 +47,67 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard }: Pr
 
   return (
     <div className="context board-panel">
-      <button className={board.name?.trim() ? "filled" : ""} onClick={() => setOpen((o) => !o)}>
-        {label}
-        {board.context.trim() ? " •" : ""}
+      <button
+        className="file-btn"
+        aria-expanded={open}
+        title="File: this sheet, and the boards you saved"
+        onClick={() => setOpen((o) => !o)}
+      >
+        <Icon name="file" size={16} />
+        <span className="file-label">File</span>
+        <span className="file-name">
+          {label}
+          {board.context.trim() ? " •" : ""}
+        </span>
       </button>
+
       {open && (
         <div className="card">
-          <label className="field">
-            Board name
-            <input
-              value={board.name ?? ""}
-              placeholder="Untitled board"
-              onChange={(e) => onEdit({ name: e.target.value })}
-            />
-          </label>
-          <label className="field">
-            Brief
-            <textarea
-              rows={4}
-              value={board.context}
-              placeholder="What is this board about? e.g. A landing page for a coffee shop, warm and minimal, for people in a hurry."
-              onChange={(e) => onEdit({ context: e.target.value })}
-            />
-          </label>
-          <div className="row-buttons">
-            <button className="primary" onClick={save}>Save</button>
-            <button className={browsing ? "on" : ""} onClick={() => setBrowsing((b) => !b)}>Open…</button>
-            <button
-              title="Start an empty board (Ctrl+Z brings the old one back)"
-              onClick={() => {
-                onReplace(emptyBoard);
-                setBrowsing(false);
-                setNote("");
-              }}
-            >
-              New
-            </button>
-          </div>
-          {(note || saved) && <p className="muted">{note || `Last saved ${when(saved!.savedAt)}`}</p>}
-
-          {browsing && (
-            <div className="vault-list">
+          <section>
+            <h3>This sheet</h3>
+            <label className="field">
+              Board name
               <input
-                autoFocus
+                value={board.name ?? ""}
+                placeholder="Untitled board"
+                onChange={(e) => onEdit({ name: e.target.value })}
+              />
+            </label>
+            <label className="field">
+              Brief
+              <textarea
+                rows={4}
+                value={board.context}
+                placeholder="What is this board about? e.g. A landing page for a coffee shop, warm and minimal, for people in a hurry."
+                onChange={(e) => onEdit({ context: e.target.value })}
+              />
+            </label>
+            <div className="row-buttons">
+              <button className="primary" onClick={save}>Save</button>
+              {(note || saved) && <span className="muted">{note || `Last saved ${when(saved!.savedAt)}`}</span>}
+            </div>
+          </section>
+
+          <section>
+            <h3>Open</h3>
+            <div className="row-buttons">
+              <input
                 type="search"
                 value={query}
                 placeholder="Search saved boards"
                 onChange={(e) => setQuery(e.target.value)}
               />
+              <button
+                title="Start an empty board (Ctrl+Z brings the old one back)"
+                onClick={() => {
+                  onReplace(emptyBoard);
+                  setNote("");
+                }}
+              >
+                New
+              </button>
+            </div>
+            <div className="vault-list">
               {shown.length === 0 ? (
                 <p className="muted">{entries.length === 0 ? "Nothing saved yet." : "No board matches."}</p>
               ) : (
@@ -106,7 +119,6 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard }: Pr
                         title="Open this board (Ctrl+Z brings the current one back)"
                         onClick={() => {
                           onReplace({ ...e.board, vaultId: e.id, name: e.name });
-                          setBrowsing(false);
                           setNote(`Opened ${e.name}`);
                         }}
                       >
@@ -131,11 +143,10 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard }: Pr
                 </ul>
               )}
             </div>
-          )}
-
-          <p className="muted vault-where">
-            Vault: {vault.where}. {entries.length} board{entries.length === 1 ? "" : "s"} saved.
-          </p>
+            <p className="muted vault-where">
+              Vault: {vault.where}. {entries.length} board{entries.length === 1 ? "" : "s"} saved.
+            </p>
+          </section>
         </div>
       )}
     </div>
