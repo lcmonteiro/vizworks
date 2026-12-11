@@ -95,6 +95,10 @@ export interface Board {
   context: string;
   /** Persistent layer. */
   design: Design | null;
+  /** What the person calls this board. */
+  name?: string;
+  /** The vault entry this board was last saved as, if any. */
+  vaultId?: string;
   /** Every commit, oldest first. */
   history?: Commit[];
   /** Changes layer: additions. */

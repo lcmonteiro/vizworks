@@ -3,7 +3,7 @@ import { defaultAgent } from "./agent";
 import { ChangeLog } from "./components/ChangeLog";
 import { AnswersCard } from "./components/AnswersCard";
 import { Board } from "./components/Board";
-import { BriefBox } from "./components/BriefBox";
+import { BoardPanel } from "./components/BoardPanel";
 import { EmptyHint } from "./components/EmptyHint";
 import { Icon } from "./components/icons";
 import { Toolbar } from "./components/Toolbar";
@@ -16,6 +16,7 @@ import { useCamera } from "./hooks/useCamera";
 import { useClipboard } from "./hooks/useClipboard";
 import { useGenerate } from "./hooks/useGenerate";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
+import { EMPTY_BOARD } from "./state/boardStorage";
 import { useBoard } from "./state/useBoard";
 
 const toolForKey = (key: string) => TOOLS.find((t) => t.key === key)?.id;
@@ -182,7 +183,7 @@ export function App() {
           undo={undo}
           redo={redo}
           empty={empty}
-          onClear={() => update((b) => ({ context: b.context, strokes: [], notes: [], removals: [], design: null }))}
+          onClear={() => update((b) => ({ ...b, strokes: [], notes: [], removals: [], design: null, history: [] }))}
           hasDesign={!!board.design}
           color={color}
           setColor={setColor}
@@ -242,7 +243,17 @@ export function App() {
           </button>
         </div>
 
-        <BriefBox value={board.context} onChange={(context) => update((b) => ({ ...b, context }), false)} />
+        <BoardPanel
+          board={board}
+          onEdit={(patch) => update((b) => ({ ...b, ...patch }), false)}
+          onReplace={(next) => {
+            update(() => next);
+            setViewing(null);
+            setSelectedId(null);
+          }}
+          onSaved={(patch) => update((b) => ({ ...b, ...patch }), false)}
+          emptyBoard={EMPTY_BOARD}
+        />
 
         {empty && tool === "pan" && <EmptyHint />}
       </div>
