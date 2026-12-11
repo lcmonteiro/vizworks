@@ -222,7 +222,10 @@ export function App() {
             title="Commit: the agent turns your sketch and notes into the design, and logs it"
             aria-label="Commit"
             disabled={status.state === "busy" || !hasContent}
-            onClick={generate}
+            onClick={() => {
+              setTool("pan"); // after a commit the next move is looking at the result
+              generate();
+            }}
           >
             <Icon name="spark" size={22} />
           </button>
@@ -230,7 +233,10 @@ export function App() {
             className={panelOpen ? "on" : ""}
             title={`Change log: every commit, the current design and export${(board.history?.length ?? 0) > 0 ? ` (${board.history!.length})` : ""}`}
             aria-label="Change log"
-            onClick={() => setPanelOpen((o) => !o)}
+            onClick={() => {
+              if (!panelOpen) setTool("pan"); // opening the log is for looking, not drawing
+              setPanelOpen((o) => !o);
+            }}
           >
             <Icon name="panel" size={22} />
           </button>

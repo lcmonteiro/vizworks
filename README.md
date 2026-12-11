@@ -12,7 +12,7 @@ The **eraser** has two options. **Changes** erases your own marks (strokes, and 
 ## What goes on a board
 
 - **Brief:** the "Brief" button (top left) opens a text box for the general context of the board: what it is for, audience, tone. It is sent to the agent with every request.
-- **Toolbar:** the top row holds the tools (pencil, text, eraser, eye) plus undo, redo and clear. The **Commit** and **Change log** buttons float as round icon buttons in the bottom-right corner of the board. Each tool's options appear in a second row only while that tool is selected: pencil colour and thickness, text font, bold, italic and size (they change the selected text box, or the next one you place), eraser size, and for the eye zoom and fit to drawing.
+- **Toolbar:** the top row holds the tools (pencil, text, eraser, eye) plus undo, redo and clear. Pressing **Commit**, or opening the **Change log**, switches to the eye (navigation) mode. The **Commit** and **Change log** buttons float as round icon buttons in the bottom-right corner of the board. Each tool's options appear in a second row only while that tool is selected: pencil colour and thickness, text font, bold, italic and size (they change the selected text box, or the next one you place), eraser size, and for the eye zoom and fit to drawing.
 - **Pencil and eraser:** draw rough shapes; erase strokes by touching them.
 - **Eye:** drag to look around the board; wheel, Ctrl + wheel, pinch, or the + / − buttons to zoom; **Fit to drawing** frames everything.
 - **Text box:** pick the **T** tool and long-press where it goes. This is wording that belongs in the design. The frame only shows while you edit or select the text; otherwise the board shows just the text.
