@@ -24,7 +24,7 @@ export function App() {
   const { board, update, checkpoint, undo, redo, canUndo, canRedo } = useBoard();
   const viewport = useRef<HTMLDivElement>(null);
   const { camera, setCamera, fit: fitTo, zoomBy } = useCamera(viewport);
-  const [tool, setTool] = useState<Tool>("pen");
+  const [tool, setTool] = useState<Tool>("pan");
   const [color, setColor] = useState(COLORS[0]);
   const [width, setWidth] = useState(WIDTHS[1]);
   const [eraserSize, setEraserSize] = useState(ERASER_SIZES[0]);
@@ -222,7 +222,10 @@ export function App() {
             title="Commit: the agent turns your sketch and notes into the design, and logs it"
             aria-label="Commit"
             disabled={status.state === "busy" || !hasContent}
-            onClick={generate}
+            onClick={() => {
+              setTool("pan"); // after a commit the next move is looking at the result
+              generate();
+            }}
           >
             <Icon name="spark" size={22} />
           </button>
@@ -230,7 +233,10 @@ export function App() {
             className={panelOpen ? "on" : ""}
             title={`Change log: every commit, the current design and export${(board.history?.length ?? 0) > 0 ? ` (${board.history!.length})` : ""}`}
             aria-label="Change log"
-            onClick={() => setPanelOpen((o) => !o)}
+            onClick={() => {
+              if (!panelOpen) setTool("pan"); // opening the log is for looking, not drawing
+              setPanelOpen((o) => !o);
+            }}
           >
             <Icon name="panel" size={22} />
           </button>
@@ -238,7 +244,7 @@ export function App() {
 
         <BriefBox value={board.context} onChange={(context) => update((b) => ({ ...b, context }), false)} />
 
-        {empty && <EmptyHint />}
+        {empty && tool === "pan" && <EmptyHint />}
       </div>
 
       {panelOpen && (
