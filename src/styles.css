@@ -68,7 +68,7 @@ button:disabled { opacity: 0.4; cursor: default; }
   background: transparent; font-size: 17px;
   display: grid; place-items: center;
 }
-.toolbar button:hover:not(:disabled) { background: #f0efeb; }
+.toolbar button:hover:not(:disabled):not(.on) { background: #f0efeb; }
 .toolbar button.on { background: #1f1f1f; color: #fff; }
 .toolbar .sep { width: 1px; height: 22px; background: #e4e2dc; margin: 0 4px; }
 .toolbar .swatch { min-width: 22px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #0002; }
