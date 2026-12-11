@@ -50,15 +50,11 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard }: Pr
       <button
         className="file-btn"
         aria-expanded={open}
-        title="File: this sheet, and the boards you saved"
+        aria-label={`File: ${label}`}
+        title={`File: ${label}${board.context.trim() ? " (has a brief)" : ""}. Name, brief, save and open`}
         onClick={() => setOpen((o) => !o)}
       >
-        <Icon name="file" size={16} />
-        <span className="file-label">File</span>
-        <span className="file-name">
-          {label}
-          {board.context.trim() ? " •" : ""}
-        </span>
+        <Icon name="file" size={22} />
       </button>
 
       {open && (
