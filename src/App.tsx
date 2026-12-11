@@ -3,7 +3,7 @@ import { defaultAgent } from "./agent";
 import { ChangeLog } from "./components/ChangeLog";
 import { AnswersCard } from "./components/AnswersCard";
 import { Board } from "./components/Board";
-import { BoardPanel } from "./components/BoardPanel";
+import { FilePanel } from "./components/FilePanel";
 import { EmptyHint } from "./components/EmptyHint";
 import { Icon } from "./components/icons";
 import { Toolbar } from "./components/Toolbar";
@@ -34,6 +34,8 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Just the whiteboard by default; the change log opens on demand.
   const [panelOpen, setPanelOpen] = useState(false);
+  // The file panel (name, brief, save, open) opens on the left; its button hides meanwhile.
+  const [fileOpen, setFileOpen] = useState(false);
   // The agent's replies show over the board after each commit, until dismissed.
   const [answersOpen, setAnswersOpen] = useState(false);
 
@@ -152,6 +154,20 @@ export function App() {
 
   return (
     <div className="app">
+      {fileOpen && (
+        <FilePanel
+          board={board}
+          onEdit={(patch) => update((b) => ({ ...b, ...patch }), false)}
+          onReplace={(next) => {
+            update(() => next);
+            setViewing(null);
+            setSelectedId(null);
+          }}
+          onSaved={(patch) => update((b) => ({ ...b, ...patch }), false)}
+          emptyBoard={EMPTY_BOARD}
+          onClose={() => setFileOpen(false)}
+        />
+      )}
       <div className="stage">
         <Board
           viewportRef={viewport}
@@ -243,17 +259,18 @@ export function App() {
           </button>
         </div>
 
-        <BoardPanel
-          board={board}
-          onEdit={(patch) => update((b) => ({ ...b, ...patch }), false)}
-          onReplace={(next) => {
-            update(() => next);
-            setViewing(null);
-            setSelectedId(null);
-          }}
-          onSaved={(patch) => update((b) => ({ ...b, ...patch }), false)}
-          emptyBoard={EMPTY_BOARD}
-        />
+        {!fileOpen && (
+          <div className="file-corner">
+            <button
+              className="file-btn"
+              aria-label={`File: ${board.name?.trim() || "Untitled board"}`}
+              title={`File: ${board.name?.trim() || "Untitled board"}. Name, brief, save and open`}
+              onClick={() => setFileOpen(true)}
+            >
+              <Icon name="file" size={22} />
+            </button>
+          </div>
+        )}
 
         {empty && tool === "pan" && <EmptyHint />}
       </div>
