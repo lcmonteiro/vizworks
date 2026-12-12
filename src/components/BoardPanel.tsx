@@ -16,8 +16,8 @@ interface Props {
 
 const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
-/** Side panel on the left, like the change log: this sheet (name, brief, save) and the vault (search, open, new, delete). */
-export function FilePanel({ board, onEdit, onReplace, onSaved, emptyBoard, onClose }: Props) {
+/** The board panel, docked on the left like the change log: this sheet (name, brief, save) and the vault (search, open, new, delete). */
+export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, onClose }: Props) {
   const [query, setQuery] = useState("");
   const [entries, setEntries] = useState<VaultEntry[]>([]);
   const [note, setNote] = useState("");
@@ -41,14 +41,14 @@ export function FilePanel({ board, onEdit, onReplace, onSaved, emptyBoard, onClo
   };
 
   return (
-    <aside className="panel file-panel">
+    <aside className="panel board-panel">
       <div className="panel-head">
-        <h2>File</h2>
+        <h2>Board</h2>
         <button title="Close panel" onClick={onClose}>×</button>
       </div>
 
       <section>
-        <h3>This sheet</h3>
+        <h3>This board</h3>
         <label className="field">
           Board name
           <input
@@ -134,3 +134,4 @@ export function FilePanel({ board, onEdit, onReplace, onSaved, emptyBoard, onClo
     </aside>
   );
 }
+

@@ -3,7 +3,7 @@ import { defaultAgent } from "./agent";
 import { ChangeLog } from "./components/ChangeLog";
 import { AnswersCard } from "./components/AnswersCard";
 import { Board } from "./components/Board";
-import { FilePanel } from "./components/FilePanel";
+import { BoardPanel } from "./components/BoardPanel";
 import { EmptyHint } from "./components/EmptyHint";
 import { Icon } from "./components/icons";
 import { Toolbar } from "./components/Toolbar";
@@ -34,8 +34,8 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Just the whiteboard by default; the change log opens on demand.
   const [panelOpen, setPanelOpen] = useState(false);
-  // The file panel (name, brief, save, open) opens on the left; its button hides meanwhile.
-  const [fileOpen, setFileOpen] = useState(false);
+  // The board panel (name, brief, save, open) opens on the left; its button hides meanwhile.
+  const [boardOpen, setBoardOpen] = useState(false);
   // The agent's replies show over the board after each commit, until dismissed.
   const [answersOpen, setAnswersOpen] = useState(false);
 
@@ -154,8 +154,8 @@ export function App() {
 
   return (
     <div className="app">
-      {fileOpen && (
-        <FilePanel
+      {boardOpen && (
+        <BoardPanel
           board={board}
           onEdit={(patch) => update((b) => ({ ...b, ...patch }), false)}
           onReplace={(next) => {
@@ -165,7 +165,7 @@ export function App() {
           }}
           onSaved={(patch) => update((b) => ({ ...b, ...patch }), false)}
           emptyBoard={EMPTY_BOARD}
-          onClose={() => setFileOpen(false)}
+          onClose={() => setBoardOpen(false)}
         />
       )}
       <div className="stage">
@@ -259,15 +259,15 @@ export function App() {
           </button>
         </div>
 
-        {!fileOpen && (
-          <div className="file-corner">
+        {!boardOpen && (
+          <div className="board-corner">
             <button
-              className="file-btn"
-              aria-label={`File: ${board.name?.trim() || "Untitled board"}`}
-              title={`File: ${board.name?.trim() || "Untitled board"}. Name, brief, save and open`}
-              onClick={() => setFileOpen(true)}
+              className="board-btn"
+              aria-label={`Board: ${board.name?.trim() || "Untitled board"}`}
+              title={`Board: ${board.name?.trim() || "Untitled board"}. Name, brief, save and open`}
+              onClick={() => setBoardOpen(true)}
             >
-              <Icon name="file" size={22} />
+              <Icon name="board" size={22} />
             </button>
           </div>
         )}

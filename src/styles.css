@@ -160,31 +160,31 @@ button:disabled { opacity: 0.4; cursor: default; }
 .toolbar .zoom { min-width: 44px; text-align: center; font-size: 13px; color: #6b6a66; }
 .toolbar .generate { white-space: nowrap; }
 
-/* File: a round button at the bottom left; it opens a panel on the left, shaped like the change log. */
-.file-corner { position: absolute; left: 16px; bottom: 16px; z-index: 2; }
-.file-btn {
+/* Board: a round button at the bottom left; it opens a panel on the left, shaped like the change log. */
+.board-corner { position: absolute; left: 16px; bottom: 16px; z-index: 2; }
+.board-btn {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
   width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%;
   background: #1f1f1f; color: #fff; box-shadow: 0 2px 12px #00000033;
 }
-.file-btn:hover { background: #333; }
-.panel.file-panel { border-left: 0; border-right: 1px solid #e4e2dc; }
-.file-panel .field { display: flex; flex-direction: column; gap: 3px; color: #6b6a66; font-size: 13px; }
-.file-panel input {
+.board-btn:hover { background: #333; }
+.panel.board-panel { border-left: 0; border-right: 1px solid #e4e2dc; }
+.board-panel .field { display: flex; flex-direction: column; gap: 3px; color: #6b6a66; font-size: 13px; }
+.board-panel input {
   width: 100%; border: 1px solid #dcd9d2; border-radius: 8px; padding: 7px 9px; font: 14px/1.4 system-ui, sans-serif;
   outline: none; background: #fff; color: #1f1f1f;
 }
-.file-panel .row-buttons { display: flex; gap: 6px; align-items: center; }
-.file-panel .row-buttons button.primary { background: #1f1f1f; color: #fff; border-color: #1f1f1f; font-weight: 600; }
-.file-panel .muted { color: #6b6a66; margin: 0; font-size: 12px; }
-.file-panel .vault-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.file-panel .vault-list li { display: flex; gap: 4px; align-items: stretch; }
-.file-panel .vault-list li.on .entry { border-color: #4f8cf7; background: #f1f6ff; }
-.file-panel .vault-list .entry { flex: 1; text-align: left; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.file-panel .vault-list .snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.file-panel .vault-list .del { padding: 6px 10px; color: #6b6a66; }
-.file-panel .vault-list .del.sure { background: #fdecea; color: #c62828; border-color: #f3b6b2; }
-.file-panel .vault-where { margin-top: 8px; }
+.board-panel .row-buttons { display: flex; gap: 6px; align-items: center; }
+.board-panel .row-buttons button.primary { background: #1f1f1f; color: #fff; border-color: #1f1f1f; font-weight: 600; }
+.board-panel .muted { color: #6b6a66; margin: 0; font-size: 12px; }
+.board-panel .vault-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.board-panel .vault-list li { display: flex; gap: 4px; align-items: stretch; }
+.board-panel .vault-list li.on .entry { border-color: #4f8cf7; background: #f1f6ff; }
+.board-panel .vault-list .entry { flex: 1; text-align: left; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.board-panel .vault-list .snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-panel .vault-list .del { padding: 6px 10px; color: #6b6a66; }
+.board-panel .vault-list .del.sure { background: #fdecea; color: #c62828; border-color: #f3b6b2; }
+.board-panel .vault-where { margin-top: 8px; }
 
 .note.text-box { background: transparent; border: 1.5px solid transparent; border-radius: 6px; box-shadow: none; overflow: visible; }
 /* Only plain text on the board; the frame shows while the box is selected or being edited. */
@@ -242,7 +242,7 @@ button:disabled { opacity: 0.4; cursor: default; }
   /* On a narrow screen both panels sit under the board, like the change log. */
   .stage { order: 0; }
   .panel { order: 1; }
-  .panel.file-panel { border-right: 0; border-top: 1px solid #e4e2dc; }
+  .panel.board-panel { border-right: 0; border-top: 1px solid #e4e2dc; }
 }
 
 .answers-card {
