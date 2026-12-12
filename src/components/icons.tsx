@@ -65,9 +65,7 @@ const PATHS: Record<string, ReactNode> = {
   ),
   board: (
     <>
-      <rect x="3" y="4" width="18" height="13" rx="2" />
-      <path d="M7 12c1.6-4 3 3 5-1s3.2 2 5-1" />
-      <path d="M9 21h6M12 17v4" />
+      <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.2h7.5A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z" />
     </>
   ),
   spark: <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />,

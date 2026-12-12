@@ -50,15 +50,16 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, onCl
 
       <section>
         <label className="field">
-          Name
+          <span>Name</span>
           <input
+            className="name-input"
             value={board.name ?? ""}
             placeholder="Untitled board"
             onChange={(e) => onEdit({ name: e.target.value })}
           />
         </label>
         <label className="field">
-          Brief
+          <span>Brief</span>
           <textarea
             rows={5}
             value={board.context}
@@ -67,7 +68,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, onCl
           />
         </label>
         <div className="field">
-          Actions
+          <span>Actions</span>
           <div className="row-buttons">
             <button className="primary" onClick={save}>Save</button>
             <button

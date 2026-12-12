@@ -163,25 +163,42 @@ button:disabled { opacity: 0.4; cursor: default; }
 .toolbar .generate { white-space: nowrap; }
 
 /* Board: the third round button of the stack at the bottom right; it opens a panel on the left, shaped like the change log. */
-.panel.board-panel { border-left: 0; border-right: 1px solid #e4e2dc; }
-.board-panel .field { display: flex; flex-direction: column; gap: 3px; color: #6b6a66; font-size: 13px; }
-.board-panel input {
-  width: 100%; border: 1px solid #dcd9d2; border-radius: 8px; padding: 7px 9px; font: 14px/1.4 system-ui, sans-serif;
-  outline: none; background: #fff; color: #1f1f1f;
+.panel.board-panel { border-left: 0; border-right: 1px solid #e4e2dc; padding: 20px 22px; gap: 22px; }
+.board-panel .panel-head h2 { font-size: 17px; letter-spacing: -0.01em; }
+.board-panel section { border-top: 0; padding-top: 0; display: flex; flex-direction: column; gap: 18px; }
+.board-panel .field { display: flex; flex-direction: column; gap: 6px; }
+.board-panel .field > span, .board-panel h3 { font-size: 12px; font-weight: 500; letter-spacing: 0.01em; text-transform: none; color: #8a8984; margin: 0; }
+.board-panel input, .board-panel textarea {
+  width: 100%; border: 1px solid transparent; border-radius: 12px; padding: 11px 13px; background: #f4f3ef; color: #1f1f1f;
+  font: 14px/1.5 system-ui, sans-serif; outline: none; resize: vertical;
+  transition: background 0.12s, border-color 0.12s, box-shadow 0.12s;
 }
-.board-panel .row-buttons { display: flex; gap: 6px; align-items: center; }
-.board-panel .row-buttons button { border-color: #1f1f1f; }
-.board-panel .row-buttons button.on { background: #eceae4; }
-.board-panel .row-buttons button.primary { background: #1f1f1f; color: #fff; border-color: #1f1f1f; font-weight: 600; }
-.board-panel .muted { color: #6b6a66; margin: 0; font-size: 12px; }
-.board-panel .vault-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.board-panel .vault-list li { display: flex; gap: 4px; align-items: stretch; }
-.board-panel .vault-list li.on .entry { border-color: #4f8cf7; background: #f1f6ff; }
-.board-panel .vault-list .entry { flex: 1; text-align: left; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.board-panel input::placeholder, .board-panel textarea::placeholder { color: #a8a79f; }
+.board-panel input:focus, .board-panel textarea:focus { background: #fff; border-color: #cfcdc5; box-shadow: 0 0 0 3px #1f1f1f0d; }
+.board-panel .name-input { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.board-panel .row-buttons { display: flex; gap: 8px; align-items: center; }
+.board-panel .row-buttons button, .board-panel .panel-head + * .row-buttons button {
+  height: 36px; padding: 0 18px; border: 0; border-radius: 18px; background: #f4f3ef; color: #1f1f1f; font-size: 13.5px; font-weight: 500;
+}
+.board-panel .row-buttons button:hover:not(:disabled) { background: #eae8e1; }
+.board-panel .row-buttons button.on { background: #e3e1d9; }
+.board-panel .row-buttons button.primary { background: #1f1f1f; color: #fff; font-weight: 600; }
+.board-panel .row-buttons button.primary:hover:not(:disabled) { background: #333; }
+.board-panel .muted { color: #8a8984; margin: 0; font-size: 12px; line-height: 1.4; }
+.board-panel .vault-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.board-panel .vault-list li { position: relative; display: flex; align-items: stretch; border-radius: 12px; }
+.board-panel .vault-list li:hover { background: #f4f3ef; }
+.board-panel .vault-list li.on { background: #eef2fb; }
+.board-panel .vault-list .entry { flex: 1; text-align: left; display: flex; flex-direction: column; gap: 1px; min-width: 0; border: 0; background: transparent; padding: 9px 12px; border-radius: 12px; }
+.board-panel .vault-list .entry b { font-size: 14px; font-weight: 600; }
 .board-panel .vault-list .snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.board-panel .vault-list .del { padding: 6px 10px; color: #6b6a66; }
-.board-panel .vault-list .del.sure { background: #fdecea; color: #c62828; border-color: #f3b6b2; }
-.board-panel .vault-where { margin-top: auto; padding-top: 8px; }
+.board-panel .vault-list .del { border: 0; background: transparent; color: #8a8984; padding: 0 12px; border-radius: 12px; opacity: 0; transition: opacity 0.12s; }
+.board-panel .vault-list li:hover .del, .board-panel .vault-list .del:focus-visible, .board-panel .vault-list .del.sure { opacity: 1; }
+.board-panel .vault-list button:hover:not(:disabled) { background: transparent; }
+.board-panel .vault-list .del.sure { background: #fdecea; color: #c62828; }
+.board-panel .vault-list .del.sure:hover:not(:disabled) { background: #fdecea; }
+@media (hover: none) { .board-panel .vault-list .del { opacity: 1; } }
+.board-panel .vault-where { margin-top: auto; padding-top: 12px; font-size: 11.5px; color: #a8a79f; }
 
 .note.text-box { background: transparent; border: 1.5px solid transparent; border-radius: 6px; box-shadow: none; overflow: visible; }
 /* Only plain text on the board; the frame shows while the box is selected or being edited. */
