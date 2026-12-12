@@ -239,22 +239,27 @@ export function App() {
               className="board-btn"
               aria-label={`Board: ${board.name?.trim() || "Untitled board"}`}
               title={`Board: ${board.name?.trim() || "Untitled board"}. Name, brief, save and open`}
-              onClick={() => setBoardOpen(true)}
+              onClick={() => {
+                setPanelOpen(false); // one panel at a time
+                setBoardOpen(true);
+              }}
             >
               <Icon name="board" size={20} />
             </button>
           )}
-          <button
-            className={panelOpen ? "on" : ""}
-            title={`Change log: every commit, the current design and export${(board.history?.length ?? 0) > 0 ? ` (${board.history!.length})` : ""}`}
-            aria-label="Change log"
-            onClick={() => {
-              if (!panelOpen) setTool("pan"); // opening the log is for looking, not drawing
-              setPanelOpen((o) => !o);
-            }}
-          >
-            <Icon name="panel" size={20} />
-          </button>
+          {!panelOpen && (
+            <button
+              title={`Change log: every commit, the current design and export${(board.history?.length ?? 0) > 0 ? ` (${board.history!.length})` : ""}`}
+              aria-label="Change log"
+              onClick={() => {
+                setTool("pan"); // opening the log is for looking, not drawing
+                setBoardOpen(false); // one panel at a time
+                setPanelOpen(true);
+              }}
+            >
+              <Icon name="panel" size={20} />
+            </button>
+          )}
           <button
             className="commit"
             title="Commit: the agent turns your sketch and notes into the design, and logs it"
