@@ -274,7 +274,7 @@ export function App() {
           </button>
         </div>
 
-        {empty && tool === "pan" && <EmptyHint />}
+        {empty && tool === "pan" && !panelOpen && !boardOpen && <EmptyHint />}
       </div>
 
       {panelOpen && (
