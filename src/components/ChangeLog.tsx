@@ -72,10 +72,10 @@ export function ChangeLog({ board, svg, copied, copy, onClose, viewing, onView, 
                         title="Drop every commit after this one and go back to it (Ctrl+Z undoes)"
                         onClick={() => onResetHead(k)}
                       >
-                        Reset head here
+                        Reset
                       </button>
                       <button title="Drop this commit's changes and keep the later ones where they still fit (Ctrl+Z undoes)" onClick={() => onRemove(k)}>
-                        Remove commit
+                        Remove
                       </button>
                     </div>
                   )}
