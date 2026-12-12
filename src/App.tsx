@@ -229,7 +229,7 @@ export function App() {
 
         {timeline && viewing !== null && (
           <div className="toast time-travel" onClick={() => setViewing(null)}>
-            Showing commit #{viewing + 1}. Tap to go back to the latest.
+            Commit #{viewing + 1} · tap to exit
           </div>
         )}
 
