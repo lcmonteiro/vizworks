@@ -4,6 +4,7 @@ import { ChangeLog } from "./components/ChangeLog";
 import { AnswersCard } from "./components/AnswersCard";
 import { Board } from "./components/Board";
 import { BoardPanel } from "./components/BoardPanel";
+import { CommitProgress } from "./components/CommitProgress";
 import { EmptyHint } from "./components/EmptyHint";
 import { Icon } from "./components/icons";
 import { Toolbar } from "./components/Toolbar";
@@ -221,7 +222,7 @@ export function App() {
             {status.message}
           </div>
         )}
-        {status.state === "busy" && <div className="toast">Committing: Claude is thinking. This can take a minute or two.</div>}
+        {status.state === "busy" && <CommitProgress />}
 
         {answersOpen && answers.length > 0 && board.design && (
           <AnswersCard design={board.design} onClose={() => setAnswersOpen(false)} />
