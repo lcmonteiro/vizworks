@@ -257,7 +257,7 @@ export function App() {
                 setPanelOpen(true);
               }}
             >
-              <Icon name="panel" size={20} />
+              <Icon name="file" size={20} />
             </button>
           )}
           <button
