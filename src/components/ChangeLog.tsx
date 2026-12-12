@@ -22,14 +22,14 @@ interface Props {
 export function ChangeLog({ board, svg, copied, copy, onClose, viewing, onView, onResetHead, onRemove }: Props) {
   const history = board.history ?? [];
   return (
-    <aside className="panel">
+    <aside className="panel change-panel">
       <div className="panel-head">
         <h2>Change log</h2>
         <button title="Close panel" onClick={onClose}>×</button>
       </div>
 
       {svg && (
-        <div className="buttons">
+        <div className="row-buttons">
           <button onClick={() => copy("svg", svg)}>{copied === "svg" ? "Copied" : "Copy SVG"}</button>
         </div>
       )}

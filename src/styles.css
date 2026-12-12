@@ -250,6 +250,24 @@ button:disabled { opacity: 0.4; cursor: default; }
 /* The board and its floating controls share one stage; the panel sits beside it. */
 .stage { position: relative; flex: 1; min-width: 0; }
 .stage > .viewport { position: absolute; inset: 0; }
+
+/* Change log: same quiet style as the Board panel. */
+.panel.change-panel { padding: 20px 22px; gap: 22px; }
+.change-panel .panel-head h2 { font-size: 17px; letter-spacing: -0.01em; }
+.change-panel section { border-top: 0; padding-top: 0; display: flex; flex-direction: column; gap: 14px; }
+.change-panel h3 { font-size: 12px; font-weight: 500; letter-spacing: 0.01em; text-transform: none; color: #8a8984; margin: 0; }
+.change-panel .row-buttons { display: flex; gap: 8px; margin: 0; }
+.change-panel .row-buttons button, .change-panel .commit-actions button { border: 0; background: #f4f3ef; border-radius: 999px; padding: 8px 16px; font-size: 13px; font-weight: 500; }
+.change-panel .row-buttons button:hover:not(:disabled), .change-panel .commit-actions button:hover:not(:disabled) { background: #eae8e1; }
+.change-panel .commit-actions button:disabled { opacity: 0.45; }
+.change-panel .muted { color: #8a8984; font-size: 12px; line-height: 1.4; margin: 0; }
+.change-panel .commits { gap: 6px; }
+.change-panel .commits > li { margin: 0; padding: 10px; border-radius: 14px; border: 0; }
+.change-panel .commits > li:hover { background: #f4f3ef; }
+.change-panel .commits > li.on { background: #eef2fb; }
+.change-panel .commits .preview { border: 0; background: #f4f3ef; border-radius: 10px; }
+.change-panel .commits .delta { font-size: 12.5px; color: #6b6a66; }
+.change-panel .commits .head b { font-weight: 600; }
 @media (max-width: 700px) {
   .app { flex-direction: column; }
   .panel { width: 100%; max-height: 55%; border-left: 0; border-top: 1px solid #e4e2dc; }
