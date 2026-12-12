@@ -116,7 +116,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 
 .float-actions {
   position: absolute; right: 16px; bottom: 16px; z-index: 2;
-  display: flex; flex-direction: column; gap: 8px; align-items: stretch;
+  display: flex; flex-direction: column; gap: 8px; align-items: center;
 }
 .float-actions button {
   display: inline-flex; align-items: center; gap: 6px; justify-content: center;
@@ -124,6 +124,8 @@ button:disabled { opacity: 0.4; cursor: default; }
   font-size: 14px; font-weight: 600; box-shadow: 0 2px 12px #00000033; white-space: nowrap;
 }
 .float-actions button.on { background: #eceae4; }
+/* The two panel buttons are a little smaller than Commit, the main action. */
+.float-actions button:not(.commit) { width: 44px; height: 44px; }
 .float-actions button.commit { background: #1f1f1f; color: #fff; }
 .float-actions button.commit:hover:not(:disabled) { background: #333; }
 .float-actions button:disabled { opacity: 0.5; }
