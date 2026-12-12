@@ -257,10 +257,7 @@ export function App() {
           >
             <Icon name="panel" size={22} />
           </button>
-        </div>
-
-        {!boardOpen && (
-          <div className="board-corner">
+          {!boardOpen && (
             <button
               className="board-btn"
               aria-label={`Board: ${board.name?.trim() || "Untitled board"}`}
@@ -269,8 +266,8 @@ export function App() {
             >
               <Icon name="board" size={22} />
             </button>
-          </div>
-        )}
+          )}
+        </div>
 
         {empty && tool === "pan" && <EmptyHint />}
       </div>
