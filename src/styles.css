@@ -175,6 +175,8 @@ button:disabled { opacity: 0.4; cursor: default; }
   outline: none; background: #fff; color: #1f1f1f;
 }
 .board-panel .row-buttons { display: flex; gap: 6px; align-items: center; }
+.board-panel .row-buttons button { border-color: #1f1f1f; }
+.board-panel .row-buttons button.on { background: #eceae4; }
 .board-panel .row-buttons button.primary { background: #1f1f1f; color: #fff; border-color: #1f1f1f; font-weight: 600; }
 .board-panel .muted { color: #6b6a66; margin: 0; font-size: 12px; }
 .board-panel .vault-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -184,7 +186,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .board-panel .vault-list .snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-panel .vault-list .del { padding: 6px 10px; color: #6b6a66; }
 .board-panel .vault-list .del.sure { background: #fdecea; color: #c62828; border-color: #f3b6b2; }
-.board-panel .vault-where { margin-top: 8px; }
+.board-panel .vault-where { margin-top: auto; padding-top: 8px; }
 
 .note.text-box { background: transparent; border: 1.5px solid transparent; border-radius: 6px; box-shadow: none; overflow: visible; }
 /* Only plain text on the board; the frame shows while the box is selected or being edited. */

@@ -18,6 +18,7 @@ const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: "medium"
 
 /** The board panel, docked on the left like the change log: this sheet (name, brief, save) and the vault (search, open, new, delete). */
 export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, onClose }: Props) {
+  const [browsing, setBrowsing] = useState(false);
   const [query, setQuery] = useState("");
   const [entries, setEntries] = useState<VaultEntry[]>([]);
   const [note, setNote] = useState("");
@@ -48,9 +49,8 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, onCl
       </div>
 
       <section>
-        <h3>This board</h3>
         <label className="field">
-          Board name
+          Name
           <input
             value={board.name ?? ""}
             placeholder="Untitled board"
@@ -66,72 +66,85 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, onCl
             onChange={(e) => onEdit({ context: e.target.value })}
           />
         </label>
-        <div className="row-buttons">
-          <button className="primary" onClick={save}>Save</button>
-          {(note || saved) && <span className="muted">{note || `Last saved ${when(saved!.savedAt)}`}</span>}
+        <div className="field">
+          Actions
+          <div className="row-buttons">
+            <button className="primary" onClick={save}>Save</button>
+            <button
+              title="Start an empty board (Ctrl+Z brings the old one back)"
+              onClick={() => {
+                onReplace(emptyBoard);
+                setNote("");
+                setBrowsing(false);
+              }}
+            >
+              New
+            </button>
+            <button
+              className={browsing ? "on" : ""}
+              title="Find a saved board and replace this one with it"
+              onClick={() => setBrowsing((b) => !b)}
+            >
+              Open
+            </button>
+          </div>
         </div>
+        {(note || saved) && <p className="muted">{note || `Last saved ${when(saved!.savedAt)}`}</p>}
       </section>
 
-      <section>
-        <h3>Open</h3>
-        <div className="row-buttons">
+      {browsing && (
+        <section>
+          <h3>Saved boards</h3>
           <input
+            autoFocus
             type="search"
             value={query}
             placeholder="Search saved boards"
             onChange={(e) => setQuery(e.target.value)}
           />
-          <button
-            title="Start an empty board (Ctrl+Z brings the old one back)"
-            onClick={() => {
-              onReplace(emptyBoard);
-              setNote("");
-            }}
-          >
-            New
-          </button>
-        </div>
-        <div className="vault-list">
-          {shown.length === 0 ? (
-            <p className="muted">{entries.length === 0 ? "Nothing saved yet." : "No board matches."}</p>
-          ) : (
-            <ul>
-              {shown.map((e) => (
-                <li key={e.id} className={e.id === board.vaultId ? "on" : ""}>
-                  <button
-                    className="entry"
-                    title="Open this board (Ctrl+Z brings the current one back)"
-                    onClick={() => {
-                      onReplace({ ...e.board, vaultId: e.id, name: e.name });
-                      setNote(`Opened ${e.name}`);
-                    }}
-                  >
-                    <b>{e.name}</b>
-                    <span className="muted">{when(e.savedAt)}</span>
-                    {e.board.context.trim() && <span className="muted snippet">{e.board.context.trim()}</span>}
-                  </button>
-                  <button
-                    className={`del${confirmDelete === e.id ? " sure" : ""}`}
-                    title={confirmDelete === e.id ? "Click again to delete it for good" : "Delete from the vault"}
-                    onClick={() => {
-                      if (confirmDelete !== e.id) return setConfirmDelete(e.id);
-                      vault.remove(e.id);
-                      setConfirmDelete(null);
-                      refresh();
-                    }}
-                  >
-                    {confirmDelete === e.id ? "Delete?" : "×"}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <p className="muted vault-where">
-          Vault: {vault.where}. {entries.length} board{entries.length === 1 ? "" : "s"} saved.
-        </p>
-      </section>
+          <div className="vault-list">
+            {shown.length === 0 ? (
+              <p className="muted">{entries.length === 0 ? "Nothing saved yet." : "No board matches."}</p>
+            ) : (
+              <ul>
+                {shown.map((e) => (
+                  <li key={e.id} className={e.id === board.vaultId ? "on" : ""}>
+                    <button
+                      className="entry"
+                      title="Replace this board with it (Ctrl+Z brings the current one back)"
+                      onClick={() => {
+                        onReplace({ ...e.board, vaultId: e.id, name: e.name });
+                        setNote(`Opened ${e.name}`);
+                        setBrowsing(false);
+                      }}
+                    >
+                      <b>{e.name}</b>
+                      <span className="muted">{when(e.savedAt)}</span>
+                      {e.board.context.trim() && <span className="muted snippet">{e.board.context.trim()}</span>}
+                    </button>
+                    <button
+                      className={`del${confirmDelete === e.id ? " sure" : ""}`}
+                      title={confirmDelete === e.id ? "Click again to delete it for good" : "Delete from the vault"}
+                      onClick={() => {
+                        if (confirmDelete !== e.id) return setConfirmDelete(e.id);
+                        vault.remove(e.id);
+                        setConfirmDelete(null);
+                        refresh();
+                      }}
+                    >
+                      {confirmDelete === e.id ? "Delete?" : "×"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+      )}
+
+      <p className="muted vault-where">
+        Vault: {vault.where}. {entries.length} board{entries.length === 1 ? "" : "s"} saved.
+      </p>
     </aside>
   );
 }
-
