@@ -251,6 +251,12 @@ button:disabled { opacity: 0.4; cursor: default; }
 .stage { position: relative; flex: 1; min-width: 0; }
 .stage > .viewport { position: absolute; inset: 0; }
 
+/* The title row stays on top while a panel scrolls, so the close button is always there. */
+.panel.board-panel .panel-head, .panel.change-panel .panel-head {
+  position: sticky; top: -20px; z-index: 3; background: #fff;
+  margin: -20px -22px 0; padding: 16px 22px 10px;
+}
+
 /* Change log: same quiet style as the Board panel. */
 .panel.change-panel { padding: 20px 22px; gap: 22px; }
 .change-panel .panel-head h2 { font-size: 17px; letter-spacing: -0.01em; }
