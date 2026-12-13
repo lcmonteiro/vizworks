@@ -223,6 +223,8 @@ export function Board(props: Props) {
       return;
     }
     gesture.current = null;
+    // Tapping the edge of a box, without moving it, edits its text.
+    if (g?.kind === "move-note" && !g.recorded) setFocusNoteId(g.id);
     if (g?.kind === "erase") g.index?.close();
     if (g?.kind === "draw") {
       setDraft(null);

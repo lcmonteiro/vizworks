@@ -208,14 +208,13 @@ button:disabled { opacity: 0.4; cursor: default; }
 /* The box fits its text: a hidden copy of the text sizes the grid cell, the textarea fills it. */
 .autosize { display: grid; }
 .autosize::after, .autosize textarea {
-  grid-area: 1 / 1; padding: 6px 8px; font: inherit; letter-spacing: inherit;
+  grid-area: 1 / 1; padding: 6px 8px; font: inherit; text-align: center; letter-spacing: inherit;
   white-space: pre-wrap; overflow-wrap: break-word; min-width: 0; box-sizing: border-box;
 }
 .autosize::after { content: attr(data-v) " "; visibility: hidden; pointer-events: none; }
 .note.text-box textarea { position: relative; z-index: 1; height: 100%; width: 0; min-width: 100%; }
-/* A ring around the box, live while it is selected or hovered, to drag it by. */
-.drag-edge { position: absolute; inset: -14px; border-radius: 12px; cursor: move; display: none; touch-action: none; }
-.note.text-box:hover .drag-edge, .note.text-box.selected .drag-edge { display: block; }
+/* A ring around the box to drag it by (a tap on it edits the text). */
+.drag-edge { position: absolute; inset: -14px; border-radius: 12px; cursor: move; touch-action: none; }
 .text-bar .grip { padding: 0 10px; }
 .options .font-btn { font-size: 16px; min-width: 38px; }
 .options .font-btn.on, .options .fmt.on { background: #e8f0fe; color: #1a56db; }

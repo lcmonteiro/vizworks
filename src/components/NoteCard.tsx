@@ -72,13 +72,6 @@ export function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, on
       >
         <div className="text-bar">
           <span className="grip" title="Drag to move" onPointerDown={onDragStart}>⠿</span>
-          <button
-            title="Delete text"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={onDelete}
-          >
-            ×
-          </button>
         </div>
         {/* Grab the edge of the box to move it. */}
         <span className="drag-edge" onPointerDown={onDragStart} />

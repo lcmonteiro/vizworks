@@ -115,7 +115,9 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
       ctx.fillStyle = "#222";
       ctx.font = canvasFont(st);
       ctx.textBaseline = "top";
-      lines.forEach((line, li) => ctx.fillText(line, box.x + 8, box.y + 6 + li * lh + (lh - st.size) / 2));
+      ctx.textAlign = "center";
+      lines.forEach((line, li) => ctx.fillText(line, box.x + box.w / 2, box.y + 6 + li * lh + (lh - st.size) / 2));
+      ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
     } else {
       // A speech bubble whose tail tip is the spot the hint is about.
