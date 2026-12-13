@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { DesignAgent } from "../agent";
 import { describeForNaming } from "../domain/prompt";
+import { snapshot } from "../domain/snapshot";
 import type { Board } from "../domain/types";
 import { Icon } from "./icons";
 import { vault, type VaultEntry } from "../state/vault";
@@ -34,12 +35,14 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
 
   /** Asks Claude for a name or brief from what is on the board, and fills just that field. */
   const generate = async (field: "name" | "brief") => {
-    const has = board.name?.trim() || board.context.trim() || board.design || board.notes.some((n) => n.text.trim());
-    if (!has) return setNote("Add some text or a design first, so there is something to go on.");
+    const has = board.name?.trim() || board.context.trim() || board.design || board.notes.some((n) => n.text.trim()) || board.strokes.length > 0;
+    if (!has) return setNote("Draw or write something first, so there is something to go on.");
     setWriting(field);
     setNote("");
     try {
-      const out = await agent.describe(describeForNaming(board));
+      // What it goes on: the board as it stands (the design with the sketch over it), plus its text.
+      const snap = await snapshot(board);
+      const out = await agent.describe(describeForNaming(board), snap?.canvas ?? null);
       const value = field === "name" ? out.name : out.brief;
       if (!value) throw new Error("Claude had no suggestion. Try again.");
       onApply(field === "name" ? { name: value } : { context: value });
@@ -55,7 +58,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
       type="button"
       className="gen"
       disabled={writing !== null}
-      title={`Let Claude suggest the ${field === "name" ? "name" : "brief"} from what is on the board (Ctrl+Z undoes)`}
+      title={`Let Claude suggest the ${field === "name" ? "name" : "brief"} from the board as it is now (Ctrl+Z undoes)`}
       onClick={() => generate(field)}
     >
       <Icon name="spark" size={13} />

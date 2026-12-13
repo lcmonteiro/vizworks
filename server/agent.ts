@@ -84,7 +84,7 @@ export async function generateDesign(req: DesignRequest): Promise<DesignResponse
   return { ...parsed, patch: Array.isArray(parsed.patch) ? parsed.patch : [] };
 }
 
-export async function describeBoardText(text: string): Promise<{ name: string; brief: string }> {
+export async function describeBoardText(text: string, image: string | null = null): Promise<{ name: string; brief: string }> {
   const message = await client.messages.create({
     model: MODEL,
     max_tokens: 1000,
@@ -95,7 +95,14 @@ export async function describeBoardText(text: string): Promise<{ name: string; b
         schema: { type: "object", properties: { name: { type: "string" }, brief: { type: "string" } }, required: ["name", "brief"], additionalProperties: false },
       },
     },
-    messages: [{ role: "user", content: text }],
+    messages: [
+      {
+        role: "user",
+        content: image
+          ? [{ type: "image" as const, source: { type: "base64" as const, media_type: "image/png" as const, data: image } }, { type: "text" as const, text }]
+          : text,
+      },
+    ],
   });
   const out = message.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("");
   try {

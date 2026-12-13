@@ -35,11 +35,12 @@ export const artifactAgent: DesignAgent = {
       throw new Error(SAMPLE_ERRORS[code] ?? "Claude couldn't finish the design. Try again.");
     }
   },
-  async describe(text) {
+  async describe(text, sketch) {
+    const png = sketch ? await toPng(sketch) : null;
     const sample = await window.claude!.use("sample");
     if (!sample) throw new Error("Claude isn't available in this view.");
     try {
-      const out = await sample.json<{ name?: string; brief?: string }>(`${NAMING_INSTRUCTIONS}\n\n${text}\n\n${NAMING_FORMAT}`, { cache: false });
+      const out = await sample.json<{ name?: string; brief?: string }>(`${NAMING_INSTRUCTIONS}\n\n${png ? "The attached image is the board as it stands now (the drawing, with the current design under it).\n\n" : ""}${text}\n\n${NAMING_FORMAT}`, { ...(png ? { images: [png] } : {}), cache: false });
       if (!out || (typeof out.name !== "string" && typeof out.brief !== "string")) throw { code: "invalid_json" };
       return { name: String(out.name ?? "").trim(), brief: String(out.brief ?? "").trim() };
     } catch (e) {
