@@ -340,3 +340,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 .note.text-box.locked { pointer-events: none; }
 .note.text-box.locked .drag-edge, .note.text-box.locked .text-bar { display: none; }
 .note.text-box.locked textarea { cursor: inherit; caret-color: transparent; }
+
+.board-panel .field-head { display: flex; align-items: center; justify-content: space-between; min-height: 22px; }
+.board-panel .gen { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: #6b6a66; font-size: 12px; font-weight: 500; padding: 3px 8px; border-radius: 999px; }
+.board-panel .gen:hover:not(:disabled) { background: #eae8e1; color: #1f1f1f; }
+.board-panel .gen:disabled { opacity: 0.55; }

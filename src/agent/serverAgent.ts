@@ -18,4 +18,15 @@ export const serverAgent: DesignAgent = {
     if (!res.ok || (!data.svg && !data.patch?.length)) throw new Error(data.error ?? `Server returned ${res.status}.`);
     return { svg: data.svg ?? "", patch: data.patch ?? [], summary: data.summary ?? "", answers: data.answers ?? [] };
   },
+  async describe(text) {
+    let res: Response;
+    try {
+      res = await fetch("/api/describe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
+    } catch {
+      throw new Error("Can't reach the agent server. Is `npm run dev` running?");
+    }
+    const data = (await res.json().catch(() => ({}))) as { name?: string; brief?: string; error?: string };
+    if (!res.ok) throw new Error(data.error ?? `Server returned ${res.status}.`);
+    return { name: data.name ?? "", brief: data.brief ?? "" };
+  },
 };

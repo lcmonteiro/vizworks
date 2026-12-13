@@ -166,6 +166,8 @@ export function App() {
           }}
           onSaved={(patch) => update((b) => ({ ...b, ...patch }), false)}
           emptyBoard={EMPTY_BOARD}
+          agent={defaultAgent}
+          onApply={(patch) => update((b) => ({ ...b, ...patch }))}
           onClose={() => setBoardOpen(false)}
         />
       )}

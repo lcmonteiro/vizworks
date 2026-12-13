@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import type { DesignAgent } from "../agent";
+import { describeForNaming } from "../domain/prompt";
 import type { Board } from "../domain/types";
+import { Icon } from "./icons";
 import { vault, type VaultEntry } from "../state/vault";
 
 interface Props {
@@ -11,18 +14,54 @@ interface Props {
   /** After a save: remember which vault entry this board is. */
   onSaved: (patch: Partial<Board>) => void;
   emptyBoard: Board;
+  agent: DesignAgent;
+  /** A suggested name or brief: one undo step. */
+  onApply: (patch: Partial<Board>) => void;
   onClose: () => void;
 }
 
 const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
 /** The board panel, docked on the left like the change log: this sheet (name, brief, save) and the vault (search, open, new, delete). */
-export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, onClose }: Props) {
+export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agent, onApply, onClose }: Props) {
   const [browsing, setBrowsing] = useState(false);
   const [query, setQuery] = useState("");
   const [entries, setEntries] = useState<VaultEntry[]>([]);
   const [note, setNote] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+
+  const [writing, setWriting] = useState<"name" | "brief" | null>(null);
+
+  /** Asks Claude for a name or brief from what is on the board, and fills just that field. */
+  const generate = async (field: "name" | "brief") => {
+    const has = board.name?.trim() || board.context.trim() || board.design || board.notes.some((n) => n.text.trim());
+    if (!has) return setNote("Add some text or a design first, so there is something to go on.");
+    setWriting(field);
+    setNote("");
+    try {
+      const out = await agent.describe(describeForNaming(board));
+      const value = field === "name" ? out.name : out.brief;
+      if (!value) throw new Error("Claude had no suggestion. Try again.");
+      onApply(field === "name" ? { name: value } : { context: value });
+    } catch (e) {
+      setNote((e as Error).message);
+    } finally {
+      setWriting(null);
+    }
+  };
+
+  const genButton = (field: "name" | "brief") => (
+    <button
+      type="button"
+      className="gen"
+      disabled={writing !== null}
+      title={`Let Claude suggest the ${field === "name" ? "name" : "brief"} from what is on the board (Ctrl+Z undoes)`}
+      onClick={() => generate(field)}
+    >
+      <Icon name="spark" size={13} />
+      {writing === field ? "Writing…" : "Generate"}
+    </button>
+  );
 
   const refresh = () => setEntries(vault.list());
   useEffect(refresh, []);
@@ -50,7 +89,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, onCl
 
       <section>
         <label className="field">
-          <span>Name</span>
+          <span className="field-head">Name{genButton("name")}</span>
           <input
             className="name-input"
             value={board.name ?? ""}
@@ -59,7 +98,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, onCl
           />
         </label>
         <label className="field">
-          <span>Brief</span>
+          <span className="field-head">Brief{genButton("brief")}</span>
           <textarea
             rows={5}
             value={board.context}
