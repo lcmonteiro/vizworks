@@ -350,9 +350,9 @@ export function Board(props: Props) {
         ))}
         <svg className="ink" width="1" height="1">
           {board.strokes.map((s) => (
-            <path key={s.id} d={strokePath(s.points)} stroke={s.color} strokeWidth={s.width} />
+            <path key={s.id} d={strokePath(s.points)} style={{ stroke: s.color }} strokeWidth={s.width} />
           ))}
-          {draft && <path d={strokePath(draft.points)} stroke={draft.color} strokeWidth={draft.width} />}
+          {draft && <path d={strokePath(draft.points)} style={{ stroke: draft.color }} strokeWidth={draft.width} />}
         </svg>
         {board.notes.map((note) => (
           <NoteCard
