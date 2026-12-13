@@ -175,6 +175,19 @@ export function App() {
           onClose={() => setBoardOpen(false)}
         />
       )}
+      {panelOpen && (
+        <ChangeLog
+          board={board}
+          svg={copySvg}
+          copied={copied}
+          copy={copy}
+          onClose={() => setPanelOpen(false)}
+          viewing={viewing}
+          onView={setViewing}
+          onResetHead={resetHead}
+          onRemove={removeOne}
+        />
+      )}
       <div className="stage">
         <Board
           viewportRef={viewport}
@@ -283,20 +296,6 @@ export function App() {
 
         {empty && tool === "pan" && !panelOpen && !boardOpen && <EmptyHint />}
       </div>
-
-      {panelOpen && (
-        <ChangeLog
-          board={board}
-          svg={copySvg}
-          copied={copied}
-          copy={copy}
-          onClose={() => setPanelOpen(false)}
-          viewing={viewing}
-          onView={setViewing}
-          onResetHead={resetHead}
-          onRemove={removeOne}
-        />
-      )}
     </div>
   );
 }

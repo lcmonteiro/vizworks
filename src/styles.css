@@ -86,7 +86,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .hint p { line-height: 1.5; margin: 0; }
 
 .panel {
-  width: 340px; flex: none; overflow-y: auto;
+  width: 33.333vw; min-width: 300px; flex: none; overflow-y: auto;
   background: var(--surface); border-left: 1px solid var(--line);
   padding: 16px; display: flex; flex-direction: column; gap: 12px;
   font-size: 14px; line-height: 1.45;
@@ -163,7 +163,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 .toolbar .generate { white-space: nowrap; }
 
 /* Board: the third round button of the stack at the bottom right; it opens a panel on the left, shaped like the change log. */
-.panel.board-panel { border-left: 0; border-right: 1px solid var(--line); padding: 20px 22px; gap: 22px; }
+.panel.board-panel, .panel.change-panel { border-left: 0; border-right: 1px solid var(--line); }
+.panel.board-panel { padding: 20px 22px; gap: 22px; }
 .board-panel .panel-head h2 { font-size: 17px; letter-spacing: -0.01em; }
 .board-panel section { border-top: 0; padding-top: 0; display: flex; flex-direction: column; gap: 18px; }
 .board-panel .field { display: flex; flex-direction: column; gap: 6px; }
@@ -291,14 +292,14 @@ button:disabled { opacity: 0.4; cursor: default; }
 .change-panel .commits .head b { font-weight: 600; }
 @media (max-width: 700px) {
   .app { flex-direction: column; }
-  .panel { width: 100%; max-height: 55%; border-left: 0; border-top: 1px solid var(--line); }
+  .panel { width: 100%; min-width: 0; max-height: 55%; border-left: 0; border-top: 1px solid var(--line); }
   /* On a narrow screen both panels sit under the board, like the change log. */
   .stage { order: 0; }
   .hint { top: 58%; width: calc(100% - 48px); }
   .hint h1 { font-size: 18px; }
   .hint p { font-size: 13px; line-height: 1.45; }
   .panel { order: 1; }
-  .panel.board-panel { border-right: 0; border-top: 1px solid var(--line); }
+  .panel.board-panel, .panel.change-panel { border-right: 0; border-top: 1px solid var(--line); }
 }
 
 .answers-card {

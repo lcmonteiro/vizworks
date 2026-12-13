@@ -74,7 +74,8 @@
 [data-theme="eink"] .text-bar { border: 2px solid #000; }
 [data-theme="eink"] .design-layer { outline: 2px solid #000; box-shadow: none; }
 [data-theme="eink"] .panel { border-left: 2px solid #000; }
-[data-theme="eink"] .panel.board-panel { border-left: 0; border-right: 2px solid #000; }
+[data-theme="eink"] .panel.board-panel,
+[data-theme="eink"] .panel.change-panel { border-left: 0; border-right: 2px solid #000; }
 [data-theme="eink"] .note { border-width: 2px; border-color: #000; }
 [data-theme="eink"] .note-answer { border-top-style: solid; border-top-color: #000; }
 
