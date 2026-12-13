@@ -123,7 +123,6 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
           />
         </label>
         <div className="field">
-          <span>Actions</span>
           <div className="row-buttons">
             <button className="primary" onClick={save}>Save</button>
             <button
