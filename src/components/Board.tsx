@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { zoomAround, type Camera } from "../domain/camera";
 import { eraseChanges, hitsChanges, removalAt } from "../domain/erase";
 import { strokePath, uid } from "../domain/geometry";
@@ -63,6 +63,12 @@ export function Board(props: Props) {
   useWheelCamera(viewport, setCamera);
 
   const panning = tool === "pan" || spaceHeld;
+
+  // Text is only selected and edited with the text tool.
+  useEffect(() => {
+    if (tool !== "text" && board.notes.find((n) => n.id === selectedId)?.intent === "text") setSelectedId(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tool]);
 
   /** Eye mode: hold still for a moment and a hint bubble for the agent appears, pointing there. */
   const startPress = (e: React.PointerEvent, world: Point, kind: "hint" | "text" = "hint") => {
@@ -325,6 +331,7 @@ export function Board(props: Props) {
             note={note}
             selected={note.id === selectedId}
             autoFocus={note.id === focusNoteId}
+            locked={note.intent === "text" && tool !== "text"}
             onFocused={() => setFocusNoteId(null)}
             onDragStart={(e) => startNoteDrag(e, note)}
             onSelect={() => setSelectedId(note.id)}

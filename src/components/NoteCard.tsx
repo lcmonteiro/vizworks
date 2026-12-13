@@ -14,9 +14,11 @@ export interface NoteProps {
   onChange: (patch: Partial<Note>, record: boolean) => void;
   onDelete: () => void;
   onEmptyBlur: () => void;
+  /** A text box can only be selected and edited with the text tool. */
+  locked?: boolean;
 }
 
-export function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, onSelect, onEditStart, onChange, onDelete, onEmptyBlur }: NoteProps) {
+export function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, onSelect, onEditStart, onChange, onDelete, onEmptyBlur, locked }: NoteProps) {
   const text = useRef<HTMLTextAreaElement>(null);
   const editing = useRef(false);
   const isText = note.intent === "text";
@@ -29,6 +31,10 @@ export function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, on
   }, [note.text, isText]);
 
   useEffect(() => {
+    if (locked) text.current?.blur();
+  }, [locked]);
+
+  useEffect(() => {
     if (autoFocus) {
       text.current!.focus();
       onFocused();
@@ -39,6 +45,8 @@ export function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, on
     <textarea
       ref={text}
       rows={1}
+      readOnly={locked}
+      tabIndex={locked ? -1 : 0}
       value={note.text}
       placeholder={
         isText ? "Type text…" : "Hint for the agent about this spot… e.g. make this a circle"
@@ -61,7 +69,7 @@ export function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, on
   if (isText) {
     return (
       <div
-        className={`note text-box${selected ? " selected" : ""}${note.centered ? " centered" : ""}`}
+        className={`note text-box${selected && !locked ? " selected" : ""}${note.centered ? " centered" : ""}${locked ? " locked" : ""}`}
         style={{ left: note.x, top: note.y, maxWidth: TEXT_MAX_WIDTH }}
         onPointerDown={(e) => {
           e.stopPropagation();
