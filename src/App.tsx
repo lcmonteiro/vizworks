@@ -24,7 +24,7 @@ import { useTheme } from "./theme/themes";
 const toolForKey = (key: string) => TOOLS.find((t) => t.key === key)?.id;
 
 export function App() {
-  useTheme();
+  const [theme, setTheme] = useTheme();
   const { board, update, checkpoint, undo, redo, canUndo, canRedo } = useBoard();
   const viewport = useRef<HTMLDivElement>(null);
   const { camera, setCamera, fit: fitTo, zoomBy } = useCamera(viewport);
@@ -169,6 +169,8 @@ export function App() {
           onSaved={(patch) => update((b) => ({ ...b, ...patch }), false)}
           emptyBoard={EMPTY_BOARD}
           agent={defaultAgent}
+          theme={theme}
+          onTheme={setTheme}
           onApply={(patch) => update((b) => ({ ...b, ...patch }))}
           onClose={() => setBoardOpen(false)}
         />

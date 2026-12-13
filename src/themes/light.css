@@ -66,4 +66,5 @@
   --pen-3: #2f7df6;
   --pen-4: #30a46c;
   --pen-5: #f5a524;
+  --min-stroke: 0px; /* thinnest line a theme allows; e-ink raises it */
 }

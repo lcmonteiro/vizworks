@@ -4,6 +4,7 @@ import { describeForNaming } from "../domain/prompt";
 import { snapshot } from "../domain/snapshot";
 import type { Board } from "../domain/types";
 import { Icon } from "./icons";
+import { THEMES, THEME_LABELS, type ThemeName } from "../theme/themes";
 import { vault, type VaultEntry } from "../state/vault";
 
 interface Props {
@@ -18,13 +19,15 @@ interface Props {
   agent: DesignAgent;
   /** A suggested name or brief: one undo step. */
   onApply: (patch: Partial<Board>) => void;
+  theme: ThemeName;
+  onTheme: (t: ThemeName) => void;
   onClose: () => void;
 }
 
 const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
 /** The board panel, docked on the left like the change log: this sheet (name, brief, save) and the vault (search, open, new, delete). */
-export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agent, onApply, onClose }: Props) {
+export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agent, onApply, theme, onTheme, onClose }: Props) {
   const [browsing, setBrowsing] = useState(false);
   const [query, setQuery] = useState("");
   const [entries, setEntries] = useState<VaultEntry[]>([]);
@@ -109,6 +112,22 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
             onChange={(e) => onEdit({ context: e.target.value })}
           />
         </label>
+        <div className="field">
+          <span>Theme</span>
+          <div className="row-buttons">
+            {THEMES.map((t) => (
+              <button
+                key={t}
+                className={theme === t ? "on" : ""}
+                aria-pressed={theme === t}
+                title={t === "eink" ? "Flat colors and high contrast, for color e-ink screens" : "The default look"}
+                onClick={() => onTheme(t)}
+              >
+                {THEME_LABELS[t]}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="field">
           <span>Actions</span>
           <div className="row-buttons">

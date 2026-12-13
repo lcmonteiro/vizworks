@@ -47,6 +47,9 @@ type Gesture =
   | { kind: "pinch"; cx: number; cy: number; dist: number }
   | { kind: "move-note"; id: string; last: Point; recorded: boolean };
 
+/** A stroke's drawn width: its own, but never thinner than the theme's minimum. */
+const lineWidth = (w: number) => `max(${w}px, var(--min-stroke, 0px))`;
+
 export function Board(props: Props) {
   const { board, update, checkpoint, tool, camera, setCamera, selectedId, setSelectedId } = props;
   const viewport = props.viewportRef;
@@ -350,9 +353,9 @@ export function Board(props: Props) {
         ))}
         <svg className="ink" width="1" height="1">
           {board.strokes.map((s) => (
-            <path key={s.id} d={strokePath(s.points)} style={{ stroke: s.color }} strokeWidth={s.width} />
+            <path key={s.id} d={strokePath(s.points)} style={{ stroke: s.color, strokeWidth: lineWidth(s.width) }} />
           ))}
-          {draft && <path d={strokePath(draft.points)} style={{ stroke: draft.color }} strokeWidth={draft.width} />}
+          {draft && <path d={strokePath(draft.points)} style={{ stroke: draft.color, strokeWidth: lineWidth(draft.width) }} />}
         </svg>
         {board.notes.map((note) => (
           <NoteCard

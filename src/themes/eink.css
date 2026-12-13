@@ -1,0 +1,102 @@
+/*
+ * E-ink theme, for color e-ink tablets (Kaleido-style panels): black on white,
+ * four flat inks (red, blue, green, orange-brown) and nothing in between. No tints, no
+ * translucent fills, no shadows, no dot grid; structure comes from solid black outlines
+ * and selected states from a thick outline or a solid black fill, not from a light shade.
+ */
+[data-theme="eink"] {
+  --text: #000;
+  --muted: #333;
+  --muted-2: #333;
+  --muted-3: #333;
+  --icon: #000;
+  --bg-app: #fff;
+  --surface: #fff;
+  --board: #fff;
+  --board-dot: transparent;
+  --note-bg: #fff;
+  --note-answer-bg: #fff;
+
+  --solid: #000;
+  --solid-hover: #000;
+  --on-solid: #fff;
+  --on-solid-soft: #fff;
+
+  --line: #000;
+  --line-soft: #000;
+  --line-strong: #000;
+  --hover: #fff;
+  --active: #fff;
+  --float-on: #fff;
+  --field: #fff;
+  --field-hover: #fff;
+  --field-on: #fff;
+  --field-focus-border: #000;
+  --selected: #fff;
+  --selected-soft: #fff;
+
+  --accent: #0b3fbf;
+  --accent-strong: #0b3fbf;
+  --accent-bg: #fff;
+  --accent-ring: #0b3fbf;
+  --hint: #0b3fbf;
+  --hint-bg: #fff;
+  --hint-ring: #0b3fbf;
+  --danger: #c8102e;
+  --danger-bg: #fff;
+  --erase: #c8102e;
+  --erase-fill: transparent;
+
+  --shadow-hair: transparent;
+  --shadow-line: #000;
+  --shadow-3: transparent;
+  --shadow-sm: transparent;
+  --shadow-md: transparent;
+  --shadow-lg: transparent;
+  --focus-ring: #000;
+
+  --pen-1: #000;
+  --pen-2: #c8102e;
+  --pen-3: #0b3fbf;
+  --pen-4: #0a7a3a;
+  --pen-5: #a85a00;
+  --min-stroke: 3px;
+}
+
+/* Bolder text and lines: thin strokes and light weights vanish on e-ink. */
+[data-theme="eink"] body { font-weight: 500; }
+[data-theme="eink"] .viewport { background-image: none; }
+
+/* Floating things have no shadow to set them apart, so they get an outline. */
+[data-theme="eink"] .toolbar,
+[data-theme="eink"] .float-actions button,
+[data-theme="eink"] .answers-card,
+[data-theme="eink"] .text-bar { border: 2px solid #000; }
+[data-theme="eink"] .design-layer { outline: 2px solid #000; box-shadow: none; }
+[data-theme="eink"] .panel { border-left: 2px solid #000; }
+[data-theme="eink"] .panel.board-panel { border-left: 0; border-right: 2px solid #000; }
+[data-theme="eink"] .note { border-width: 2px; border-color: #000; }
+[data-theme="eink"] .note-answer { border-top-style: solid; border-top-color: #000; }
+
+/* Selected and pressed states: a thick outline, since a light fill would not show. */
+[data-theme="eink"] .toolbar .swatch { border-color: #fff; box-shadow: 0 0 0 2px #000; }
+[data-theme="eink"] .toolbar .swatch.on { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #000; }
+[data-theme="eink"] .toolbar .width.on,
+[data-theme="eink"] .options .font-btn.on,
+[data-theme="eink"] .options .fmt.on,
+[data-theme="eink"] .float-actions button.on { outline: 3px solid #000; outline-offset: -3px; color: #000; background: #fff; }
+[data-theme="eink"] .board-panel .row-buttons button { border: 2px solid #000; }
+[data-theme="eink"] .board-panel .row-buttons button.on { outline: 3px solid #000; outline-offset: -3px; }
+[data-theme="eink"] .board-panel input,
+[data-theme="eink"] .board-panel textarea { border: 2px solid #000; }
+[data-theme="eink"] .board-panel .vault-list li.on,
+[data-theme="eink"] .change-panel .commits > li.on { outline: 3px solid #000; }
+[data-theme="eink"] .commits > li.on { border-color: #000; }
+[data-theme="eink"] .board-panel .gen { border: 2px solid #000; }
+[data-theme="eink"] .board-panel .vault-list .del.sure { border: 2px solid var(--danger); }
+[data-theme="eink"] .toolbar button:hover:not(:disabled):not(.on),
+[data-theme="eink"] .panel button:hover:not(:disabled) { background: #fff; }
+[data-theme="eink"] button:disabled { opacity: 1; color: #555; }
+[data-theme="eink"] .note.selected { box-shadow: 0 0 0 3px #0b3fbf; }
+[data-theme="eink"] .note.hint-bubble { border-color: #0b3fbf; }
+[data-theme="eink"] .removal-mark { border-color: #c8102e; background: transparent; border-width: 3px; }
