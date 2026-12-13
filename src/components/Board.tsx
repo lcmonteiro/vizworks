@@ -38,6 +38,8 @@ interface Props {
   designOpacity: number;
 }
 
+const DOT_DELAY_MS = 250;
+
 type Gesture =
   | { kind: "draw"; stroke: Stroke }
   | { kind: "erase"; recorded: boolean; layer: EraserLayer; index: DesignIndex | null }
@@ -53,6 +55,14 @@ export function Board(props: Props) {
   const [draft, setDraft] = useState<Stroke | null>(null);
   const spaceHeld = useSpaceHeld();
   const longPress = useLongPress(viewport);
+  // A tap with the pencil becomes a dot once the double-click window passes without a second tap.
+  const pendingDot = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const secondTap = useRef(false); // the press now in progress is the second tap of a double-click
+  const cancelDot = () => {
+    if (pendingDot.current) window.clearTimeout(pendingDot.current.timer);
+    pendingDot.current = null;
+  };
+  useEffect(() => cancelDot, []);
   const [focusNoteId, setFocusNoteId] = useState<string | null>(null);
 
   const toWorld = (clientX: number, clientY: number): Point => {
@@ -71,17 +81,11 @@ export function Board(props: Props) {
   }, [tool]);
 
   /** Eye mode: hold still for a moment and a hint bubble for the agent appears, pointing there. */
-  const startPress = (e: React.PointerEvent, world: Point, kind: "hint" | "text" | "dot" = "hint") => {
+  const startPress = (e: React.PointerEvent, world: Point, kind: "hint" | "text" = "hint") => {
     longPress.start(e, () => {
       if (gesture.current?.kind === "erase") gesture.current.index?.close();
       gesture.current = null; // drop the stroke or erase that began with this press
       setDraft(null);
-      if (kind === "dot") {
-        // Pencil held still: a single point, drawn as a dot of the current colour and width.
-        const dot: Stroke = { id: uid(), points: [world], color: props.color, width: props.width };
-        update((b) => ({ ...b, strokes: [...b.strokes, dot] }));
-        return;
-      }
       const note: Note =
         kind === "text"
           ? { id: uid(), x: world[0], y: world[1], text: "", intent: "text", centered: true, style: props.textStyle }
@@ -141,6 +145,11 @@ export function Board(props: Props) {
     if (pointers.current.size === 2) return beginPinch();
     if (pointers.current.size > 2) return;
 
+    // A second tap near a waiting dot is a double-click: no dot.
+    if (pendingDot.current && Math.hypot(e.clientX - pendingDot.current.x, e.clientY - pendingDot.current.y) <= 12) {
+      cancelDot();
+      secondTap.current = true;
+    }
     (document.activeElement as HTMLElement | null)?.blur();
     setSelectedId(null);
     const p = toWorld(e.clientX, e.clientY);
@@ -155,7 +164,6 @@ export function Board(props: Props) {
         const stroke: Stroke = { id: uid(), points: [p], color: props.color, width: props.width };
         gesture.current = { kind: "draw", stroke };
         setDraft(stroke);
-        startPress(e, p, "dot"); // holding still turns the press into a dot; moving cancels it
         break;
       }
       case "eraser":
@@ -230,6 +238,8 @@ export function Board(props: Props) {
   const onPointerUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
     longPress.clear();
+    const wasSecondTap = secondTap.current;
+    secondTap.current = false;
     const g = gesture.current;
     if (g?.kind === "pinch") {
       if (pointers.current.size < 2) gesture.current = null;
@@ -241,8 +251,20 @@ export function Board(props: Props) {
     if (g?.kind === "erase") g.index?.close();
     if (g?.kind === "draw") {
       setDraft(null);
-      // A press without movement is not a drawing (it is half of a double-click).
       if (g.stroke.points.length >= 2) update((b) => ({ ...b, strokes: [...b.strokes, g.stroke] }));
+      else if (e.type === "pointerup" && !wasSecondTap) {
+        // A tap without movement may be half of a double-click: draw the dot only if no second tap follows.
+        cancelDot();
+        const dot = g.stroke;
+        pendingDot.current = {
+          x: e.clientX,
+          y: e.clientY,
+          timer: window.setTimeout(() => {
+            pendingDot.current = null;
+            update((b) => ({ ...b, strokes: [...b.strokes, dot] }));
+          }, DOT_DELAY_MS),
+        };
+      }
     }
   };
 
