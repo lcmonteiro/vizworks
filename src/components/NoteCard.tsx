@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { BUBBLE_LEFT, NOTE_WIDTH, TAIL } from "../domain/geometry";
+import { BUBBLE_LEFT, NOTE_WIDTH, TAIL, TEXT_MAX_WIDTH } from "../domain/geometry";
 import { DEFAULT_TEXT_STYLE, textCss } from "../domain/textStyle";
 import type { Note } from "../domain/types";
 
@@ -22,10 +22,11 @@ export function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, on
   const isText = note.intent === "text";
 
   useLayoutEffect(() => {
+    if (isText) return; // a text box sizes itself to its text (see .autosize)
     const t = text.current!;
     t.style.height = "auto";
     t.style.height = `${t.scrollHeight}px`;
-  }, [note.text]);
+  }, [note.text, isText]);
 
   useEffect(() => {
     if (autoFocus) {
@@ -39,7 +40,6 @@ export function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, on
       ref={text}
       rows={1}
       value={note.text}
-      style={isText ? textCss(note.style ?? DEFAULT_TEXT_STYLE) : undefined}
       placeholder={
         isText ? "Type text…" : "Hint for the agent about this spot… e.g. make this a circle"
       }
@@ -61,8 +61,8 @@ export function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, on
   if (isText) {
     return (
       <div
-        className={`note text-box${selected ? " selected" : ""}`}
-        style={{ left: note.x, top: note.y, width: NOTE_WIDTH }}
+        className={`note text-box${selected ? " selected" : ""}${note.centered ? " centered" : ""}`}
+        style={{ left: note.x, top: note.y, maxWidth: TEXT_MAX_WIDTH }}
         onPointerDown={(e) => {
           e.stopPropagation();
           onSelect();
@@ -80,7 +80,15 @@ export function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, on
             ×
           </button>
         </div>
-        {field}
+        {/* Grab the edge of the box to move it. */}
+        <span className="drag-edge" onPointerDown={onDragStart} />
+        <div
+          className="autosize"
+          data-v={note.text || "Type text…"}
+          style={textCss(note.style ?? DEFAULT_TEXT_STYLE)}
+        >
+          {field}
+        </div>
       </div>
     );
   }

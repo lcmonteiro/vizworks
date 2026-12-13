@@ -203,7 +203,20 @@ button:disabled { opacity: 0.4; cursor: default; }
 .note.text-box { background: transparent; border: 1.5px solid transparent; border-radius: 6px; box-shadow: none; overflow: visible; }
 /* Only plain text on the board; the frame shows while the box is selected or being edited. */
 .note.text-box.selected { border: 1.5px dashed #4f8cf7; }
-.note.text-box textarea { padding: 6px 8px 6px; }
+.note.text-box { width: max-content; min-width: 80px; }
+.note.text-box.centered { transform: translate(-50%, -50%); }
+/* The box fits its text: a hidden copy of the text sizes the grid cell, the textarea fills it. */
+.autosize { display: grid; }
+.autosize::after, .autosize textarea {
+  grid-area: 1 / 1; padding: 6px 8px; font: inherit; letter-spacing: inherit;
+  white-space: pre-wrap; overflow-wrap: break-word; min-width: 0; box-sizing: border-box;
+}
+.autosize::after { content: attr(data-v) " "; visibility: hidden; pointer-events: none; }
+.note.text-box textarea { position: relative; z-index: 1; height: 100%; width: 0; min-width: 100%; }
+/* A ring around the box, live while it is selected or hovered, to drag it by. */
+.drag-edge { position: absolute; inset: -14px; border-radius: 12px; cursor: move; display: none; touch-action: none; }
+.note.text-box:hover .drag-edge, .note.text-box.selected .drag-edge { display: block; }
+.text-bar .grip { padding: 0 10px; }
 .options .font-btn { font-size: 16px; min-width: 38px; }
 .options .font-btn.on, .options .fmt.on { background: #e8f0fe; color: #1a56db; }
 .options .fmt { font-size: 16px; min-width: 32px; }

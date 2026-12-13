@@ -1,7 +1,12 @@
-import { DEFAULT_TEXT_STYLE, TEXT_LINE_HEIGHT } from "./textStyle";
+import { DEFAULT_TEXT_STYLE, TEXT_LINE_HEIGHT, canvasFont } from "./textStyle";
 import type { Note, Point, Rect, Stroke } from "./types";
 
 export const NOTE_WIDTH = 220;
+/** A text box grows with its text up to this width, then wraps. */
+export const TEXT_MAX_WIDTH = 320;
+export const TEXT_PAD_X = 8;
+export const TEXT_PAD_Y = 6;
+const TEXT_MIN_WIDTH = 80;
 const LINE_HEIGHT = 18;
 const TEXT_PADDING = 22;
 /** Space the tail of a hint bubble takes between the bubble and its pointed spot. */
@@ -12,16 +17,44 @@ export const BUBBLE_LEFT = 20;
 let counter = 0;
 export const uid = () => `${Date.now().toString(36)}-${(counter++).toString(36)}`;
 
+/** Splits text into lines no wider than maxWidth, as measured by `measure`. */
+export function wrapText(measure: (s: string) => number, text: string, maxWidth: number): string[] {
+  const out: string[] = [];
+  for (const para of text.split("\n")) {
+    let line = "";
+    for (const word of para.split(/\s+/)) {
+      const next = line ? `${line} ${word}` : word;
+      if (measure(next) > maxWidth && line) {
+        out.push(line);
+        line = word;
+      } else line = next;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+let measureCtx: CanvasRenderingContext2D | null | undefined;
+
+/** The size and lines of a text box, as the board lays it out (the page measures the real one). */
+export function textLayout(note: Note): { w: number; h: number; lines: string[]; lh: number } {
+  const st = note.style ?? DEFAULT_TEXT_STYLE;
+  const lh = st.size * TEXT_LINE_HEIGHT;
+  if (measureCtx === undefined) measureCtx = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+  let measure = (t: string) => t.length * st.size * 0.56;
+  if (measureCtx) {
+    const ctx = measureCtx;
+    ctx.font = canvasFont(st);
+    measure = (t: string) => ctx.measureText(t).width;
+  }
+  const lines = wrapText(measure, note.text || " ", TEXT_MAX_WIDTH - 2 * TEXT_PAD_X);
+  const widest = Math.max(...lines.map(measure));
+  return { w: Math.max(TEXT_MIN_WIDTH, Math.ceil(widest) + 2 * TEXT_PAD_X), h: lines.length * lh + 2 * TEXT_PAD_Y, lines, lh };
+}
+
 /** Rough note height, good enough for bounds and export (the DOM measures the real one). */
 export function noteHeight(note: Note): number {
-  if (note.intent === "text") {
-    const st = note.style ?? DEFAULT_TEXT_STYLE;
-    const charsPerLine = Math.max(4, Math.floor((NOTE_WIDTH - 16) / (st.size * 0.56)));
-    const lines = note.text
-      .split("\n")
-      .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / charsPerLine)), 0);
-    return 12 + lines * st.size * TEXT_LINE_HEIGHT;
-  }
+  if (note.intent === "text") return textLayout(note).h;
   const charsPerLine = 26;
   const lines = note.text
     .split("\n")
@@ -51,7 +84,11 @@ export function noteRect(note: Note): Rect {
   if (note.intent === "hint") {
     return { x: note.x - BUBBLE_LEFT, y: note.y - h - TAIL, w: NOTE_WIDTH, h: h + TAIL };
   }
-  return { x: note.x, y: note.y, w: NOTE_WIDTH, h };
+  if (note.centered) {
+    const { w, h: th } = textLayout(note);
+    return { x: note.x - w / 2, y: note.y - th / 2, w, h: th };
+  }
+  return { x: note.x, y: note.y, w: TEXT_MAX_WIDTH, h };
 }
 
 export function contentBounds(strokes: Stroke[], notes: Note[], margin = 24): Rect | null {

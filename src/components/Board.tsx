@@ -72,7 +72,7 @@ export function Board(props: Props) {
       setDraft(null);
       const note: Note =
         kind === "text"
-          ? { id: uid(), x: world[0], y: world[1], text: "", intent: "text", style: props.textStyle }
+          ? { id: uid(), x: world[0], y: world[1], text: "", intent: "text", centered: true, style: props.textStyle }
           : { id: uid(), x: world[0], y: world[1], text: "", intent: "hint" };
       update((b) => ({ ...b, notes: [...b.notes, note] }));
       setSelectedId(note.id);

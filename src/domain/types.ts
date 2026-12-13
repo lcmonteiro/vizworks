@@ -26,11 +26,13 @@ export interface TextStyle {
 
 export interface Note {
   id: string;
-  /** A text box: its top-left corner. A hint: the spot its tail points at. */
+  /** A text box: its centre (or, in boards from before, its top-left corner: see `centered`). A hint: the spot its tail points at. */
   x: number;
   y: number;
   text: string;
   intent: NoteIntent;
+  /** True for a text box whose x, y is its centre; older boards stored the top-left corner. */
+  centered?: boolean;
   /** For a text box: its typography. */
   style?: TextStyle;
 }
