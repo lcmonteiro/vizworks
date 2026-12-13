@@ -1,4 +1,4 @@
-import { DEFAULT_TEXT_STYLE, TEXT_LINE_HEIGHT, canvasFont, describeStyle } from "./textStyle";
+import { DEFAULT_TEXT_STYLE, TEXT_LINE_HEIGHT, canvasFont, describeStyle, layoutText } from "./textStyle";
 import { BUBBLE_LEFT, contentBounds, NOTE_WIDTH, noteHeight, noteRect, strokeBounds, TAIL, union } from "./geometry";
 import { hitTarget } from "./svgTools";
 import type { Board, DesignRequest, Rect } from "./types";
@@ -114,8 +114,8 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
       ctx.fillStyle = "#222";
       ctx.font = canvasFont(st);
       ctx.textBaseline = "top";
-      wrap(ctx, note.text, NOTE_WIDTH - 16).forEach((line, li) =>
-        ctx.fillText(line, note.x + 8, note.y + 6 + li * lh + (lh - st.size) / 2),
+      layoutText(note.text, st).lines.forEach((line, li) =>
+        ctx.fillText(line, note.x + 9.5, note.y + 7.5 + li * lh + (lh - st.size) / 2),
       );
       ctx.textBaseline = "alphabetic";
     } else {

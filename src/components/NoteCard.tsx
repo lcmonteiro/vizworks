@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { BUBBLE_LEFT, NOTE_WIDTH, TAIL } from "../domain/geometry";
-import { DEFAULT_TEXT_STYLE, textCss } from "../domain/textStyle";
+import { BUBBLE_LEFT, noteWidth, NOTE_WIDTH, TAIL } from "../domain/geometry";
+import { DEFAULT_TEXT_STYLE, TEXT_PLACEHOLDER, textCss } from "../domain/textStyle";
 import type { Note } from "../domain/types";
 
 export interface NoteProps {
@@ -41,7 +41,7 @@ export function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, on
       value={note.text}
       style={isText ? textCss(note.style ?? DEFAULT_TEXT_STYLE) : undefined}
       placeholder={
-        isText ? "Type text…" : "Hint for the agent about this spot… e.g. make this a circle"
+        isText ? TEXT_PLACEHOLDER : "Hint for the agent about this spot… e.g. make this a circle"
       }
       onBlur={() => {
         editing.current = false;
@@ -62,7 +62,7 @@ export function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, on
     return (
       <div
         className={`note text-box${selected ? " selected" : ""}`}
-        style={{ left: note.x, top: note.y, width: NOTE_WIDTH }}
+        style={{ left: note.x, top: note.y, width: noteWidth(note) }}
         onPointerDown={(e) => {
           e.stopPropagation();
           onSelect();
@@ -70,6 +70,8 @@ export function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, on
         // Double-clicking a note edits it; it must not toggle the board's mode.
         onDoubleClick={(e) => e.stopPropagation()}
       >
+        {/* A ring just outside the frame: grab it anywhere to move the box. */}
+        <div className="drag-edge" onPointerDown={onDragStart} />
         <div className="text-bar">
           <span className="grip" title="Drag to move" onPointerDown={onDragStart}>⠿</span>
           <button

@@ -1,4 +1,4 @@
-import { DEFAULT_TEXT_STYLE, TEXT_LINE_HEIGHT } from "./textStyle";
+import { DEFAULT_TEXT_STYLE, TEXT_LINE_HEIGHT, layoutText } from "./textStyle";
 import type { Note, Point, Rect, Stroke } from "./types";
 
 export const NOTE_WIDTH = 220;
@@ -12,15 +12,32 @@ export const BUBBLE_LEFT = 20;
 let counter = 0;
 export const uid = () => `${Date.now().toString(36)}-${(counter++).toString(36)}`;
 
+/** A text box is as wide as its text, up to a limit; hints keep one fixed width. */
+export function noteWidth(note: Note): number {
+  return note.intent === "text" ? layoutText(note.text, note.style ?? DEFAULT_TEXT_STYLE).width : NOTE_WIDTH;
+}
+
+/**
+ * Apply a change to a text box (its words or its typography) while keeping its
+ * centre where it was, so it grows and shrinks around the spot it was put at.
+ */
+export function keepCentred(note: Note, patch: Partial<Note>): Partial<Note> {
+  if (note.intent !== "text" || (patch.text === undefined && patch.style === undefined)) return patch;
+  const grown = noteWidth({ ...note, ...patch }) - noteWidth(note);
+  return grown ? { ...patch, x: note.x - grown / 2 } : patch;
+}
+
+/** The top-left corner that puts the middle of an empty text box on a spot. */
+export function textBoxOrigin(spot: Point, style: Note["style"]): Point {
+  const empty: Note = { id: "", x: 0, y: 0, text: "", intent: "text", style };
+  return [spot[0] - noteWidth(empty) / 2, spot[1] - noteHeight(empty) / 2];
+}
+
 /** Rough note height, good enough for bounds and export (the DOM measures the real one). */
 export function noteHeight(note: Note): number {
   if (note.intent === "text") {
     const st = note.style ?? DEFAULT_TEXT_STYLE;
-    const charsPerLine = Math.max(4, Math.floor((NOTE_WIDTH - 16) / (st.size * 0.56)));
-    const lines = note.text
-      .split("\n")
-      .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / charsPerLine)), 0);
-    return 12 + lines * st.size * TEXT_LINE_HEIGHT;
+    return 15 + layoutText(note.text, st).lines.length * st.size * TEXT_LINE_HEIGHT;
   }
   const charsPerLine = 26;
   const lines = note.text
@@ -51,7 +68,7 @@ export function noteRect(note: Note): Rect {
   if (note.intent === "hint") {
     return { x: note.x - BUBBLE_LEFT, y: note.y - h - TAIL, w: NOTE_WIDTH, h: h + TAIL };
   }
-  return { x: note.x, y: note.y, w: NOTE_WIDTH, h };
+  return { x: note.x, y: note.y, w: noteWidth(note), h };
 }
 
 export function contentBounds(strokes: Stroke[], notes: Note[], margin = 24): Rect | null {

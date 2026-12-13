@@ -175,7 +175,9 @@ button:disabled { opacity: 0.4; cursor: default; }
 .note.text-box { background: transparent; border: 1.5px solid transparent; border-radius: 6px; box-shadow: none; overflow: visible; }
 /* Only plain text on the board; the frame shows while the box is selected or being edited. */
 .note.text-box.selected { border: 1.5px dashed #4f8cf7; }
-.note.text-box textarea { padding: 6px 8px 6px; }
+.note.text-box textarea { padding: 6px 8px 6px; position: relative; z-index: 1; white-space: pre-wrap; overflow: hidden; }
+.drag-edge { position: absolute; inset: -9px; cursor: move; border-radius: 12px; }
+.note.text-box:hover { border-color: #b5b3ac; border-style: dashed; }
 .options .font-btn { font-size: 16px; min-width: 38px; }
 .options .font-btn.on, .options .fmt.on { background: #e8f0fe; color: #1a56db; }
 .options .fmt { font-size: 16px; min-width: 32px; }

@@ -1,7 +1,7 @@
 import { useRef, useState, type RefObject } from "react";
 import { zoomAround, type Camera } from "../domain/camera";
 import { eraseChanges, hitsChanges, removalAt } from "../domain/erase";
-import { strokePath, uid } from "../domain/geometry";
+import { keepCentred, strokePath, textBoxOrigin, uid } from "../domain/geometry";
 import { openDesign, type DesignIndex } from "../domain/svgTools";
 import type { Board as BoardData, EraserLayer, Note, Point, Rect, Stroke, TextStyle, Tool } from "../domain/types";
 import { useLongPress } from "../hooks/useLongPress";
@@ -72,7 +72,7 @@ export function Board(props: Props) {
       setDraft(null);
       const note: Note =
         kind === "text"
-          ? { id: uid(), x: world[0], y: world[1], text: "", intent: "text", style: props.textStyle }
+          ? { id: uid(), x: textBoxOrigin(world, props.textStyle)[0], y: textBoxOrigin(world, props.textStyle)[1], text: "", intent: "text", style: props.textStyle }
           : { id: uid(), x: world[0], y: world[1], text: "", intent: "hint" };
       update((b) => ({ ...b, notes: [...b.notes, note] }));
       setSelectedId(note.id);
@@ -328,7 +328,7 @@ export function Board(props: Props) {
             onSelect={() => setSelectedId(note.id)}
             onEditStart={checkpoint}
             onChange={(patch, record) =>
-              update((b) => ({ ...b, notes: b.notes.map((n) => (n.id === note.id ? { ...n, ...patch } : n)) }), record)
+              update((b) => ({ ...b, notes: b.notes.map((n) => (n.id === note.id ? { ...n, ...keepCentred(n, patch) } : n)) }), record)
             }
             onDelete={() => update((b) => ({ ...b, notes: b.notes.filter((n) => n.id !== note.id) }))}
             onEmptyBlur={() =>

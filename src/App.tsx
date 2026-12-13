@@ -8,7 +8,7 @@ import { EmptyHint } from "./components/EmptyHint";
 import { Icon } from "./components/icons";
 import { Toolbar } from "./components/Toolbar";
 import { COLORS, ERASER_SIZES, TOOLS, WIDTHS } from "./components/toolbarConfig";
-import { contentBounds, union } from "./domain/geometry";
+import { contentBounds, keepCentred, union } from "./domain/geometry";
 import { designAt, removeCommit, timelineAt } from "./domain/designDelta";
 import { DEFAULT_TEXT_STYLE } from "./domain/textStyle";
 import type { EraserLayer, TextStyle, Tool } from "./domain/types";
@@ -63,7 +63,7 @@ export function App() {
     const next = { ...shownStyle, ...patch };
     setTextStyle(next);
     if (selectedText) {
-      update((b) => ({ ...b, notes: b.notes.map((n) => (n.id === selectedText.id ? { ...n, style: next } : n)) }));
+      update((b) => ({ ...b, notes: b.notes.map((n) => (n.id === selectedText.id ? { ...n, ...keepCentred(n, { style: next }) } : n)) }));
     }
   };
 
