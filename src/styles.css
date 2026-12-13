@@ -129,7 +129,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .float-actions button.commit { background: var(--solid); color: var(--on-solid); }
 .float-actions button.commit:hover:not(:disabled) { background: var(--solid-hover); }
 .float-actions button:disabled { opacity: 0.5; }
-/* A commit reads top to bottom: heading, message, the picture of what changed, then the delta list. */
+/* A commit reads top to bottom: heading, the picture of what changed, the message, then the delta list. */
 .commits > li { display: flex; flex-direction: column; gap: 6px; }
 .commits > li > .preview { width: 100%; height: 150px; object-fit: contain; margin: 2px 0; }
 .commits > li p { margin: 2px 0; }
