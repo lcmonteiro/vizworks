@@ -3,9 +3,10 @@ import { produceDesign } from "../agent/designFlow";
 import type { DesignAgent } from "../agent";
 import { commitDelta, emptyLike } from "../domain/designDelta";
 import { snapshot } from "../domain/snapshot";
+import { recordCommitTime } from "../state/commitTimes";
 import type { Board } from "../domain/types";
 
-export type Status = { state: "idle" } | { state: "busy" } | { state: "error"; message: string };
+export type Status = { state: "idle" } | { state: "busy" } | { state: "done" } | { state: "error"; message: string };
 
 /** The generate flow: snapshot the board, ask the agent, and replace the sketch with the design. */
 export function useGenerate(
@@ -20,6 +21,7 @@ export function useGenerate(
     const snap = await snapshot(board);
     if (!snap) return;
     setStatus({ state: "busy" });
+    const t0 = Date.now();
     try {
       const { svg, data } = await produceDesign(agent, board, snap);
       // The agent's replies, tied to the hint each one answers (by its number).
@@ -49,7 +51,10 @@ export function useGenerate(
         removals: [],
       }));
       onDone(answers.length);
-      setStatus({ state: "idle" });
+      recordCommitTime((Date.now() - t0) / 1000);
+      // Let the progress bar fill up before the pop-up goes away.
+      setStatus({ state: "done" });
+      setTimeout(() => setStatus((s) => (s.state === "done" ? { state: "idle" } : s)), 800);
     } catch (err) {
       setStatus({ state: "error", message: (err as Error).message });
     }

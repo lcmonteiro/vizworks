@@ -241,7 +241,7 @@ export function App() {
             {status.message}
           </div>
         )}
-        {status.state === "busy" && <CommitProgress />}
+        {(status.state === "busy" || status.state === "done") && <CommitProgress done={status.state === "done"} />}
 
         {answersOpen && answers.length > 0 && board.design && (
           <AnswersCard design={board.design} onClose={() => setAnswersOpen(false)} />
