@@ -129,17 +129,16 @@ button:disabled { opacity: 0.4; cursor: default; }
 .float-actions button.commit { background: var(--solid); color: var(--on-solid); }
 .float-actions button.commit:hover:not(:disabled) { background: var(--solid-hover); }
 .float-actions button:disabled { opacity: 0.5; }
-.commits > li { display: grid; grid-template-columns: 88px 1fr; column-gap: 10px; align-items: start; }
-.commits > li > .head { grid-column: 2; }
-.commits > li > .preview { grid-column: 1; grid-row: 1 / span 3; width: 88px; height: 66px; object-fit: contain; margin: 0; }
-.commits > li > :not(.preview):not(.head) { grid-column: 2; }
+/* A commit reads top to bottom: heading, message, the picture of what changed, then the delta list. */
+.commits > li { display: flex; flex-direction: column; gap: 6px; }
+.commits > li > .preview { width: 100%; height: 150px; object-fit: contain; margin: 2px 0; }
 .commits > li p { margin: 2px 0; }
 .commits > li .delta { margin: 0; }
 .delta { margin: 4px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); }
 .commits > li { cursor: pointer; border-radius: 10px; padding: 8px; margin: -8px; border: 1px solid transparent; }
 .commits > li:hover { background: var(--bg-app); }
 .commits > li.on { border-color: var(--accent); background: var(--selected-soft); }
-.commits .commit-actions { grid-column: 1 / -1; display: flex; gap: 6px; margin-top: 8px; }
+.commits .commit-actions { display: flex; gap: 6px; margin-top: 8px; }
 .commits .commit-actions button { flex: 1; font-size: 13px; padding: 6px 8px; }
 .commits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .toolbar button.generate {
