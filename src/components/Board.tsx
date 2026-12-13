@@ -71,11 +71,17 @@ export function Board(props: Props) {
   }, [tool]);
 
   /** Eye mode: hold still for a moment and a hint bubble for the agent appears, pointing there. */
-  const startPress = (e: React.PointerEvent, world: Point, kind: "hint" | "text" = "hint") => {
+  const startPress = (e: React.PointerEvent, world: Point, kind: "hint" | "text" | "dot" = "hint") => {
     longPress.start(e, () => {
       if (gesture.current?.kind === "erase") gesture.current.index?.close();
       gesture.current = null; // drop the stroke or erase that began with this press
       setDraft(null);
+      if (kind === "dot") {
+        // Pencil held still: a single point, drawn as a dot of the current colour and width.
+        const dot: Stroke = { id: uid(), points: [world], color: props.color, width: props.width };
+        update((b) => ({ ...b, strokes: [...b.strokes, dot] }));
+        return;
+      }
       const note: Note =
         kind === "text"
           ? { id: uid(), x: world[0], y: world[1], text: "", intent: "text", centered: true, style: props.textStyle }
@@ -149,6 +155,7 @@ export function Board(props: Props) {
         const stroke: Stroke = { id: uid(), points: [p], color: props.color, width: props.width };
         gesture.current = { kind: "draw", stroke };
         setDraft(stroke);
+        startPress(e, p, "dot"); // holding still turns the press into a dot; moving cancels it
         break;
       }
       case "eraser":
