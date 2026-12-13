@@ -51,7 +51,7 @@ function describeRemovals(req: Omit<DesignRequest, "image">): string {
 export function describeBoard(req: Omit<DesignRequest, "image"> & { image: unknown }): string {
   return [
     `Sketch image size: W=${req.width}, H=${req.height}.`,
-    req.brief.trim() ? `General context of this board: ${req.brief.trim()}` : "",
+    req.brief.trim() ? `Brief for this board (standing context and expectations; apply it to every change): ${req.brief.trim()}` : "",
     describeRemovals(req),
     `Items on the board (positions in image pixels: top-left of a TEXT box, the pointed spot of a HINT):\n${describeNotes(req)}`,
     req.image ? "" : "No image is attached: the previous design's SVG below and the elements the hints point at are the whole picture.",
@@ -73,7 +73,10 @@ export const JSON_FORMAT = `Reply with only one JSON object, no other text: {"sv
 
 
 /** Asking for a name and a brief for the board, from what is on it. */
-export const NAMING_INSTRUCTIONS = `You name and describe whiteboard projects. Given what is on a board (its text, hints, the design's own summary and the log of commits), suggest a short name (2 to 5 words, plain, no quotes, no trailing period) and a brief: one to three sentences saying what the board is for and its style, in the same language as the board's own text. Keep what the person already wrote when it still fits; improve it rather than replacing it for no reason.`;
+export const NAMING_INSTRUCTIONS = `You name and describe whiteboard projects. Given a picture of a board and what is on it (its text, hints, the design's own summary and the log of commits), suggest:
+- "name": a short name, 2 to 5 words, plain, no quotes, no trailing period.
+- "brief": the standing brief for the board. It is read by the designing agent on every commit, like a system prompt, so write it as a high-level description plus expectations: what the board is for and who it is for, the tone and style to keep, and what a good result must do or avoid. Two to five sentences. Do not list shapes or describe the current drawing element by element, and do not mention commits; say what should stay true as the design evolves.
+Use the same language as the board's own text. Keep what the person already wrote when it still fits; improve it rather than replacing it for no reason.`;
 
 export const NAMING_FORMAT = `Reply with only one JSON object, no other text: {"name": string, "brief": string}`;
 

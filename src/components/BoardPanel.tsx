@@ -101,11 +101,11 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
           />
         </label>
         <label className="field">
-          <span className="field-head">Brief{genButton("brief")}</span>
+          <span className="field-head" title="Standing instructions: sent to Claude with every commit">Brief{genButton("brief")}</span>
           <textarea
             rows={5}
             value={board.context}
-            placeholder="What is this board about? e.g. A landing page for a coffee shop, warm and minimal, for people in a hurry."
+            placeholder="What is this board for, who is it for, what tone, and what should a good result do? Claude reads this with every commit."
             onChange={(e) => onEdit({ context: e.target.value })}
           />
         </label>
