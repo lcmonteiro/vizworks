@@ -2,7 +2,8 @@ import type { Camera } from "../domain/camera";
 import type { EraserLayer, TextStyle, Tool } from "../domain/types";
 import { FONT_IDS, FONTS, TEXT_SIZES } from "../domain/textStyle";
 import { Icon } from "./icons";
-import { COLORS, ERASER_SIZES, TOOLS, WIDTHS } from "./toolbarConfig";
+import { PEN_COLORS } from "../theme/palette";
+import { ERASER_SIZES, TOOLS, WIDTHS } from "./toolbarConfig";
 
 interface Props {
   tool: Tool;
@@ -62,12 +63,12 @@ export function Toolbar({
       {/* Options belong to the selected tool and only show while it is selected. */}
       {tool === "pen" && (
         <div className="bar-row options">
-          {COLORS.map((c) => (
+          {PEN_COLORS.map(({ id: c, name }) => (
             <button
               key={c}
               className={`swatch${color === c ? " on" : ""}`}
               style={{ background: c }}
-              title={c}
+              title={name}
               onClick={() => setColor(c)}
             />
           ))}

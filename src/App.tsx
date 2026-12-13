@@ -19,10 +19,12 @@ import { useGenerate } from "./hooks/useGenerate";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { EMPTY_BOARD } from "./state/boardStorage";
 import { useBoard } from "./state/useBoard";
+import { useTheme } from "./theme/themes";
 
 const toolForKey = (key: string) => TOOLS.find((t) => t.key === key)?.id;
 
 export function App() {
+  useTheme();
   const { board, update, checkpoint, undo, redo, canUndo, canRedo } = useBoard();
   const viewport = useRef<HTMLDivElement>(null);
   const { camera, setCamera, fit: fitTo, zoomBy } = useCamera(viewport);

@@ -1,0 +1,69 @@
+/*
+ * The default theme. A theme is one block of custom properties; to add another,
+ * copy this file, change the selector to [data-theme="name"], and register the
+ * name in src/theme/themes.ts. Anything a theme leaves out falls back to :root.
+ */
+:root,
+[data-theme="light"] {
+  /* Text and surfaces */
+  --text: #1f1f1f;
+  --muted: #6b6a66;
+  --muted-2: #8a8984;
+  --muted-3: #a8a79f;
+  --icon: #3a3935;
+  --bg-app: #f7f6f3;
+  --surface: #fff;
+  --board: #fbfaf7;
+  --board-dot: #d9d6cf;
+  --note-bg: #fffdf5;
+  --note-answer-bg: #f1f5ff;
+
+  /* Solid (dark) buttons and what sits on them */
+  --solid: #1f1f1f;
+  --solid-hover: #333;
+  --on-solid: #fff;
+  --on-solid-soft: #ffffff33;
+
+  /* Lines and fills for controls */
+  --line: #e4e2dc;
+  --line-soft: #eeece7;
+  --line-strong: #dcd9d2;
+  --hover: #f0efeb;
+  --active: #e8e6e0;
+  --float-on: #eceae4;
+  --field: #f4f3ef;
+  --field-hover: #eae8e1;
+  --field-on: #e3e1d9;
+  --field-focus-border: #cfcdc5;
+  --selected: #eef2fb;
+  --selected-soft: #f1f6ff;
+
+  /* Accent, hints, errors */
+  --accent: #4f8cf7;
+  --accent-strong: #1a56db;
+  --accent-bg: #e8f0fe;
+  --accent-ring: #4f8cf766;
+  --hint: #e0569b;
+  --hint-bg: #fff8fb;
+  --hint-ring: #e0569b44;
+  --danger: #c62828;
+  --danger-bg: #fdecea;
+  --erase: #e5484d;
+  --erase-fill: rgba(229, 72, 77, 0.16);
+
+  /* Shadows and rings */
+  --shadow-hair: #0001;
+  --shadow-line: #0002;
+  --shadow-3: #0003;
+  --shadow-sm: #0000001a;
+  --shadow-md: #00000022;
+  --shadow-lg: #00000033;
+  --focus-ring: #1f1f1f0d;
+
+  /* Pen palette. Strokes store var(--pen-N), so a theme can recolor ink already drawn. */
+  --pen-1: #1f1f1f;
+  --pen-2: #e5484d;
+  --pen-3: #2f7df6;
+  --pen-4: #30a46c;
+  --pen-5: #f5a524;
+}

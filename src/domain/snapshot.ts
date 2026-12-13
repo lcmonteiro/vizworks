@@ -1,12 +1,13 @@
 import { DEFAULT_TEXT_STYLE, canvasFont, describeStyle } from "./textStyle";
 import { BUBBLE_LEFT, contentBounds, NOTE_WIDTH, noteHeight, noteRect, strokeBounds, TAIL, textLayout, union } from "./geometry";
 import { hitTarget } from "./svgTools";
+import { SNAPSHOT, snapshotColor } from "../theme/palette";
 import type { Board, DesignRequest, Rect } from "./types";
 
 const contains = (outer: Rect, inner: Rect) =>
   inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
 
-export const HINT_COLOR = "#e0569b";
+const HINT_COLOR = SNAPSHOT.hint;
 
 /** Largest side we send to the model; bigger images are downscaled by the API anyway. */
 const MAX_SIDE = 1568;
@@ -70,7 +71,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = SNAPSHOT.paper;
   ctx.fillRect(0, 0, width, height);
   ctx.setTransform(scale, 0, 0, scale, -rect.x * scale, -rect.y * scale);
 
@@ -80,8 +81,8 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
     // Erased elements, marked in red, so the picture shows what is to go.
     for (const r of board.removals) {
       ctx.save();
-      ctx.fillStyle = "rgba(229, 72, 77, 0.18)";
-      ctx.strokeStyle = "#e5484d";
+      ctx.fillStyle = SNAPSHOT.eraseFill;
+      ctx.strokeStyle = SNAPSHOT.erase;
       ctx.lineWidth = 2;
       ctx.setLineDash([6, 4]);
       ctx.fillRect(r.box.x, r.box.y, r.box.w, r.box.h);
@@ -93,7 +94,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
   ctx.lineJoin = "round";
 
   for (const s of board.strokes) {
-    ctx.strokeStyle = s.color;
+    ctx.strokeStyle = snapshotColor(s.color);
     ctx.lineWidth = s.width;
     ctx.beginPath();
     s.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
@@ -107,12 +108,12 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
     if (note.intent === "text") {
       // Plain text: dark text and a tiny number for reference, no outline.
       const box = noteRect(note);
-      ctx.fillStyle = "#8a8a85";
+      ctx.fillStyle = SNAPSHOT.label;
       ctx.font = "bold 11px system-ui, sans-serif";
       ctx.fillText(`#${n}`, box.x, box.y - 4);
       const st = note.style ?? DEFAULT_TEXT_STYLE;
       const { lines, lh } = textLayout(note);
-      ctx.fillStyle = "#222";
+      ctx.fillStyle = SNAPSHOT.text;
       ctx.font = canvasFont(st);
       ctx.textBaseline = "top";
       ctx.textAlign = "center";
@@ -123,7 +124,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
       // A speech bubble whose tail tip is the spot the hint is about.
       const bx = note.x - BUBBLE_LEFT;
       const by = note.y - TAIL - h;
-      ctx.fillStyle = "#fff8fb";
+      ctx.fillStyle = SNAPSHOT.hintBg;
       ctx.strokeStyle = HINT_COLOR;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
@@ -137,7 +138,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#fff8fb";
+      ctx.fillStyle = SNAPSHOT.hintBg;
       ctx.fillRect(bx + 10, by + h - 2, 20, 4); // hide the bubble outline under the tail
       ctx.fillStyle = HINT_COLOR;
       ctx.beginPath();
@@ -145,7 +146,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
       ctx.fill();
       ctx.font = "bold 11px system-ui, sans-serif";
       ctx.fillText(`#${n}`, bx + 10, by + 15);
-      ctx.fillStyle = "#222";
+      ctx.fillStyle = SNAPSHOT.text;
       ctx.font = "14px system-ui, sans-serif";
       wrap(ctx, note.text, NOTE_WIDTH - 20).forEach((line, li) =>
         ctx.fillText(line, bx + 10, by + 32 + li * 18),
