@@ -345,3 +345,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 .board-panel .gen { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 500; padding: 3px 8px; border-radius: 999px; }
 .board-panel .gen:hover:not(:disabled) { background: var(--field-hover); color: var(--text); }
 .board-panel .gen:disabled { opacity: 0.55; }
+
+.board-panel .head-actions { display: flex; align-items: center; gap: 6px; }
+.board-panel .panel-head .eink-toggle { height: 28px; padding: 0 12px !important; border: 1px solid var(--line-strong) !important; border-radius: 999px; background: transparent; font-size: 12.5px; font-weight: 500; }
+.board-panel .panel-head .eink-toggle:hover:not(:disabled) { background: var(--field-hover); }
+.board-panel .panel-head .eink-toggle.on { background: var(--solid); color: var(--on-solid); border-color: var(--solid) !important; }

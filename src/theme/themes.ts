@@ -3,8 +3,6 @@ import { useEffect, useState } from "react";
 /** Names of the themes in src/themes/*.css. Add a new theme's name here. */
 export const THEMES = ["light", "eink"] as const;
 export type ThemeName = (typeof THEMES)[number];
-/** Shown in the Board panel. */
-export const THEME_LABELS: Record<ThemeName, string> = { light: "Light", eink: "E-ink" };
 export const DEFAULT_THEME: ThemeName = "light";
 
 const KEY = "vizworks.theme";

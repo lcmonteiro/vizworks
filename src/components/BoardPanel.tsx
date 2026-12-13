@@ -4,7 +4,7 @@ import { describeForNaming } from "../domain/prompt";
 import { snapshot } from "../domain/snapshot";
 import type { Board } from "../domain/types";
 import { Icon } from "./icons";
-import { THEMES, THEME_LABELS, type ThemeName } from "../theme/themes";
+import type { ThemeName } from "../theme/themes";
 import { vault, type VaultEntry } from "../state/vault";
 
 interface Props {
@@ -90,7 +90,17 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
     <aside className="panel board-panel">
       <div className="panel-head">
         <h2>Board</h2>
-        <button title="Close panel" onClick={onClose}>×</button>
+        <div className="head-actions">
+          <button
+            className={`eink-toggle${theme === "eink" ? " on" : ""}`}
+            aria-pressed={theme === "eink"}
+            title="E-ink theme: flat colors and high contrast, for color e-ink screens"
+            onClick={() => onTheme(theme === "eink" ? "light" : "eink")}
+          >
+            E-ink
+          </button>
+          <button title="Close panel" onClick={onClose}>×</button>
+        </div>
       </div>
 
       <section>
@@ -112,22 +122,6 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
             onChange={(e) => onEdit({ context: e.target.value })}
           />
         </label>
-        <div className="field">
-          <span>Theme</span>
-          <div className="row-buttons">
-            {THEMES.map((t) => (
-              <button
-                key={t}
-                className={theme === t ? "on" : ""}
-                aria-pressed={theme === t}
-                title={t === "eink" ? "Flat colors and high contrast, for color e-ink screens" : "The default look"}
-                onClick={() => onTheme(t)}
-              >
-                {THEME_LABELS[t]}
-              </button>
-            ))}
-          </div>
-        </div>
         <div className="field">
           <span>Actions</span>
           <div className="row-buttons">
