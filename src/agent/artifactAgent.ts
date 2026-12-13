@@ -1,4 +1,4 @@
-import { describeBoard, DESIGN_INSTRUCTIONS, JSON_FORMAT } from "../domain/prompt";
+import { describeBoard, DESIGN_INSTRUCTIONS, JSON_FORMAT, NAMING_FORMAT, NAMING_INSTRUCTIONS } from "../domain/prompt";
 import type { DesignRequest, DesignResponse } from "../domain/types";
 import type { DesignAgent } from "./DesignAgent";
 
@@ -33,6 +33,20 @@ export const artifactAgent: DesignAgent = {
       const code = (e as { code?: string }).code ?? "";
       if (code === "cancelled") throw new Error("Cancelled.");
       throw new Error(SAMPLE_ERRORS[code] ?? "Claude couldn't finish the design. Try again.");
+    }
+  },
+  async describe(text, sketch) {
+    const png = sketch ? await toPng(sketch) : null;
+    const sample = await window.claude!.use("sample");
+    if (!sample) throw new Error("Claude isn't available in this view.");
+    try {
+      const out = await sample.json<{ name?: string; brief?: string }>(`${NAMING_INSTRUCTIONS}\n\n${png ? "The attached image is the board as it stands now (the drawing, with the current design under it).\n\n" : ""}${text}\n\n${NAMING_FORMAT}`, { ...(png ? { images: [png] } : {}), cache: false });
+      if (!out || (typeof out.name !== "string" && typeof out.brief !== "string")) throw { code: "invalid_json" };
+      return { name: String(out.name ?? "").trim(), brief: String(out.brief ?? "").trim() };
+    } catch (e) {
+      const code = (e as { code?: string }).code ?? "";
+      if (code === "cancelled") throw new Error("Cancelled.");
+      throw new Error(SAMPLE_ERRORS[code] ?? "Claude couldn't write that. Try again.");
     }
   },
 };

@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { DESIGN_INSTRUCTIONS, describeBoard } from "../src/domain/prompt";
+import { DESIGN_INSTRUCTIONS, describeBoard, NAMING_INSTRUCTIONS } from "../src/domain/prompt";
 import type { DesignRequest, DesignResponse } from "../src/domain/types";
 
 export const MODEL = process.env.VIZWORKS_MODEL ?? "claude-opus-5-5";
@@ -82,4 +82,33 @@ export async function generateDesign(req: DesignRequest): Promise<DesignResponse
     throw new AgentError("The agent returned an unreadable answer.");
   }
   return { ...parsed, patch: Array.isArray(parsed.patch) ? parsed.patch : [] };
+}
+
+export async function describeBoardText(text: string, image: string | null = null): Promise<{ name: string; brief: string }> {
+  const message = await client.messages.create({
+    model: MODEL,
+    max_tokens: 1000,
+    system: NAMING_INSTRUCTIONS,
+    output_config: {
+      format: {
+        type: "json_schema",
+        schema: { type: "object", properties: { name: { type: "string" }, brief: { type: "string" } }, required: ["name", "brief"], additionalProperties: false },
+      },
+    },
+    messages: [
+      {
+        role: "user",
+        content: image
+          ? [{ type: "image" as const, source: { type: "base64" as const, media_type: "image/png" as const, data: image } }, { type: "text" as const, text }]
+          : text,
+      },
+    ],
+  });
+  const out = message.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("");
+  try {
+    const parsed = JSON.parse(out) as { name?: string; brief?: string };
+    return { name: String(parsed.name ?? "").trim(), brief: String(parsed.brief ?? "").trim() };
+  } catch {
+    throw new AgentError("The agent returned an unreadable answer.");
+  }
 }

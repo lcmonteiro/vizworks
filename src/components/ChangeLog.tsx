@@ -22,14 +22,14 @@ interface Props {
 export function ChangeLog({ board, svg, copied, copy, onClose, viewing, onView, onResetHead, onRemove }: Props) {
   const history = board.history ?? [];
   return (
-    <aside className="panel">
+    <aside className="panel change-panel">
       <div className="panel-head">
         <h2>Change log</h2>
         <button title="Close panel" onClick={onClose}>×</button>
       </div>
 
       {svg && (
-        <div className="buttons">
+        <div className="row-buttons">
           <button onClick={() => copy("svg", svg)}>{copied === "svg" ? "Copied" : "Copy SVG"}</button>
         </div>
       )}
@@ -72,10 +72,10 @@ export function ChangeLog({ board, svg, copied, copy, onClose, viewing, onView, 
                         title="Drop every commit after this one and go back to it (Ctrl+Z undoes)"
                         onClick={() => onResetHead(k)}
                       >
-                        Reset head here
+                        Reset
                       </button>
                       <button title="Drop this commit's changes and keep the later ones where they still fit (Ctrl+Z undoes)" onClick={() => onRemove(k)}>
-                        Remove commit
+                        Remove
                       </button>
                     </div>
                   )}

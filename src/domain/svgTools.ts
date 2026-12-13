@@ -5,6 +5,8 @@ const XLINK_NS = "http://www.w3.org/1999/xlink";
 
 /** Elements that get an id, so a hint or an edit can name them. */
 const NAMEABLE = new Set(["g", "rect", "circle", "ellipse", "line", "path", "polygon", "polyline", "text", "image", "use"]);
+/** Never drawn, but they hold things a design change can touch. */
+const STRUCTURAL = new Set(["defs", "style", "title", "desc", "metadata"]);
 /** Elements that are never drawn directly (definitions, masks, gradients). */
 const NOT_RENDERED = "defs, clipPath, mask, pattern, symbol, marker, linearGradient, radialGradient, filter";
 const UNSAFE = "script, foreignObject, iframe, object, embed";
@@ -32,12 +34,25 @@ function sanitize(root: Element) {
   }
 }
 
+/** Elements whose spaces are part of the picture. */
+const TEXTUAL = new Set(["text", "tspan", "textPath", "style", "title", "desc"]);
+
+/** Indentation between elements and comments say nothing: drop them so the same design always reads the same. */
+function stripBlank(el: Element) {
+  for (const n of [...el.childNodes]) {
+    if (n.nodeType === 8 || (n.nodeType === 3 && !n.nodeValue?.trim() && !TEXTUAL.has(el.localName))) n.remove();
+    else if (n.nodeType === 1) stripBlank(n as Element);
+  }
+}
+
 function ensureIds(root: Element) {
   const used = new Set<string>();
   root.querySelectorAll("[id]").forEach((n) => used.add(n.id));
   let counter = 1;
   for (const el of root.querySelectorAll("*")) {
-    if (!NAMEABLE.has(el.localName) || el.id || el.closest(NOT_RENDERED)) continue;
+    if (el.id) continue;
+    // Definitions and the like get an id too, so that a change inside them can be named.
+    if (!STRUCTURAL.has(el.localName) && (!NAMEABLE.has(el.localName) || el.closest(NOT_RENDERED))) continue;
     while (used.has(`el-${counter}`)) counter++;
     el.setAttribute("id", `el-${counter}`);
     used.add(`el-${counter}`);
@@ -53,6 +68,7 @@ export function normalizeSvg(svg: string): string {
   const doc = parse(svg);
   const root = doc.documentElement;
   sanitize(root);
+  stripBlank(root);
   if (!root.getAttribute("xmlns")) root.setAttribute("xmlns", SVG_NS);
   ensureIds(root);
   return serialize(doc);

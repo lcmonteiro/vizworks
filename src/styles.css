@@ -68,7 +68,7 @@ button:disabled { opacity: 0.4; cursor: default; }
   background: transparent; font-size: 17px;
   display: grid; place-items: center;
 }
-.toolbar button:hover:not(:disabled) { background: #f0efeb; }
+.toolbar button:hover:not(:disabled):not(.on) { background: #f0efeb; }
 .toolbar button.on { background: #1f1f1f; color: #fff; }
 .toolbar .sep { width: 1px; height: 22px; background: #e4e2dc; margin: 0 4px; }
 .toolbar .swatch { min-width: 22px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #0002; }
@@ -116,7 +116,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 
 .float-actions {
   position: absolute; right: 16px; bottom: 16px; z-index: 2;
-  display: flex; flex-direction: column; gap: 8px; align-items: stretch;
+  display: flex; flex-direction: column; gap: 8px; align-items: center;
 }
 .float-actions button {
   display: inline-flex; align-items: center; gap: 6px; justify-content: center;
@@ -124,6 +124,8 @@ button:disabled { opacity: 0.4; cursor: default; }
   font-size: 14px; font-weight: 600; box-shadow: 0 2px 12px #00000033; white-space: nowrap;
 }
 .float-actions button.on { background: #eceae4; }
+/* The two panel buttons are a little smaller than Commit, the main action. */
+.float-actions button:not(.commit) { width: 44px; height: 44px; }
 .float-actions button.commit { background: #1f1f1f; color: #fff; }
 .float-actions button.commit:hover:not(:disabled) { background: #333; }
 .float-actions button:disabled { opacity: 0.5; }
@@ -160,22 +162,63 @@ button:disabled { opacity: 0.4; cursor: default; }
 .toolbar .zoom { min-width: 44px; text-align: center; font-size: 13px; color: #6b6a66; }
 .toolbar .generate { white-space: nowrap; }
 
-.context { position: absolute; left: 12px; top: 12px; z-index: 2; width: min(340px, calc(100% - 24px)); }
-.context > button {
-  border: 0; background: #fff; border-radius: 10px; padding: 8px 12px; font-size: 13px;
-  box-shadow: 0 2px 12px #00000022; color: #6b6a66;
+/* Board: the third round button of the stack at the bottom right; it opens a panel on the left, shaped like the change log. */
+.panel.board-panel { border-left: 0; border-right: 1px solid #e4e2dc; padding: 20px 22px; gap: 22px; }
+.board-panel .panel-head h2 { font-size: 17px; letter-spacing: -0.01em; }
+.board-panel section { border-top: 0; padding-top: 0; display: flex; flex-direction: column; gap: 18px; }
+.board-panel .field { display: flex; flex-direction: column; gap: 6px; }
+.board-panel .field > span, .board-panel h3 { font-size: 12px; font-weight: 500; letter-spacing: 0.01em; text-transform: none; color: #8a8984; margin: 0; }
+.board-panel input, .board-panel textarea {
+  width: 100%; border: 1px solid transparent; border-radius: 12px; padding: 11px 13px; background: #f4f3ef; color: #1f1f1f;
+  font: 14px/1.5 system-ui, sans-serif; outline: none; resize: vertical;
+  transition: background 0.12s, border-color 0.12s, box-shadow 0.12s;
 }
-.context > button.filled { color: #1f1f1f; font-weight: 600; }
-.context textarea {
-  display: block; width: 100%; margin-top: 6px; resize: vertical; border: 0; border-radius: 10px;
-  padding: 10px 12px; font: 14px/1.45 system-ui, sans-serif; background: #fff;
-  box-shadow: 0 2px 12px #00000022; outline: none;
+.board-panel input::placeholder, .board-panel textarea::placeholder { color: #a8a79f; }
+.board-panel input:focus, .board-panel textarea:focus { background: #fff; border-color: #cfcdc5; box-shadow: 0 0 0 3px #1f1f1f0d; }
+.board-panel .name-input { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.board-panel .row-buttons { display: flex; gap: 8px; align-items: center; }
+.board-panel .row-buttons button, .board-panel .panel-head + * .row-buttons button {
+  height: 36px; padding: 0 18px; border: 0; border-radius: 18px; background: #f4f3ef; color: #1f1f1f; font-size: 13.5px; font-weight: 500;
 }
+.board-panel .row-buttons button:hover:not(:disabled) { background: #eae8e1; }
+.board-panel .row-buttons button.on { background: #e3e1d9; }
+.board-panel .row-buttons button.primary { background: #1f1f1f; color: #fff; font-weight: 600; }
+.board-panel .row-buttons button.primary:hover:not(:disabled) { background: #333; }
+.board-panel .muted { color: #8a8984; margin: 0; font-size: 12px; line-height: 1.4; }
+.board-panel .vault-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.board-panel .vault-list li { position: relative; display: flex; align-items: stretch; border-radius: 12px; }
+.board-panel .vault-list li:hover { background: #f4f3ef; }
+.board-panel .vault-list li.on { background: #eef2fb; }
+.board-panel .vault-list .entry { flex: 1; text-align: left; display: flex; flex-direction: column; gap: 1px; min-width: 0; border: 0; background: transparent; padding: 9px 12px; border-radius: 12px; }
+.board-panel .vault-list .entry b { font-size: 14px; font-weight: 600; }
+.board-panel .vault-list .snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-panel .vault-list .del { border: 0; background: transparent; color: #8a8984; padding: 0 12px; border-radius: 12px; opacity: 0; transition: opacity 0.12s; }
+.board-panel .vault-list li:hover .del, .board-panel .vault-list .del:focus-visible, .board-panel .vault-list .del.sure { opacity: 1; }
+.board-panel .vault-list button:hover:not(:disabled) { background: transparent; }
+.board-panel .vault-list .del.sure { background: #fdecea; color: #c62828; }
+.board-panel .vault-list .del.sure:hover:not(:disabled) { background: #fdecea; }
+@media (hover: none) { .board-panel .vault-list .del { opacity: 1; } }
+.board-panel .vault-where { margin-top: auto; padding-top: 12px; font-size: 11.5px; color: #a8a79f; }
 
 .note.text-box { background: transparent; border: 1.5px solid transparent; border-radius: 6px; box-shadow: none; overflow: visible; }
 /* Only plain text on the board; the frame shows while the box is selected or being edited. */
 .note.text-box.selected { border: 1.5px dashed #4f8cf7; }
-.note.text-box textarea { padding: 6px 8px 6px; }
+.note.text-box { width: max-content; min-width: 80px; }
+.note.text-box.centered { transform: translate(-50%, -50%); }
+/* The box fits its text: a hidden copy of the text sizes the grid cell, the textarea fills it. */
+.autosize { display: grid; }
+.autosize::after, .autosize textarea {
+  grid-area: 1 / 1; padding: 6px 8px; font: inherit; text-align: center; letter-spacing: inherit;
+  white-space: pre-wrap; overflow-wrap: break-word; min-width: 0; box-sizing: border-box;
+}
+.autosize::after { content: attr(data-v) " "; visibility: hidden; pointer-events: none; }
+.note.text-box textarea { position: relative; z-index: 1; height: 100%; width: 0; min-width: 100%; }
+/* A ring around the box to drag it by (a tap on it edits the text). */
+.drag-edge { position: absolute; inset: -18px; border-radius: 12px; cursor: move; touch-action: none; }
+.text-bar { top: -34px; }
+/* A bridge so the pointer never leaves the box on its way to the grip. */
+.text-bar::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 12px; }
+.text-bar .grip { padding: 6px 14px; line-height: 20px; font-size: 16px; touch-action: none; cursor: grab; user-select: none; }
 .options .font-btn { font-size: 16px; min-width: 38px; }
 .options .font-btn.on, .options .fmt.on { background: #e8f0fe; color: #1a56db; }
 .options .fmt { font-size: 16px; min-width: 32px; }
@@ -198,7 +241,6 @@ button:disabled { opacity: 0.4; cursor: default; }
   100% { opacity: 0.9; transform: scale(0.6); }
 }
 @media (prefers-reduced-motion: reduce) { .press-ring { animation: none; opacity: 0.6; } }
-@media (max-width: 1280px) { .context { top: auto; bottom: 12px; } }
 
 /* Hint bubble: sits above the spot it points at; the tail ends on the pin. */
 .pin {
@@ -223,9 +265,40 @@ button:disabled { opacity: 0.4; cursor: default; }
 /* The board and its floating controls share one stage; the panel sits beside it. */
 .stage { position: relative; flex: 1; min-width: 0; }
 .stage > .viewport { position: absolute; inset: 0; }
+
+/* The title row stays on top while a panel scrolls, so the close button is always there. */
+.panel.board-panel .panel-head, .panel.change-panel .panel-head {
+  position: sticky; top: -20px; z-index: 3; background: #fff;
+  margin: -20px -22px 0; padding: 16px 22px 10px;
+}
+
+/* Change log: same quiet style as the Board panel. */
+.panel.change-panel { padding: 20px 22px; gap: 22px; }
+.change-panel .panel-head h2 { font-size: 17px; letter-spacing: -0.01em; }
+.change-panel section { border-top: 0; padding-top: 0; display: flex; flex-direction: column; gap: 14px; }
+.change-panel h3 { font-size: 12px; font-weight: 500; letter-spacing: 0.01em; text-transform: none; color: #8a8984; margin: 0; }
+.change-panel .row-buttons { display: flex; gap: 8px; margin: 0; }
+.change-panel .row-buttons button, .change-panel .commit-actions button { border: 0; background: #f4f3ef; border-radius: 999px; padding: 8px 16px; font-size: 13px; font-weight: 500; }
+.change-panel .row-buttons button:hover:not(:disabled), .change-panel .commit-actions button:hover:not(:disabled) { background: #eae8e1; }
+.change-panel .commit-actions button:disabled { opacity: 0.45; }
+.change-panel .muted { color: #8a8984; font-size: 12px; line-height: 1.4; margin: 0; }
+.change-panel .commits { gap: 6px; }
+.change-panel .commits > li { margin: 0; padding: 10px; border-radius: 14px; border: 0; }
+.change-panel .commits > li:hover { background: #f4f3ef; }
+.change-panel .commits > li.on { background: #eef2fb; }
+.change-panel .commits .preview { border: 0; background: #f4f3ef; border-radius: 10px; }
+.change-panel .commits .delta { font-size: 12.5px; color: #6b6a66; }
+.change-panel .commits .head b { font-weight: 600; }
 @media (max-width: 700px) {
   .app { flex-direction: column; }
   .panel { width: 100%; max-height: 55%; border-left: 0; border-top: 1px solid #e4e2dc; }
+  /* On a narrow screen both panels sit under the board, like the change log. */
+  .stage { order: 0; }
+  .hint { top: 58%; width: calc(100% - 48px); }
+  .hint h1 { font-size: 18px; }
+  .hint p { font-size: 13px; line-height: 1.45; }
+  .panel { order: 1; }
+  .panel.board-panel { border-right: 0; border-top: 1px solid #e4e2dc; }
 }
 
 .answers-card {
@@ -253,3 +326,22 @@ button:disabled { opacity: 0.4; cursor: default; }
 .toolbar button.generate { display: inline-flex; align-items: center; gap: 6px; color: #fff; }
 .toolbar .text-btn { display: inline-flex; align-items: center; gap: 6px; }
 .toolbar button:disabled .icon { opacity: 0.9; }
+
+.toast.commit-progress { min-width: 260px; padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+.commit-progress .cp-row { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.commit-progress .cp-phase { flex: 1; }
+.commit-progress .cp-time { font-variant-numeric: tabular-nums; opacity: 0.7; font-size: 13px; }
+.commit-progress .cp-dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: cp-pulse 1.1s ease-in-out infinite; }
+.commit-progress .cp-bar { height: 4px; border-radius: 4px; background: #ffffff33; overflow: hidden; }
+.commit-progress .cp-bar i { display: block; height: 100%; border-radius: 4px; background: #fff; transition: width 0.6s ease-out; }
+@keyframes cp-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+
+/* Outside the text tool a text box is just text on the board: no frame, no handles, not clickable. */
+.note.text-box.locked { pointer-events: none; }
+.note.text-box.locked .drag-edge, .note.text-box.locked .text-bar { display: none; }
+.note.text-box.locked textarea { cursor: inherit; caret-color: transparent; }
+
+.board-panel .field-head { display: flex; align-items: center; justify-content: space-between; min-height: 22px; }
+.board-panel .gen { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: #6b6a66; font-size: 12px; font-weight: 500; padding: 3px 8px; border-radius: 999px; }
+.board-panel .gen:hover:not(:disabled) { background: #eae8e1; color: #1f1f1f; }
+.board-panel .gen:disabled { opacity: 0.55; }

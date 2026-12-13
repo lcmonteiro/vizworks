@@ -26,11 +26,13 @@ export interface TextStyle {
 
 export interface Note {
   id: string;
-  /** A text box: its top-left corner. A hint: the spot its tail points at. */
+  /** A text box: its centre (or, in boards from before, its top-left corner: see `centered`). A hint: the spot its tail points at. */
   x: number;
   y: number;
   text: string;
   intent: NoteIntent;
+  /** True for a text box whose x, y is its centre; older boards stored the top-left corner. */
+  centered?: boolean;
   /** For a text box: its typography. */
   style?: TextStyle;
 }
@@ -63,6 +65,10 @@ export interface Commit {
   createdAt: number;
   delta: PatchOp[];
   rewrite?: string;
+  /** Why the whole design is kept instead of edits (absent for a deliberate fresh start). */
+  why?: string;
+  /** A deliberate fresh start (the board had no design), not a fallback. */
+  fresh?: boolean;
   /** The design's root element (size, viewBox) at this commit: the frame the delta applies in. */
   root: string;
   /** Where the design sat on the board at this commit. */
@@ -91,6 +97,10 @@ export interface Board {
   context: string;
   /** Persistent layer. */
   design: Design | null;
+  /** What the person calls this board. */
+  name?: string;
+  /** The vault entry this board was last saved as, if any. */
+  vaultId?: string;
   /** Every commit, oldest first. */
   history?: Commit[];
   /** Changes layer: additions. */

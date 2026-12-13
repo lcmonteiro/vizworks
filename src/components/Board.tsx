@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { zoomAround, type Camera } from "../domain/camera";
 import { eraseChanges, hitsChanges, removalAt } from "../domain/erase";
 import { strokePath, uid } from "../domain/geometry";
@@ -64,6 +64,12 @@ export function Board(props: Props) {
 
   const panning = tool === "pan" || spaceHeld;
 
+  // Text is only selected and edited with the text tool.
+  useEffect(() => {
+    if (tool !== "text" && board.notes.find((n) => n.id === selectedId)?.intent === "text") setSelectedId(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tool]);
+
   /** Eye mode: hold still for a moment and a hint bubble for the agent appears, pointing there. */
   const startPress = (e: React.PointerEvent, world: Point, kind: "hint" | "text" = "hint") => {
     longPress.start(e, () => {
@@ -72,7 +78,7 @@ export function Board(props: Props) {
       setDraft(null);
       const note: Note =
         kind === "text"
-          ? { id: uid(), x: world[0], y: world[1], text: "", intent: "text", style: props.textStyle }
+          ? { id: uid(), x: world[0], y: world[1], text: "", intent: "text", centered: true, style: props.textStyle }
           : { id: uid(), x: world[0], y: world[1], text: "", intent: "hint" };
       update((b) => ({ ...b, notes: [...b.notes, note] }));
       setSelectedId(note.id);
@@ -223,6 +229,8 @@ export function Board(props: Props) {
       return;
     }
     gesture.current = null;
+    // Tapping the edge of a box, without moving it, edits its text.
+    if (g?.kind === "move-note" && !g.recorded) setFocusNoteId(g.id);
     if (g?.kind === "erase") g.index?.close();
     if (g?.kind === "draw") {
       setDraft(null);
@@ -323,6 +331,7 @@ export function Board(props: Props) {
             note={note}
             selected={note.id === selectedId}
             autoFocus={note.id === focusNoteId}
+            locked={note.intent === "text" && tool !== "text"}
             onFocused={() => setFocusNoteId(null)}
             onDragStart={(e) => startNoteDrag(e, note)}
             onSelect={() => setSelectedId(note.id)}

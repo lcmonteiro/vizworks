@@ -17,7 +17,12 @@ function shallow(el: Element): string {
 
 const kids = (el: Element) => [...el.children];
 
-function diffChildren(oldParent: Element, newParent: Element, parentId: string, removes: PatchOp[], adds: PatchOp[]) {
+/** Elements without an id cannot be named by an edit, so they have to be the same on both sides. */
+const anonymous = (el: Element) => kids(el).filter((k) => !k.id).map(markup).join("\n");
+
+/** Collects the edits that turn the children of `oldParent` into those of `newParent`; false when edits cannot say it. */
+function diffChildren(oldParent: Element, newParent: Element, parentId: string, removes: PatchOp[], adds: PatchOp[]): boolean {
+  if (anonymous(oldParent) !== anonymous(newParent)) return false;
   const oldKids = kids(oldParent);
   const newKids = kids(newParent);
   const oldById = new Map(oldKids.filter((k) => k.id).map((k) => [k.id, k]));
@@ -26,10 +31,18 @@ function diffChildren(oldParent: Element, newParent: Element, parentId: string, 
   for (const k of oldKids) if (k.id && !newIds.has(k.id)) removes.push({ op: "remove", id: k.id, svg: "" });
 
   newKids.forEach((k, i) => {
-    const before = k.id ? oldById.get(k.id) : undefined;
+    if (!k.id) return;
+    const before = oldById.get(k.id);
     if (before) {
       if (markup(before) === markup(k)) return;
-      if (shallow(before) === shallow(k)) return diffChildren(before, k, k.id, removes, adds);
+      if (shallow(before) === shallow(k)) {
+        const r = removes.length;
+        const a = adds.length;
+        if (diffChildren(before, k, k.id, removes, adds)) return;
+        // Something inside cannot be named: say it as a change of the whole element.
+        removes.length = r;
+        adds.length = a;
+      }
       adds.push({ op: "replace", id: k.id, svg: part(k) });
       return;
     }
@@ -39,25 +52,36 @@ function diffChildren(oldParent: Element, newParent: Element, parentId: string, 
       prev ? { op: "insert_after", id: prev.id, svg: part(k) } : { op: "append_to", id: parentId, svg: part(k) },
     );
   });
+  return true;
+}
+
+/** `svg` with the root element of `root` (its size, viewBox and so on). */
+function withRoot(svg: string, root: string): string {
+  const doc = parse(svg).ownerDocument;
+  const el = doc.documentElement;
+  const want = parse(root);
+  const keep = (n: string) => !n.startsWith("xmlns");
+  for (const at of [...el.attributes]) if (keep(at.name)) el.removeAttribute(at.name);
+  for (const at of [...want.attributes]) if (keep(at.name)) el.setAttribute(at.name, at.value);
+  return markup(el);
 }
 
 /**
  * What changed between two designs, as edits by element id: applying them to
- * `before` gives `after`. Null when edits cannot say it (the root changed, or
- * elements without an id differ), so the caller keeps the whole design instead.
+ * `before` (and giving it the root of `after`) gives `after`. When edits cannot
+ * say it, `why` says so and the caller keeps the whole design instead.
  */
-export function designDelta(before: string, after: string): PatchOp[] | null {
+export function designDelta(before: string, after: string): { ops: PatchOp[] } | { why: string } {
   try {
+    const A = normalizeSvg(before);
+    const B = normalizeSvg(after);
     const removes: PatchOp[] = [];
     const adds: PatchOp[] = [];
-    const a = parse(before);
-    const b = parse(after);
-    if (shallow(a) !== shallow(b)) return null;
-    diffChildren(a, b, "", removes, adds);
+    if (!diffChildren(parse(A), parse(B), "", removes, adds)) return { why: "elements without an id changed (such as defs)" };
     const ops = [...removes, ...adds];
-    return applyPatch(before, ops) === normalizeSvg(after) ? ops : null;
+    return withRoot(applyPatch(A, ops), emptyLike(B)) === B ? { ops } : { why: "the edits did not rebuild the design exactly" };
   } catch {
-    return null;
+    return { why: "the design could not be compared" };
   }
 }
 
@@ -67,17 +91,20 @@ export function emptyLike(svg: string): string {
 }
 
 /** The delta from the design before a commit (or from nothing) to the design after it. */
-export function commitDelta(before: string | null, after: string): Pick<Commit, "delta" | "rewrite" | "root"> {
-  const root = emptyLike(after);
-  const delta = designDelta(before ?? root, after);
-  return delta ? { delta, root } : { delta: [], rewrite: after, root };
+export function commitDelta(before: string | null, after: string): Pick<Commit, "delta" | "rewrite" | "root" | "why"> {
+  const clean = normalizeSvg(after);
+  const root = emptyLike(clean);
+  const r = designDelta(before ?? root, clean);
+  return "ops" in r
+    ? { delta: r.ops, rewrite: undefined, why: undefined, root }
+    : { delta: [], rewrite: clean, why: r.why, root };
 }
 
-type Edits = Pick<Commit, "delta" | "rewrite" | "root">;
+type Edits = Pick<Commit, "delta" | "rewrite" | "root"> & { why?: string; fresh?: boolean };
 
 /** The design after applying a commit's delta to the one before it. */
 export function applyDelta(before: string | null, c: Edits): string {
-  return c.rewrite ?? applyPatch(before ?? c.root, c.delta);
+  return c.rewrite ?? withRoot(applyPatch(before ?? c.root, c.delta), c.root);
 }
 
 /** The design as it stood after commit `k`, built by adding up the deltas. */
@@ -118,9 +145,32 @@ export function timelineAt(history: Edits[], k: number): string {
   return markup(doc.documentElement);
 }
 
+/**
+ * Whole-design commits saved by earlier versions (or that edits can now say):
+ * turn them into deltas where possible, so the log reads as what changed.
+ */
+export function tidyHistory(history: Commit[]): Commit[] {
+  const out: Commit[] = [];
+  let state: string | null = null;
+  for (const c of history) {
+    let next = c;
+    if (c.rewrite !== undefined && !c.fresh) {
+      const r = commitDelta(state, c.rewrite);
+      if (r.rewrite === undefined) next = { ...c, ...r };
+    }
+    out.push(next);
+    try {
+      state = applyDelta(state, next);
+    } catch {
+      return history;
+    }
+  }
+  return out;
+}
+
 /** One line per edit, in words: "added circle el-3", "changed path el-1", "removed el-2". */
-export function describeDelta(c: Pick<Commit, "delta" | "rewrite">): string[] {
-  if (c.rewrite !== undefined) return ["Started a new design"];
+export function describeDelta(c: Pick<Commit, "delta" | "rewrite" | "why" | "fresh">): string[] {
+  if (c.rewrite !== undefined) return [c.fresh ? "Started a new design" : `Saved the whole design${c.why ? `: ${c.why}` : ""}`];
   const tag = (svg: string) => svg.match(/^<\s*([\w:-]+)/)?.[1] ?? "element";
   const id = (svg: string) => svg.match(/\sid="([^"]*)"/)?.[1] ?? "";
   return c.delta.map((o) =>

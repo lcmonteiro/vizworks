@@ -3,7 +3,8 @@ import { defaultAgent } from "./agent";
 import { ChangeLog } from "./components/ChangeLog";
 import { AnswersCard } from "./components/AnswersCard";
 import { Board } from "./components/Board";
-import { BriefBox } from "./components/BriefBox";
+import { BoardPanel } from "./components/BoardPanel";
+import { CommitProgress } from "./components/CommitProgress";
 import { EmptyHint } from "./components/EmptyHint";
 import { Icon } from "./components/icons";
 import { Toolbar } from "./components/Toolbar";
@@ -16,6 +17,7 @@ import { useCamera } from "./hooks/useCamera";
 import { useClipboard } from "./hooks/useClipboard";
 import { useGenerate } from "./hooks/useGenerate";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
+import { EMPTY_BOARD } from "./state/boardStorage";
 import { useBoard } from "./state/useBoard";
 
 const toolForKey = (key: string) => TOOLS.find((t) => t.key === key)?.id;
@@ -33,6 +35,8 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Just the whiteboard by default; the change log opens on demand.
   const [panelOpen, setPanelOpen] = useState(false);
+  // The board panel (name, brief, save, open) opens on the left; its button hides meanwhile.
+  const [boardOpen, setBoardOpen] = useState(false);
   // The agent's replies show over the board after each commit, until dismissed.
   const [answersOpen, setAnswersOpen] = useState(false);
 
@@ -151,6 +155,22 @@ export function App() {
 
   return (
     <div className="app">
+      {boardOpen && (
+        <BoardPanel
+          board={board}
+          onEdit={(patch) => update((b) => ({ ...b, ...patch }), false)}
+          onReplace={(next) => {
+            update(() => next);
+            setViewing(null);
+            setSelectedId(null);
+          }}
+          onSaved={(patch) => update((b) => ({ ...b, ...patch }), false)}
+          emptyBoard={EMPTY_BOARD}
+          agent={defaultAgent}
+          onApply={(patch) => update((b) => ({ ...b, ...patch }))}
+          onClose={() => setBoardOpen(false)}
+        />
+      )}
       <div className="stage">
         <Board
           viewportRef={viewport}
@@ -182,7 +202,7 @@ export function App() {
           undo={undo}
           redo={redo}
           empty={empty}
-          onClear={() => update((b) => ({ context: b.context, strokes: [], notes: [], removals: [], design: null }))}
+          onClear={() => update((b) => ({ ...b, strokes: [], notes: [], removals: [], design: null, history: [] }))}
           hasDesign={!!board.design}
           color={color}
           setColor={setColor}
@@ -204,7 +224,7 @@ export function App() {
             {status.message}
           </div>
         )}
-        {status.state === "busy" && <div className="toast">Committing: Claude is thinking. This can take a minute or two.</div>}
+        {status.state === "busy" && <CommitProgress />}
 
         {answersOpen && answers.length > 0 && board.design && (
           <AnswersCard design={board.design} onClose={() => setAnswersOpen(false)} />
@@ -212,11 +232,37 @@ export function App() {
 
         {timeline && viewing !== null && (
           <div className="toast time-travel" onClick={() => setViewing(null)}>
-            Showing commit #{viewing + 1}. Tap to go back to the latest.
+            Commit #{viewing + 1} · tap to exit
           </div>
         )}
 
         <div className="float-actions">
+          {!boardOpen && (
+            <button
+              className="board-btn"
+              aria-label={`Board: ${board.name?.trim() || "Untitled board"}`}
+              title={`Board: ${board.name?.trim() || "Untitled board"}. Name, brief, save and open`}
+              onClick={() => {
+                setPanelOpen(false); // one panel at a time
+                setBoardOpen(true);
+              }}
+            >
+              <Icon name="file" size={20} />
+            </button>
+          )}
+          {!panelOpen && (
+            <button
+              title={`Change log: every commit, the current design and export${(board.history?.length ?? 0) > 0 ? ` (${board.history!.length})` : ""}`}
+              aria-label="Change log"
+              onClick={() => {
+                setTool("pan"); // opening the log is for looking, not drawing
+                setBoardOpen(false); // one panel at a time
+                setPanelOpen(true);
+              }}
+            >
+              <Icon name="history" size={20} />
+            </button>
+          )}
           <button
             className="commit"
             title="Commit: the agent turns your sketch and notes into the design, and logs it"
@@ -229,22 +275,9 @@ export function App() {
           >
             <Icon name="spark" size={22} />
           </button>
-          <button
-            className={panelOpen ? "on" : ""}
-            title={`Change log: every commit, the current design and export${(board.history?.length ?? 0) > 0 ? ` (${board.history!.length})` : ""}`}
-            aria-label="Change log"
-            onClick={() => {
-              if (!panelOpen) setTool("pan"); // opening the log is for looking, not drawing
-              setPanelOpen((o) => !o);
-            }}
-          >
-            <Icon name="panel" size={22} />
-          </button>
         </div>
 
-        <BriefBox value={board.context} onChange={(context) => update((b) => ({ ...b, context }), false)} />
-
-        {empty && tool === "pan" && <EmptyHint />}
+        {empty && tool === "pan" && !panelOpen && !boardOpen && <EmptyHint />}
       </div>
 
       {panelOpen && (
