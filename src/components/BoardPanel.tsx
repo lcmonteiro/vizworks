@@ -24,11 +24,13 @@ interface Props {
   onClose: () => void;
 }
 
+/** How many saved boards are listed before the person searches. */
+const RECENT = 5;
+
 const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
 /** The board panel, docked on the left like the change log: this sheet (name, brief, save) and the vault (search, open, new, delete). */
 export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agent, onApply, theme, onTheme, onClose }: Props) {
-  const [browsing, setBrowsing] = useState(false);
   const [query, setQuery] = useState("");
   const [entries, setEntries] = useState<VaultEntry[]>([]);
   const [note, setNote] = useState("");
@@ -75,7 +77,8 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
   const saved = entries.find((e) => e.id === board.vaultId);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? entries.filter((e) => `${e.name} ${e.board.context}`.toLowerCase().includes(q)) : entries;
+    // Entries come newest first: with no search, show the latest few; a search looks through all of them.
+    return q ? entries.filter((e) => `${e.name} ${e.board.context}`.toLowerCase().includes(q)) : entries.slice(0, RECENT);
   }, [entries, query]);
 
   const save = () => {
@@ -130,28 +133,18 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
               onClick={() => {
                 onReplace(emptyBoard);
                 setNote("");
-                setBrowsing(false);
               }}
             >
               New
-            </button>
-            <button
-              className={browsing ? "on" : ""}
-              title="Find a saved board and replace this one with it"
-              onClick={() => setBrowsing((b) => !b)}
-            >
-              Open
             </button>
           </div>
         </div>
         {(note || saved) && <p className="muted">{note || `Last saved ${when(saved!.savedAt)}`}</p>}
       </section>
 
-      {browsing && (
-        <section>
-          <h3>Saved boards</h3>
+      <section>
+          <h3>{query.trim() ? "Saved boards" : "Recent boards"}</h3>
           <input
-            autoFocus
             type="search"
             value={query}
             placeholder="Search saved boards"
@@ -170,7 +163,6 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
                       onClick={() => {
                         onReplace({ ...e.board, vaultId: e.id, name: e.name });
                         setNote(`Opened ${e.name}`);
-                        setBrowsing(false);
                       }}
                     >
                       <b>{e.name}</b>
@@ -194,8 +186,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
               </ul>
             )}
           </div>
-        </section>
-      )}
+      </section>
 
       <p className="muted vault-where">
         Vault: {vault.where}. {entries.length} board{entries.length === 1 ? "" : "s"} saved.
