@@ -353,9 +353,9 @@ button:disabled { opacity: 0.4; cursor: default; }
 
 /* Setup page (static site) */
 .setup{height:100%;overflow-y:auto;display:flex;padding:24px}
-.setup .card{margin:auto;width:100%;max-width:480px;background:var(--surface);border:1px solid var(--line-strong);border-radius:20px;padding:32px;display:flex;flex-direction:column;gap:28px;box-shadow:0 8px 30px #0000000d}
+.setup .card{position:relative;margin:auto;width:100%;max-width:480px;background:var(--surface);border:1px solid var(--line-strong);border-radius:20px;padding:32px;display:flex;flex-direction:column;gap:28px;box-shadow:0 8px 30px #0000000d}
 [data-theme="eink"] .setup .card{border-width:2px;box-shadow:none}
-.setup .head h1{margin:0;font-size:22px;letter-spacing:-.01em}
+.setup .head h1{margin:0;padding-right:52px;font-size:22px;letter-spacing:-.01em}
 .setup .head p{margin:6px 0 0;color:var(--muted);font-size:14px;line-height:1.45}
 .setup .field{display:flex;flex-direction:column;gap:8px}
 .setup .field > *{flex-shrink:0}
@@ -382,6 +382,14 @@ button:disabled { opacity: 0.4; cursor: default; }
 .setup .btn{border:1px solid var(--line-strong);background:transparent;border-radius:10px;padding:7px 12px;font-size:13px}
 .setup .primary{width:100%;border:1px solid var(--solid);background:var(--solid);color:var(--on-solid);border-radius:12px;padding:13px;font-weight:600;font-size:15px}
 [data-theme="eink"] .setup .btn,[data-theme="eink"] .setup .primary{border-width:2px}
+.setup .eink{position:absolute;top:14px;right:14px;border:1px solid var(--line-strong);background:transparent;border-radius:999px;padding:2px 8px;font-size:11px;line-height:1.4;font-weight:500;color:var(--text)}
+.setup .eink.on{background:var(--solid);color:var(--on-solid);border-color:var(--solid)}
+[data-theme="eink"] .setup .eink{border-width:2px}
+.setup .chips{display:flex;gap:6px;flex-wrap:wrap}
+.setup .chip{border:1px solid var(--line-strong);background:transparent;border-radius:999px;padding:6px 14px;font-size:13px}
+.setup .chip.on{background:var(--solid);color:var(--on-solid);border-color:var(--solid);font-weight:600}
+[data-theme="eink"] .setup .chip{border-width:2px}
+.setup .help code{font-size:12px}
 .setup .tabs{display:grid;grid-template-columns:repeat(2,1fr);border:1px solid var(--line-strong);border-radius:12px;padding:3px;gap:3px}
 .setup .tab{border:0;background:transparent;border-radius:9px;padding:8px 4px;font-size:13px}
 .setup .tab.on{background:var(--solid);color:var(--on-solid);font-weight:600}

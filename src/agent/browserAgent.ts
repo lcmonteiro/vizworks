@@ -3,6 +3,7 @@ import { getApiKey, getOpenAi, getProvider } from "../state/settings";
 import { askDesign, askNaming, DEFAULT_MODEL } from "./anthropicCalls";
 import type { DesignAgent } from "./DesignAgent";
 import { askDesignOpenAi, askNamingOpenAi, type OpenAiConfig } from "./openaiCalls";
+import { resolveOpenAi } from "./providers";
 
 /** The key is the person's own, kept in this browser; calls go straight to api.anthropic.com. */
 const anthropic = () => {
@@ -11,16 +12,8 @@ const anthropic = () => {
   return new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
 };
 
-/** Lines of `Name: value` as headers. */
-const parseHeaders = (text: string): Record<string, string> =>
-  Object.fromEntries(text.split("\n").map((l) => l.split(/:(.*)/s)).filter((p) => p[0].trim() && p[1]?.trim()).map((p) => [p[0].trim(), p[1].trim()]));
-
-/** The OpenAI-compatible settings (OpenRouter and the like). */
-const openAi = (): OpenAiConfig => {
-  const o = getOpenAi();
-  if (!o.baseUrl.trim() || !o.key.trim() || !o.model.trim()) throw new Error("The provider isn't set up yet. Open Setup.");
-  return { baseUrl: o.baseUrl.trim(), key: o.key.trim(), model: o.model.trim(), headers: parseHeaders(o.headers ?? "") };
-};
+/** The OpenAI-compatible service chosen in Setup. */
+const openAi = (): OpenAiConfig => resolveOpenAi(getOpenAi());
 
 const explain = (e: unknown): Error => {
   if (e instanceof Anthropic.APIError) {
