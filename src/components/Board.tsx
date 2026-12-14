@@ -45,7 +45,8 @@ type Gesture =
   | { kind: "erase"; recorded: boolean; layer: EraserLayer; index: DesignIndex | null }
   | { kind: "pan"; last: Point }
   | { kind: "pinch"; cx: number; cy: number; dist: number }
-  | { kind: "move-note"; id: string; last: Point; recorded: boolean };
+  | { kind: "move-note"; id: string; last: Point; recorded: boolean }
+  | { kind: "area"; id: string; origin: Point };
 
 /** A stroke's drawn width: its own, but never thinner than the theme's minimum. */
 const lineWidth = (w: number) => `max(${w}px, var(--min-stroke, 0px))`;
@@ -98,6 +99,8 @@ export function Board(props: Props) {
       update((b) => ({ ...b, notes: [...b.notes, note] }));
       setSelectedId(note.id);
       focusOnRelease.current = note.id;
+      // Keep the finger down and drag: the hint becomes about the rectangle to where it lifts.
+      if (kind === "hint") gesture.current = { kind: "area", id: note.id, origin: world };
     });
   };
 
@@ -225,6 +228,21 @@ export function Board(props: Props) {
       setDraft(g.stroke);
     } else if (g.kind === "erase") {
       eraseAt(p);
+    } else if (g.kind === "area") {
+      const [ox, oy] = g.origin;
+      const big = Math.hypot(p[0] - ox, p[1] - oy) > 8 / camera.zoom;
+      const area = big ? { x: Math.min(ox, p[0]), y: Math.min(oy, p[1]), w: Math.abs(p[0] - ox), h: Math.abs(p[1] - oy) } : undefined;
+      update(
+        (b) => ({
+          ...b,
+          notes: b.notes.map((n) => {
+            if (n.id !== g.id) return n;
+            const { area: _old, ...rest } = n;
+            return area ? { ...rest, area, x: area.x + area.w / 2, y: area.y } : { ...rest, x: ox, y: oy };
+          }),
+        }),
+        false,
+      );
     } else {
       const dx = p[0] - g.last[0];
       const dy = p[1] - g.last[1];
@@ -234,7 +252,7 @@ export function Board(props: Props) {
         g.recorded = true;
       }
       update(
-        (b) => ({ ...b, notes: b.notes.map((n) => (n.id === g.id ? { ...n, x: n.x + dx, y: n.y + dy } : n)) }),
+        (b) => ({ ...b, notes: b.notes.map((n) => (n.id === g.id ? { ...n, x: n.x + dx, y: n.y + dy, ...(n.area ? { area: { ...n.area, x: n.area.x + dx, y: n.area.y + dy } } : {}) } : n)) }),
         false,
       );
     }

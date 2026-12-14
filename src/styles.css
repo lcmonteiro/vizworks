@@ -243,6 +243,10 @@ button:disabled { opacity: 0.4; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .press-ring { animation: none; opacity: 0.6; } }
 
 /* Hint bubble: sits above the spot it points at; the tail ends on the pin. */
+.hint-area {
+  position: absolute; border: 2px dashed var(--hint); background: color-mix(in srgb, var(--hint) 10%, transparent);
+  pointer-events: none;
+}
 .pin {
   position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
   background: var(--hint); box-shadow: 0 0 0 2px var(--surface); pointer-events: none;
