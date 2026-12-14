@@ -73,9 +73,9 @@ export function Board(props: Props) {
     return [(clientX - r.left) / camera.zoom + camera.x, (clientY - r.top) / camera.zoom + camera.y];
   };
 
-  useWheelCamera(viewport, setCamera);
-
+  // Zoom and pan belong to navigation mode (the eye tool, or Space held).
   const panning = tool === "pan" || spaceHeld;
+  useWheelCamera(viewport, setCamera, panning);
 
   // Text is only selected and edited with the text tool.
   useEffect(() => {
@@ -145,7 +145,7 @@ export function Board(props: Props) {
     e.preventDefault();
     viewport.current!.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pointers.current.size === 2) return beginPinch();
+    if (pointers.current.size === 2) return panning ? beginPinch() : undefined; // pinch-zoom only in navigation mode
     if (pointers.current.size > 2) return;
 
     // A second tap near a waiting dot is a double-click: no dot.
@@ -157,7 +157,7 @@ export function Board(props: Props) {
     setSelectedId(null);
     const p = toWorld(e.clientX, e.clientY);
 
-    if (panning || e.button === 1) {
+    if (panning) {
       gesture.current = { kind: "pan", last: [e.clientX, e.clientY] };
       if (e.button !== 1) startPress(e, p);
       return;
