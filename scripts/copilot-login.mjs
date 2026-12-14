@@ -4,6 +4,7 @@
 //   npm run copilot-login                      # github.com
 //   npm run copilot-login -- --ghe-host example.ghe.com
 //   npm run copilot-login -- --models          # also list the models your account can use
+//   npm run copilot-login -- --key             # print only the key (prompts go to stderr)
 //   npm run copilot-login -- --json            # print JSON only (for scripts)
 //   curl -fsSL https://raw.githubusercontent.com/lcmonteiro/vizworks/main/scripts/copilot-login.mjs | node --input-type=module - --models   # no clone needed
 //   npm run copilot-login -- --new             # ignore the saved sign-in and log in again
@@ -30,12 +31,13 @@ const hosts = (ghe) => {
 };
 
 function parseArgs(argv) {
-  const o = { ghe: "", json: false, models: false, fresh: false, help: false };
+  const o = { ghe: "", json: false, key: false, models: false, fresh: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--ghe-host") o.ghe = argv[++i] ?? "";
     else if (a.startsWith("--ghe-host=")) o.ghe = a.slice(11);
     else if (a === "--json") o.json = true;
+    else if (a === "--key" || a === "-k") o.key = true;
     else if (a === "--models") o.models = true;
     else if (a === "--new") o.fresh = true;
     else if (a === "-h" || a === "--help") o.help = true;
@@ -44,8 +46,9 @@ function parseArgs(argv) {
   return o;
 }
 
-const HELP = `Usage: npm run copilot-login -- [--ghe-host HOST] [--models] [--json] [--new]
-Prints a Copilot base URL and API key for Vizworks Setup (OpenAI-compatible). The key lasts about 30 minutes.`;
+const HELP = `Usage: npm run copilot-login -- [--key] [--ghe-host HOST] [--models] [--json] [--new]
+Prints a Copilot base URL and API key for Vizworks Setup (OpenAI-compatible). The key lasts about 30 minutes.
+--key, -k   print only the key (sign-in prompts go to stderr, so $(...) and pipes get just the key)`;
 
 export async function main(argv, io = {}) {
   const fetchImpl = io.fetch ?? fetch;
@@ -114,6 +117,7 @@ export async function main(argv, io = {}) {
     if (!res.ok) say(`Couldn't list models (${res.status}).`);
   }
 
+  if (o.key) return out(session.token);
   if (o.json) return out(JSON.stringify({ baseUrl: base, apiKey: session.token, expiresAt: expires.toISOString(), headers: EDITOR_HEADERS, ...(models ? { models } : {}) }, null, 2));
   const mins = Math.max(0, Math.round((expires.getTime() - Date.now()) / 60000));
   out(`Base URL:  ${base}\nAPI key:   ${session.token}\nExpires:   ${expires.toLocaleString()} (in about ${mins} min). Run this again for a fresh key.\n\nExtra headers (paste into Setup):\n${Object.entries(EDITOR_HEADERS).map(([k, v]) => `${k}: ${v}`).join("\n")}\n${models ? `\nModels: ${models.join(", ") || "(none listed)"}\n` : "\nModel: pick one with --models (for example gpt-4o).\n"}`);
