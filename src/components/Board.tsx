@@ -59,6 +59,8 @@ export function Board(props: Props) {
   const spaceHeld = useSpaceHeld();
   const longPress = useLongPress(viewport);
   // A tap with the pencil becomes a dot once the double-click window passes without a second tap.
+  /** A box made by a long press takes the keyboard when the finger lifts, so touch keyboards open. */
+  const focusOnRelease = useRef<string | null>(null);
   const pendingDot = useRef<{ timer: number; x: number; y: number } | null>(null);
   const secondTap = useRef(false); // the press now in progress is the second tap of a double-click
   const cancelDot = () => {
@@ -95,7 +97,7 @@ export function Board(props: Props) {
           : { id: uid(), x: world[0], y: world[1], text: "", intent: "hint" };
       update((b) => ({ ...b, notes: [...b.notes, note] }));
       setSelectedId(note.id);
-      setFocusNoteId(note.id);
+      focusOnRelease.current = note.id;
     });
   };
 
@@ -241,6 +243,11 @@ export function Board(props: Props) {
   const onPointerUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
     longPress.clear();
+    if (focusOnRelease.current) {
+      const id = focusOnRelease.current;
+      focusOnRelease.current = null;
+      viewport.current?.querySelector<HTMLTextAreaElement>(`textarea[data-note-id="${id}"]`)?.focus();
+    }
     const wasSecondTap = secondTap.current;
     secondTap.current = false;
     const g = gesture.current;

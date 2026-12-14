@@ -44,6 +44,7 @@ export function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, on
   const field = (
     <textarea
       ref={text}
+      data-note-id={note.id}
       rows={1}
       readOnly={locked}
       tabIndex={locked ? -1 : 0}
