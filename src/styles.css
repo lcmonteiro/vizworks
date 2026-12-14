@@ -352,20 +352,40 @@ button:disabled { opacity: 0.4; cursor: default; }
 .board-panel .panel-head .eink-toggle.on { background: var(--solid); color: var(--on-solid); border-color: var(--solid) !important; }
 
 /* Setup page (static site) */
-.setup { max-width: 560px; margin: 0 auto; padding: 48px 20px; display: flex; flex-direction: column; gap: 20px; height: 100%; overflow-y: auto; box-sizing: border-box; }
-.setup h1 { margin: 0; font-size: 28px; }
-.setup h2 { margin: 0 0 8px; font-size: 16px; }
-.setup p { margin: 6px 0 0; }
-.setup section { display: flex; flex-direction: column; gap: 4px; }
-.setup input[type="password"], .setup input[type="text"] { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 10px; }
-.setup button { padding: 9px 14px; border: 1px solid var(--line-strong); border-radius: 10px; background: transparent; }
-.setup button.primary { background: var(--solid); color: var(--on-solid); border-color: var(--solid); font-weight: 600; }
-.setup-row { display: flex; align-items: center; gap: 8px; }
-.setup-row.folder { margin: 6px 0 0 28px; flex-wrap: wrap; }
-.setup-row.folder .muted { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.setup-choice { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; }
-.setup-choice.off { opacity: 0.55; }
-.setup-choice span { display: flex; flex-direction: column; gap: 2px; }
-.setup-actions { display: flex; gap: 8px; }
-.setup-error { color: #c62828; font-size: 13px; }
+.setup{height:100%;overflow-y:auto;display:flex;padding:24px}
+.setup .card{margin:auto;width:100%;max-width:480px;background:var(--surface);border:1px solid var(--line-strong);border-radius:20px;padding:32px;display:flex;flex-direction:column;gap:28px;box-shadow:0 8px 30px #0000000d}
+[data-theme="eink"] .setup .card{border-width:2px;box-shadow:none}
+.setup .head h1{margin:0;font-size:22px;letter-spacing:-.01em}
+.setup .head p{margin:6px 0 0;color:var(--muted);font-size:14px;line-height:1.45}
+.setup .field{display:flex;flex-direction:column;gap:8px}
+.setup .field > *{flex-shrink:0}
+.setup .label{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.setup .input{display:flex;align-items:center;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);padding:0 4px 0 14px}
+.setup .input:focus-within{border-color:var(--text);box-shadow:0 0 0 3px #1f1f1f0d}
+.setup .input textarea{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:13px;color:inherit;padding:12px 0;resize:vertical}
+.setup .input input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;color:inherit;padding:12px 0}
+.setup .ghost{border:0;background:transparent;border-radius:8px;padding:6px 10px;font-size:13px;color:var(--muted)}
+.setup .ghost:hover{background:var(--field-hover)}
+.setup .help{margin:0;font-size:12.5px;color:var(--muted);line-height:1.45}
+.setup .help a{color:var(--text)}
+.setup .err{margin:0;font-size:12.5px;color:var(--danger)}
+.setup .choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.setup .choice{position:relative;text-align:left;display:flex;flex-direction:column;gap:4px;border:1px solid var(--line-strong);border-radius:14px;padding:14px;background:transparent;cursor:pointer}
+.setup .choice b{font-size:14px}
+.setup .choice span{font-size:12.5px;color:var(--muted);line-height:1.4}
+.setup .choice.on{border-color:var(--text);box-shadow:inset 0 0 0 1px var(--text)}
+[data-theme="eink"] .setup .choice,[data-theme="eink"] .setup .input{border-width:2px}
+[data-theme="eink"] .setup .choice.on{box-shadow:inset 0 0 0 2px #000}
+.setup .choice.off{opacity:.5;cursor:default}
+.setup .folder{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.setup .folder .path{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--text)}
+.setup .btn{border:1px solid var(--line-strong);background:transparent;border-radius:10px;padding:7px 12px;font-size:13px}
+.setup .primary{width:100%;border:1px solid var(--solid);background:var(--solid);color:var(--on-solid);border-radius:12px;padding:13px;font-weight:600;font-size:15px}
+[data-theme="eink"] .setup .btn,[data-theme="eink"] .setup .primary{border-width:2px}
+.setup .tabs{display:grid;grid-template-columns:repeat(2,1fr);border:1px solid var(--line-strong);border-radius:12px;padding:3px;gap:3px}
+.setup .tab{border:0;background:transparent;border-radius:9px;padding:8px 4px;font-size:13px}
+.setup .tab.on{background:var(--solid);color:var(--on-solid);font-weight:600}
+[data-theme="eink"] .setup .tabs{border-width:2px}
+@media(max-width:480px){.setup .choices{grid-template-columns:1fr}.setup .card{padding:24px}}
+
 .board-panel button.link { border: 0; background: transparent; padding: 0; margin-left: 6px; color: var(--muted); text-decoration: underline; font-size: 11.5px; }

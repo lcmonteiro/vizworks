@@ -12,7 +12,8 @@
     "start": "NODE_ENV=production tsx server/index.ts",
     "typecheck": "tsc --noEmit",
     "build:artifact": "node scripts/build-artifact.mjs",
-    "build:pages": "tsc --noEmit && VITE_STATIC=1 VITE_BASE=/vizworks/ vite build"
+    "build:pages": "tsc --noEmit && VITE_STATIC=1 VITE_BASE=/vizworks/ vite build",
+    "copilot-login": "node scripts/copilot-login.mjs"
   },
   "repository": {
     "type": "git",

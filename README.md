@@ -55,7 +55,13 @@ The model defaults to `claude-opus-5-5`; set `VIZWORKS_MODEL` to use another. Cr
 - **Your Anthropic API key.** Kept in this browser's storage and sent only to `api.anthropic.com` (the page calls the API directly). Use a key with a spending limit.
 - **Where boards are saved:** this browser's storage, or a folder on your computer (one `.vizworks.json` file per board). The folder option uses the File System Access API: Chrome, Edge and Opera on desktop only. After a restart the browser may ask you to allow the folder again.
 
-Setup can be reopened from the Board panel. `.github/workflows/pages.yml` deploys on every push to `main`; enable it once under Settings, Pages, Source: GitHub Actions. The Claude artifact build and the Node server are unchanged.
+Setup can be reopened from the Board panel.
+
+**Which model.** Setup offers two sources: **Anthropic** (a key) and **OpenAI-compatible** (a base URL, a key, a model and optional extra headers: OpenRouter, OpenAI, a local server; the model must accept images and the service must allow browser requests, CORS). The Node server can use any OpenAI-compatible service too: set `VIZWORKS_OPENAI_BASE_URL`, `VIZWORKS_OPENAI_API_KEY` and `VIZWORKS_MODEL`. The Anthropic calls are in `src/agent/anthropicCalls.ts` and the OpenAI-compatible ones in `src/agent/openaiCalls.ts`.
+
+**GitHub Copilot (unofficial, terminal).** `npm run copilot-login` signs in with GitHub's device flow, keeps the GitHub token in `~/.config/vizworks/copilot.json` (owner-only), and prints a Copilot **base URL**, **API key** and the **extra headers** Copilot requires, to paste into the OpenAI-compatible fields (add `--models` to list models, `--ghe-host example.ghe.com` for GitHub Enterprise, `--json` for scripts). It uses the GitHub CLI's public client id and Copilot's internal token endpoint, which GitHub doesn't document and may change or block. The printed key is a session token that **expires after about 25 to 30 minutes**; run the command again for a new one (no new approval is needed). A browser page probably can't call `api.githubcopilot.com` itself (CORS), so on the static site this may not work; with the Node server (`VIZWORKS_OPENAI_BASE_URL` set to the printed base URL) it doesn't depend on the browser.
+
+`.github/workflows/pages.yml` deploys on every push to `main`; enable it once under Settings, Pages, Source: GitHub Actions. The Claude artifact build and the Node server are unchanged.
 
 ## Claude artifact preview
 
