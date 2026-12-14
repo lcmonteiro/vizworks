@@ -48,6 +48,15 @@ The model defaults to `claude-opus-5-5`; set `VIZWORKS_MODEL` to use another. Cr
 - When the new marks are only hints tied to elements, the sketch image is not sent at all; the SVG and the targets are enough. A first sketch, new strokes, text boxes, or a hint not on any element still send the image.
 - Patching is only offered when every new mark lies inside the current design; otherwise the agent returns a whole SVG with a larger frame.
 
+## Static site (GitHub Pages)
+
+`npm run build:pages` builds the app for GitHub Pages (`dist/`, served from `/vizworks/`). There is no server: before the whiteboard opens, a **Setup** page asks for
+
+- **Your Anthropic API key.** Kept in this browser's storage and sent only to `api.anthropic.com` (the page calls the API directly). Use a key with a spending limit.
+- **Where boards are saved:** this browser's storage, or a folder on your computer (one `.vizworks.json` file per board). The folder option uses the File System Access API: Chrome, Edge and Opera on desktop only. After a restart the browser may ask you to allow the folder again.
+
+Setup can be reopened from the Board panel. `.github/workflows/pages.yml` deploys on every push to `main`; enable it once under Settings, Pages, Source: GitHub Actions. The Claude artifact build and the Node server are unchanged.
+
 ## Claude artifact preview
 
 `npm run build:artifact` writes `dist-artifact/vizworks.html`, the whole app in one file. Published as a Claude artifact (declaring the `sample` capability with images), **Commit** asks Claude straight from the page on the viewer's own account, with no server or key. Downloads are blocked there, so the SVG and the brief are copied instead.
