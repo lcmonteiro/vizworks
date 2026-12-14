@@ -60,20 +60,22 @@ export function Setup({ onDone, onCancel }: { onDone: () => void; onCancel?: () 
     if (folder) setGranted(await requestFolderAccess(folder));
   };
 
+  const net = { proxy: cop.proxy, ghe: cop.ghe, apiBase: cop.apiBase };
+
   /** Copilot: ask GitHub for a code, wait for approval, then check the account has Copilot and list its models. */
   const signIn = async () => {
     setError("");
     abort.current?.abort();
     const ctl = (abort.current = new AbortController());
     try {
-      const code = await startDeviceFlow(cop.proxy);
+      const code = await startDeviceFlow(net);
       setDevice(code);
       window.open(code.verificationUri, "_blank", "noopener");
-      const githubToken = await waitForApproval(cop.proxy, code, ctl.signal);
-      const session = await exchangeToken(cop.proxy, githubToken);
+      const githubToken = await waitForApproval(net, code, ctl.signal);
+      const session = await exchangeToken(net, githubToken);
       setCop((c) => ({ ...c, githubToken, session }));
       setDevice(null);
-      listModels(cop.proxy, githubToken).then(setModels, () => undefined);
+      listModels(net, githubToken).then(setModels, () => undefined);
     } catch (e) {
       setDevice(null);
       if (!ctl.signal.aborted) setError((e as Error).message);
@@ -94,7 +96,7 @@ export function Setup({ onDone, onCancel }: { onDone: () => void; onCancel?: () 
   const open = async () => {
     setApiKey(key.trim());
     setOpenAi({ baseUrl: oai.baseUrl.trim(), key: oai.key.trim(), model: oai.model.trim() });
-    setCopilot({ ...cop, proxy: cop.proxy.trim(), model: cop.model.trim() });
+    setCopilot({ ...cop, proxy: cop.proxy.trim(), ghe: cop.ghe.trim(), apiBase: cop.apiBase.trim(), model: cop.model.trim() });
     setProvider(provider);
     setVaultMode(mode);
     if (!providerReady()) return setError("Something is missing above.");
@@ -165,11 +167,13 @@ export function Setup({ onDone, onCancel }: { onDone: () => void; onCancel?: () 
                 <button type="button" className="btn wide" onClick={signIn}>Sign in with GitHub</button>
               )}
               <div className="input"><input value={cop.proxy} spellCheck={false} placeholder="Proxy address (needed in a browser)" aria-label="Copilot proxy address" onChange={(e) => setCop({ ...cop, proxy: e.target.value })} /></div>
+              <div className="input"><input value={cop.apiBase} spellCheck={false} placeholder="Copilot API address (default: what GitHub reports)" aria-label="Copilot API address" onChange={(e) => setCop({ ...cop, apiBase: e.target.value, session: undefined })} /></div>
+              <div className="input"><input value={cop.ghe} spellCheck={false} placeholder="GitHub Enterprise host (leave empty for github.com)" aria-label="GitHub Enterprise host" onChange={(e) => setCop({ ...cop, ghe: e.target.value })} /></div>
               <div className="input">
                 <input list="copilot-models" value={cop.model} spellCheck={false} placeholder="Model (sign in to list yours)" aria-label="Model" onChange={(e) => setCop({ ...cop, model: e.target.value })} />
                 <datalist id="copilot-models">{models.map((m) => <option key={m} value={m} />)}</datalist>
               </div>
-              <p className="help"><b>Experimental.</b> This uses GitHub's public CLI sign-in and Copilot's unofficial token endpoint, which GitHub doesn't document and may change or block. Browsers are normally blocked from those hosts (no CORS), so you need a small proxy: see <code>worker/copilot-proxy.js</code>.</p>
+              <p className="help"><b>Experimental.</b> This uses GitHub's public CLI sign-in and Copilot's unofficial token endpoint, which GitHub doesn't document and may change or block. Browsers are normally blocked from those hosts (no CORS), so you need a small proxy: see <code>worker/copilot-proxy.js</code>. Business and Enterprise plans may need their own API address, for example https://api.business.githubcopilot.com.</p>
             </>
           )}
         </div>

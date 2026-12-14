@@ -17,7 +17,7 @@ const openAi = (): OpenAiConfig => {
   if (getProvider() === "copilot") {
     const c = getCopilot();
     if (!c.githubToken) throw new Error("Not signed in with GitHub. Open Setup.");
-    return copilotConfig({ proxy: c.proxy, githubToken: c.githubToken, model: c.model, cached: c.session, onSession: (session) => setCopilot({ ...getCopilot(), session }) });
+    return copilotConfig({ net: { proxy: c.proxy, ghe: c.ghe, apiBase: c.apiBase }, githubToken: c.githubToken, model: c.model, cached: c.session, onSession: (session) => setCopilot({ ...getCopilot(), session }) });
   }
   const o = getOpenAi();
   if (!o.baseUrl.trim() || !o.key.trim() || !o.model.trim()) throw new Error("The provider isn't set up yet. Open Setup.");
