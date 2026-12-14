@@ -5,6 +5,9 @@ import { inArtifact } from "./agent";
 import { isReady, Setup } from "./components/Setup";
 import { isStaticSite } from "./state/settings";
 import "./styles.css";
+// Themes come after the base styles so a theme can override a rule, not just a variable.
+import "./themes/light.css";
+import "./themes/eink.css";
 
 /** On the static site the board opens only once Setup has an API key and a usable vault; elsewhere it opens straight away. */
 function Root() {

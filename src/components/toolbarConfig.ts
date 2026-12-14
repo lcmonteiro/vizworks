@@ -1,7 +1,8 @@
 import type { Tool } from "../domain/types";
+import { PEN_COLORS } from "../theme/palette";
 import type { IconName } from "./icons";
 
-export const COLORS = ["#1f1f1f", "#e5484d", "#2f7df6", "#30a46c", "#f5a524"];
+export const COLORS: string[] = PEN_COLORS.map((p) => p.id);
 export const WIDTHS = [2, 4, 8];
 export const ERASER_SIZES = [8, 16, 32];
 export const TOOLS: { id: Tool; label: string; key: string; icon: IconName }[] = [

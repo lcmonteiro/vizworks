@@ -55,12 +55,12 @@ export function ChangeLog({ board, svg, copied, copy, onClose, viewing, onView, 
                   onKeyDown={(e) => e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onView(on ? null : k))}
                 >
                   <div className="head"><b>#{k + 1}</b> <span className="muted">{new Date(c.createdAt).toLocaleString()}</span></div>
-                  {c.summary && <p>{c.summary}</p>}
                   <img
                     className="preview"
                     alt={`Changes in commit ${k + 1}`}
                     src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(deltaThumb(c))}`}
                   />
+                  {c.summary && <p>{c.summary}</p>}
                   <ul className="delta">
                     {describeDelta(c).map((line, j) => <li key={j}>{line}</li>)}
                   </ul>

@@ -19,10 +19,12 @@ import { useGenerate } from "./hooks/useGenerate";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { EMPTY_BOARD } from "./state/boardStorage";
 import { useBoard } from "./state/useBoard";
+import { useTheme } from "./theme/themes";
 
 const toolForKey = (key: string) => TOOLS.find((t) => t.key === key)?.id;
 
 export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
+  const [theme, setTheme] = useTheme();
   const { board, update, checkpoint, undo, redo, canUndo, canRedo } = useBoard();
   const viewport = useRef<HTMLDivElement>(null);
   const { camera, setCamera, fit: fitTo, zoomBy } = useCamera(viewport);
@@ -168,8 +170,23 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           onSaved={(patch) => update((b) => ({ ...b, ...patch }), false)}
           emptyBoard={EMPTY_BOARD}
           agent={defaultAgent}
+          theme={theme}
+          onTheme={setTheme}
           onApply={(patch) => update((b) => ({ ...b, ...patch }))}
           onClose={() => setBoardOpen(false)}
+        />
+      )}
+      {panelOpen && (
+        <ChangeLog
+          board={board}
+          svg={copySvg}
+          copied={copied}
+          copy={copy}
+          onClose={() => setPanelOpen(false)}
+          viewing={viewing}
+          onView={setViewing}
+          onResetHead={resetHead}
+          onRemove={removeOne}
         />
       )}
       <div className="stage">
@@ -225,7 +242,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
             {status.message}
           </div>
         )}
-        {status.state === "busy" && <CommitProgress />}
+        {(status.state === "busy" || status.state === "done") && <CommitProgress done={status.state === "done"} />}
 
         {answersOpen && answers.length > 0 && board.design && (
           <AnswersCard design={board.design} onClose={() => setAnswersOpen(false)} />
@@ -280,20 +297,6 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
 
         {empty && tool === "pan" && !panelOpen && !boardOpen && <EmptyHint />}
       </div>
-
-      {panelOpen && (
-        <ChangeLog
-          board={board}
-          svg={copySvg}
-          copied={copied}
-          copy={copy}
-          onClose={() => setPanelOpen(false)}
-          viewing={viewing}
-          onView={setViewing}
-          onResetHead={resetHead}
-          onRemove={removeOne}
-        />
-      )}
     </div>
   );
 }
