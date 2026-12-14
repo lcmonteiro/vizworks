@@ -55,7 +55,9 @@ The model defaults to `claude-opus-5-5`; set `VIZWORKS_MODEL` to use another. Cr
 - **Your Anthropic API key.** Kept in this browser's storage and sent only to `api.anthropic.com` (the page calls the API directly). Use a key with a spending limit.
 - **Where boards are saved:** this browser's storage, or a folder on your computer (one `.vizworks.json` file per board). The folder option uses the File System Access API: Chrome, Edge and Opera on desktop only. After a restart the browser may ask you to allow the folder again.
 
-Setup can be reopened from the Board panel. `.github/workflows/pages.yml` deploys on every push to `main`; enable it once under Settings, Pages, Source: GitHub Actions. The Claude artifact build and the Node server are unchanged.
+Setup can be reopened from the Board panel.
+
+**Which model.** Setup offers three sources: **Anthropic** (a key), **OpenAI-compatible** (a base URL, a key and a model: OpenRouter, OpenAI, a local server; the model must accept images and the service must allow browser requests), and **GitHub Copilot** ("Sign in with GitHub", the device flow, then short-lived Copilot tokens refreshed automatically). Copilot is **unofficial**: it uses the GitHub CLI's public client id and Copilot's internal token endpoint, which GitHub doesn't document and may change or block. Browsers are normally blocked from those hosts, so the site needs the proxy in `worker/copilot-proxy.js` (a Cloudflare Worker; deploy steps are at the top of the file) and its address goes into Setup. The Node server can use any OpenAI-compatible service too: set `VIZWORKS_OPENAI_BASE_URL`, `VIZWORKS_OPENAI_API_KEY` and `VIZWORKS_MODEL`. The Anthropic calls are in `src/agent/anthropicCalls.ts`, the OpenAI-compatible ones in `src/agent/openaiCalls.ts`, Copilot sign-in in `src/agent/copilot.ts`. `.github/workflows/pages.yml` deploys on every push to `main`; enable it once under Settings, Pages, Source: GitHub Actions. The Claude artifact build and the Node server are unchanged.
 
 ## Claude artifact preview
 

@@ -8,6 +8,52 @@ const KEY_VAULT = "vizworks.vaultmode.v1";
 const DB = "vizworks.settings";
 const STORE = "handles";
 
+export type Provider = "anthropic" | "openai" | "copilot";
+
+export interface OpenAiSettings { baseUrl: string; key: string; model: string }
+export interface CopilotSettings {
+  /** Long-lived GitHub token from the device flow. */
+  githubToken: string;
+  /** Address of the proxy (worker/copilot-proxy.js); empty talks to GitHub directly. */
+  proxy: string;
+  model: string;
+  /** The last Copilot session token, so a reload doesn't need a new one. */
+  session?: { token: string; expiresAt: number; apiBase: string };
+}
+
+const KEY_PROVIDER = "vizworks.provider.v1";
+interface ProviderStore { provider: Provider; openai: OpenAiSettings; copilot: CopilotSettings }
+const DEFAULTS: ProviderStore = {
+  provider: "anthropic",
+  openai: { baseUrl: "https://openrouter.ai/api/v1", key: "", model: "" },
+  copilot: { githubToken: "", proxy: "", model: "" },
+};
+
+const readProviders = (): ProviderStore => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY_PROVIDER) ?? "{}") as Partial<ProviderStore>;
+    return { provider: raw.provider ?? DEFAULTS.provider, openai: { ...DEFAULTS.openai, ...raw.openai }, copilot: { ...DEFAULTS.copilot, ...raw.copilot } };
+  } catch {
+    return DEFAULTS;
+  }
+};
+const writeProviders = (patch: Partial<ProviderStore>) => localStorage.setItem(KEY_PROVIDER, JSON.stringify({ ...readProviders(), ...patch }));
+
+export const getProvider = () => readProviders().provider;
+export const setProvider = (p: Provider) => writeProviders({ provider: p });
+export const getOpenAi = () => readProviders().openai;
+export const setOpenAi = (o: OpenAiSettings) => writeProviders({ openai: o });
+export const getCopilot = () => readProviders().copilot;
+export const setCopilot = (c: CopilotSettings) => writeProviders({ copilot: c });
+
+/** True when the chosen provider has everything it needs. */
+export const providerReady = (): boolean => {
+  const r = readProviders();
+  if (r.provider === "openai") return !!(r.openai.baseUrl.trim() && r.openai.key.trim() && r.openai.model.trim());
+  if (r.provider === "copilot") return !!(r.copilot.githubToken && r.copilot.model.trim());
+  return !!getApiKey();
+};
+
 export type VaultMode = "browser" | "folder";
 
 /** True in a build made for the static site (`npm run build:pages`). */
