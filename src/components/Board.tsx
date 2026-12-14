@@ -67,6 +67,8 @@ export function Board(props: Props) {
   };
   useEffect(() => cancelDot, []);
   const [focusNoteId, setFocusNoteId] = useState<string | null>(null);
+  // A note placed by long press takes focus only once the finger lifts, so the keyboard opens on release.
+  const focusOnRelease = useRef<string | null>(null);
 
   const toWorld = (clientX: number, clientY: number): Point => {
     const r = viewport.current!.getBoundingClientRect();
@@ -95,7 +97,7 @@ export function Board(props: Props) {
           : { id: uid(), x: world[0], y: world[1], text: "", intent: "hint" };
       update((b) => ({ ...b, notes: [...b.notes, note] }));
       setSelectedId(note.id);
-      setFocusNoteId(note.id);
+      focusOnRelease.current = note.id;
     });
   };
 
@@ -241,6 +243,10 @@ export function Board(props: Props) {
   const onPointerUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
     longPress.clear();
+    if (focusOnRelease.current) {
+      setFocusNoteId(focusOnRelease.current);
+      focusOnRelease.current = null;
+    }
     const wasSecondTap = secondTap.current;
     secondTap.current = false;
     const g = gesture.current;
