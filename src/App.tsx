@@ -22,7 +22,7 @@ import { useBoard } from "./state/useBoard";
 
 const toolForKey = (key: string) => TOOLS.find((t) => t.key === key)?.id;
 
-export function App() {
+export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
   const { board, update, checkpoint, undo, redo, canUndo, canRedo } = useBoard();
   const viewport = useRef<HTMLDivElement>(null);
   const { camera, setCamera, fit: fitTo, zoomBy } = useCamera(viewport);
@@ -157,6 +157,7 @@ export function App() {
     <div className="app">
       {boardOpen && (
         <BoardPanel
+          onOpenSetup={onOpenSetup}
           board={board}
           onEdit={(patch) => update((b) => ({ ...b, ...patch }), false)}
           onReplace={(next) => {

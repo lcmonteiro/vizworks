@@ -19,12 +19,14 @@ interface Props {
   /** A suggested name or brief: one undo step. */
   onApply: (patch: Partial<Board>) => void;
   onClose: () => void;
+  /** Static site only: go back to the page with the API key and vault location. */
+  onOpenSetup?: () => void;
 }
 
 const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
 /** The board panel, docked on the left like the change log: this sheet (name, brief, save) and the vault (search, open, new, delete). */
-export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agent, onApply, onClose }: Props) {
+export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agent, onApply, onClose, onOpenSetup }: Props) {
   const [browsing, setBrowsing] = useState(false);
   const [query, setQuery] = useState("");
   const [entries, setEntries] = useState<VaultEntry[]>([]);
@@ -66,7 +68,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
     </button>
   );
 
-  const refresh = () => setEntries(vault.list());
+  const refresh = () => void vault.list().then(setEntries);
   useEffect(refresh, []);
 
   const saved = entries.find((e) => e.id === board.vaultId);
@@ -75,8 +77,8 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
     return q ? entries.filter((e) => `${e.name} ${e.board.context}`.toLowerCase().includes(q)) : entries;
   }, [entries, query]);
 
-  const save = () => {
-    const r = vault.save(board);
+  const save = async () => {
+    const r = await vault.save(board);
     if ("error" in r) return setNote(r.error);
     onSaved({ vaultId: r.entry.id, name: r.entry.name });
     setNote(`Saved ${when(r.entry.savedAt)}`);
@@ -168,9 +170,9 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
                     <button
                       className={`del${confirmDelete === e.id ? " sure" : ""}`}
                       title={confirmDelete === e.id ? "Click again to delete it for good" : "Delete from the vault"}
-                      onClick={() => {
+                      onClick={async () => {
                         if (confirmDelete !== e.id) return setConfirmDelete(e.id);
-                        vault.remove(e.id);
+                        await vault.remove(e.id);
                         setConfirmDelete(null);
                         refresh();
                       }}
@@ -187,6 +189,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
 
       <p className="muted vault-where">
         Vault: {vault.where}. {entries.length} board{entries.length === 1 ? "" : "s"} saved.
+        {onOpenSetup && <> <button type="button" className="link" onClick={onOpenSetup}>Setup (API key, vault)</button></>}
       </p>
     </aside>
   );
