@@ -166,14 +166,14 @@ export function Setup({ onDone, onCancel }: { onDone: () => void; onCancel?: () 
               ) : (
                 <button type="button" className="btn wide" onClick={signIn}>Sign in with GitHub</button>
               )}
-              <div className="input"><input value={cop.proxy} spellCheck={false} placeholder="Proxy address (needed in a browser)" aria-label="Copilot proxy address" onChange={(e) => setCop({ ...cop, proxy: e.target.value })} /></div>
+              <div className="input"><input value={cop.proxy} spellCheck={false} placeholder="Local proxy address, e.g. http://localhost:8788" aria-label="Copilot proxy address" onChange={(e) => setCop({ ...cop, proxy: e.target.value })} /></div>
               <div className="input"><input value={cop.apiBase} spellCheck={false} placeholder="Copilot API address (default: what GitHub reports)" aria-label="Copilot API address" onChange={(e) => setCop({ ...cop, apiBase: e.target.value, session: undefined })} /></div>
               <div className="input"><input value={cop.ghe} spellCheck={false} placeholder="GitHub Enterprise host (leave empty for github.com)" aria-label="GitHub Enterprise host" onChange={(e) => setCop({ ...cop, ghe: e.target.value })} /></div>
               <div className="input">
                 <input list="copilot-models" value={cop.model} spellCheck={false} placeholder="Model (sign in to list yours)" aria-label="Model" onChange={(e) => setCop({ ...cop, model: e.target.value })} />
                 <datalist id="copilot-models">{models.map((m) => <option key={m} value={m} />)}</datalist>
               </div>
-              <p className="help"><b>Experimental.</b> This uses GitHub's public CLI sign-in and Copilot's unofficial token endpoint, which GitHub doesn't document and may change or block. Browsers are normally blocked from those hosts (no CORS), so you need a small proxy: see <code>worker/copilot-proxy.js</code>. Business and Enterprise plans may need their own API address, for example https://api.business.githubcopilot.com.</p>
+              <p className="help"><b>Experimental.</b> This uses GitHub's public CLI sign-in and Copilot's unofficial token endpoint, which GitHub doesn't document and may change or block. Browsers are blocked from those hosts, so run the small local proxy on your computer first: <code>npm run copilot-proxy</code> (see the README). Business and Enterprise plans may need their own API address, for example https://api.business.githubcopilot.com.</p>
             </>
           )}
         </div>

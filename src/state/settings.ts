@@ -14,7 +14,7 @@ export interface OpenAiSettings { baseUrl: string; key: string; model: string }
 export interface CopilotSettings {
   /** Long-lived GitHub token from the device flow. */
   githubToken: string;
-  /** Address of the proxy (worker/copilot-proxy.js); empty talks to GitHub directly. */
+  /** Address of the local proxy (`npm run copilot-proxy`); empty talks to GitHub directly (works from a server, not a browser). */
   proxy: string;
   /** GitHub Enterprise host; empty is github.com. */
   ghe: string;
@@ -30,7 +30,7 @@ interface ProviderStore { provider: Provider; openai: OpenAiSettings; copilot: C
 const DEFAULTS: ProviderStore = {
   provider: "anthropic",
   openai: { baseUrl: "https://openrouter.ai/api/v1", key: "", model: "" },
-  copilot: { githubToken: "", proxy: "", ghe: "", apiBase: "", model: "" },
+  copilot: { githubToken: "", proxy: "http://localhost:8788", ghe: "", apiBase: "", model: "" },
 };
 
 const readProviders = (): ProviderStore => {

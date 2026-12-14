@@ -8,7 +8,7 @@ import { AgentError } from "./answer";
  * UNOFFICIAL: this uses the GitHub CLI's public client id and Copilot's
  * internal token endpoint. GitHub doesn't document either, and may change or
  * block them. Browsers can't call these hosts directly (no CORS), so on the
- * static site every request goes through the proxy in `worker/` (`proxy` below);
+ * static site every request goes through the local proxy (`npm run copilot-proxy`, `proxy` below);
  * with no proxy the requests go straight to GitHub (works from a server).
  */
 export const GITHUB_CLIENT_ID = "Iv1.b507a08c87ecfe98";
@@ -17,7 +17,7 @@ const MARGIN_MS = 60_000;
 
 /** Where to reach GitHub: through the proxy or directly, which GitHub (github.com or an enterprise host), and an optional Copilot API address. */
 export interface CopilotNet {
-  /** Proxy address (worker/copilot-proxy.js); empty talks to GitHub directly. */
+  /** Proxy address (`npm run copilot-proxy`); empty talks to GitHub directly. */
   proxy: string;
   /** GitHub Enterprise host such as example.ghe.com; empty is github.com. */
   ghe: string;
