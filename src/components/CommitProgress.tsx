@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { expectedCommitSecs } from "../state/commitTimes";
 
 /** Steps shown as time passes. The agent reports no real progress, so these are an honest estimate, not a measurement. */
 const PHASES: [number, string][] = [
@@ -9,16 +10,22 @@ const PHASES: [number, string][] = [
   [75, "Taking a bit longer than usual"],
 ];
 
-/** The toast shown while a commit runs: a phase, a bar that slows as it fills (it never claims to be done), and the time spent. */
-export function CommitProgress() {
+/**
+ * The toast shown while a commit runs: a phase, a bar and the time spent. The bar is paced by how long
+ * recent commits took (about 85% by the typical time), never claims to be done on its own, and
+ * jumps to 100% once the commit really finishes.
+ */
+export function CommitProgress({ done = false }: { done?: boolean }) {
   const [secs, setSecs] = useState(0);
+  const [typical] = useState(expectedCommitSecs);
   useEffect(() => {
+    if (done) return;
     const t0 = Date.now();
     const id = setInterval(() => setSecs(Math.floor((Date.now() - t0) / 1000)), 500);
     return () => clearInterval(id);
-  }, []);
-  const phase = [...PHASES].reverse().find(([s]) => secs >= s)![1];
-  const pct = Math.round(92 * (1 - Math.exp(-secs / 40)));
+  }, [done]);
+  const phase = done ? "Done" : [...PHASES].reverse().find(([s]) => secs >= s)![1];
+  const pct = done ? 100 : Math.round(92 * (1 - Math.exp(-secs / (typical / 2.5))));
   const mm = Math.floor(secs / 60);
   const ss = String(secs % 60).padStart(2, "0");
   return (

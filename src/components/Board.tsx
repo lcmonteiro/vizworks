@@ -38,12 +38,17 @@ interface Props {
   designOpacity: number;
 }
 
+const DOT_DELAY_MS = 250;
+
 type Gesture =
   | { kind: "draw"; stroke: Stroke }
   | { kind: "erase"; recorded: boolean; layer: EraserLayer; index: DesignIndex | null }
   | { kind: "pan"; last: Point }
   | { kind: "pinch"; cx: number; cy: number; dist: number }
   | { kind: "move-note"; id: string; last: Point; recorded: boolean };
+
+/** A stroke's drawn width: its own, but never thinner than the theme's minimum. */
+const lineWidth = (w: number) => `max(${w}px, var(--min-stroke, 0px))`;
 
 export function Board(props: Props) {
   const { board, update, checkpoint, tool, camera, setCamera, selectedId, setSelectedId } = props;
@@ -53,6 +58,14 @@ export function Board(props: Props) {
   const [draft, setDraft] = useState<Stroke | null>(null);
   const spaceHeld = useSpaceHeld();
   const longPress = useLongPress(viewport);
+  // A tap with the pencil becomes a dot once the double-click window passes without a second tap.
+  const pendingDot = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const secondTap = useRef(false); // the press now in progress is the second tap of a double-click
+  const cancelDot = () => {
+    if (pendingDot.current) window.clearTimeout(pendingDot.current.timer);
+    pendingDot.current = null;
+  };
+  useEffect(() => cancelDot, []);
   const [focusNoteId, setFocusNoteId] = useState<string | null>(null);
 
   const toWorld = (clientX: number, clientY: number): Point => {
@@ -135,6 +148,11 @@ export function Board(props: Props) {
     if (pointers.current.size === 2) return beginPinch();
     if (pointers.current.size > 2) return;
 
+    // A second tap near a waiting dot is a double-click: no dot.
+    if (pendingDot.current && Math.hypot(e.clientX - pendingDot.current.x, e.clientY - pendingDot.current.y) <= 12) {
+      cancelDot();
+      secondTap.current = true;
+    }
     (document.activeElement as HTMLElement | null)?.blur();
     setSelectedId(null);
     const p = toWorld(e.clientX, e.clientY);
@@ -223,6 +241,8 @@ export function Board(props: Props) {
   const onPointerUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
     longPress.clear();
+    const wasSecondTap = secondTap.current;
+    secondTap.current = false;
     const g = gesture.current;
     if (g?.kind === "pinch") {
       if (pointers.current.size < 2) gesture.current = null;
@@ -234,8 +254,20 @@ export function Board(props: Props) {
     if (g?.kind === "erase") g.index?.close();
     if (g?.kind === "draw") {
       setDraft(null);
-      // A press without movement is not a drawing (it is half of a double-click).
       if (g.stroke.points.length >= 2) update((b) => ({ ...b, strokes: [...b.strokes, g.stroke] }));
+      else if (e.type === "pointerup" && !wasSecondTap) {
+        // A tap without movement may be half of a double-click: draw the dot only if no second tap follows.
+        cancelDot();
+        const dot = g.stroke;
+        pendingDot.current = {
+          x: e.clientX,
+          y: e.clientY,
+          timer: window.setTimeout(() => {
+            pendingDot.current = null;
+            update((b) => ({ ...b, strokes: [...b.strokes, dot] }));
+          }, DOT_DELAY_MS),
+        };
+      }
     }
   };
 
@@ -321,9 +353,9 @@ export function Board(props: Props) {
         ))}
         <svg className="ink" width="1" height="1">
           {board.strokes.map((s) => (
-            <path key={s.id} d={strokePath(s.points)} stroke={s.color} strokeWidth={s.width} />
+            <path key={s.id} d={strokePath(s.points)} style={{ stroke: s.color, strokeWidth: lineWidth(s.width) }} />
           ))}
-          {draft && <path d={strokePath(draft.points)} stroke={draft.color} strokeWidth={draft.width} />}
+          {draft && <path d={strokePath(draft.points)} style={{ stroke: draft.color, strokeWidth: lineWidth(draft.width) }} />}
         </svg>
         {board.notes.map((note) => (
           <NoteCard
