@@ -30,3 +30,11 @@ export const DESIGN_SCHEMA = {
   required: ["svg", "patch", "summary", "answers"],
   additionalProperties: false,
 } as const;
+
+/** The JSON shape of a suggested name and brief. */
+export const NAMING_SCHEMA = {
+  type: "object",
+  properties: { name: { type: "string" }, brief: { type: "string" } },
+  required: ["name", "brief"],
+  additionalProperties: false,
+} as const;
