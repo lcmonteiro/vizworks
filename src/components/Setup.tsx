@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import {
   folderAccess, folderSupported, getApiKey, getOpenAi, getProvider, getVaultMode, loadFolderHandle, pickFolder,
   providerReady, requestFolderAccess, saveFolderHandle, setApiKey, setOpenAi, setProvider, setVaultMode,
-  type Provider, type VaultMode,
+  type OpenAiPreset, type Provider, type VaultMode,
 } from "../state/settings";
+import { copilotDefaultAddress, copilotLoginCommand } from "../agent/providers";
+import { useTheme } from "../theme/themes";
 import { browserVault, folderVault, vault } from "../state/vault";
 
 /** Points the vault at what Setup chose. Returns false when the folder isn't usable yet (needs a click to grant access). */
@@ -23,6 +25,7 @@ export async function isReady(): Promise<boolean> {
 
 /** The page shown before the whiteboard on the static site: which model to use (and its key), and the vault location. */
 export function Setup({ onDone, onCancel }: { onDone: () => void; onCancel?: () => void }) {
+  const [theme, setTheme] = useTheme();
   const [provider, setProv] = useState<Provider>(getProvider());
   const [key, setKey] = useState(getApiKey());
   const [show, setShow] = useState(false);
@@ -55,14 +58,15 @@ export function Setup({ onDone, onCancel }: { onDone: () => void; onCancel?: () 
   };
 
   const keyOk = key.trim().startsWith("sk-ant-");
-  const oaiOk = !!(oai.baseUrl.trim() && oai.key.trim() && oai.model.trim());
+  const oaiOk = !!((oai.preset !== "other" || oai.baseUrl.trim()) && oai.key.trim() && oai.model.trim());
+  const copAddress = copilotDefaultAddress(oai.ghe);
   const sourceOk = provider === "anthropic" ? keyOk : oaiOk;
   const folderOk = mode === "browser" || (!!folder && granted);
   const ready = sourceOk && folderOk;
 
   const open = async () => {
     setApiKey(key.trim());
-    setOpenAi({ baseUrl: oai.baseUrl.trim(), key: oai.key.trim(), model: oai.model.trim(), headers: oai.headers });
+    setOpenAi({ ...oai, baseUrl: oai.baseUrl.trim(), key: oai.key.trim(), model: oai.model.trim(), ghe: oai.ghe.trim(), copilotApi: oai.copilotApi.trim() });
     setProvider(provider);
     setVaultMode(mode);
     if (!providerReady()) return setError("Something is missing above.");
@@ -77,6 +81,7 @@ export function Setup({ onDone, onCancel }: { onDone: () => void; onCancel?: () 
   return (
     <main className="setup">
       <div className="card">
+        <button type="button" className={`eink${theme === "eink" ? " on" : ""}`} aria-pressed={theme === "eink"} title="E-ink theme: flat colors and high contrast, for color e-ink screens" onClick={() => setTheme(theme === "eink" ? "light" : "eink")}>E-ink</button>
         <div className="head">
           <h1>Set up Vizworks</h1>
           <p>Two quick choices, then you're drawing. Everything stays in this browser.</p>
@@ -105,14 +110,36 @@ export function Setup({ onDone, onCancel }: { onDone: () => void; onCancel?: () 
 
           {provider === "openai" && (
             <>
-              <div className="input"><input value={oai.baseUrl} spellCheck={false} placeholder="Base URL, e.g. https://openrouter.ai/api/v1" aria-label="Base URL" onChange={(e) => setOai({ ...oai, baseUrl: e.target.value })} /></div>
-              <div className="input">
-                <input type={show ? "text" : "password"} value={oai.key} autoComplete="off" spellCheck={false} placeholder="API key" aria-label="API key" onChange={(e) => setOai({ ...oai, key: e.target.value })} />
-                <button type="button" className="ghost" onClick={() => setShow((s) => !s)}>{show ? "Hide" : "Show"}</button>
+              <div className="chips">
+                {(["openrouter", "copilot", "other"] as OpenAiPreset[]).map((p) => (
+                  <button key={p} type="button" className={`chip${oai.preset === p ? " on" : ""}`} onClick={() => setOai({ ...oai, preset: p })}>
+                    {p === "openrouter" ? "OpenRouter" : p === "copilot" ? "Copilot" : "Other"}
+                  </button>
+                ))}
               </div>
-              <div className="input"><input value={oai.model} spellCheck={false} placeholder="Model, e.g. anthropic/claude-sonnet-4.5" aria-label="Model" onChange={(e) => setOai({ ...oai, model: e.target.value })} /></div>
-              <div className="input"><textarea value={oai.headers} rows={2} spellCheck={false} placeholder={"Extra headers, optional: one Name: value per line"} aria-label="Extra headers" onChange={(e) => setOai({ ...oai, headers: e.target.value })} /></div>
-              <p className="help">Works with OpenRouter, OpenAI and other services that speak the OpenAI chat API. The model must accept images. The service has to allow requests from a web page; OpenRouter does, some others don't.</p>
+              {oai.preset === "other" && (
+                <div className="input"><input value={oai.baseUrl} spellCheck={false} placeholder="Base URL, e.g. https://api.openai.com/v1" aria-label="Base URL" onChange={(e) => setOai({ ...oai, baseUrl: e.target.value })} /></div>
+              )}
+              <div className="input">
+                <input type={show ? "text" : "password"} value={oai.key} autoComplete="off" spellCheck={false} placeholder={oai.preset === "copilot" ? "Copilot token" : "API key"} aria-label={oai.preset === "copilot" ? "Copilot token" : "API key"} onChange={(e) => setOai({ ...oai, key: e.target.value })} />
+                <button type="button" className="ghost" onClick={() => setShow((v) => !v)}>{show ? "Hide" : "Show"}</button>
+              </div>
+              {oai.preset === "copilot" && (
+                <>
+                  <div className="input"><input value={oai.ghe} spellCheck={false} placeholder="GitHub Enterprise host, optional (e.g. acme.ghe.com)" aria-label="GitHub Enterprise host" onChange={(e) => setOai({ ...oai, ghe: e.target.value })} /></div>
+                  <div className="input"><input value={oai.copilotApi} spellCheck={false} placeholder={`Copilot address: ${copAddress ?? "printed by the login command"}`} aria-label="Copilot address" onChange={(e) => setOai({ ...oai, copilotApi: e.target.value })} /></div>
+                  <p className="help">Get the token and the exact address by running <code>{copilotLoginCommand(oai.ghe)}</code> in the repo.</p>
+                </>
+              )}
+              <div className="input"><input value={oai.model} spellCheck={false} placeholder={oai.preset === "copilot" ? "Model, e.g. gpt-4o" : "Model, e.g. anthropic/claude-sonnet-4.5"} aria-label="Model" onChange={(e) => setOai({ ...oai, model: e.target.value })} /></div>
+              {oai.preset === "other" && (
+                <div className="input"><textarea value={oai.headers} rows={2} spellCheck={false} placeholder="Extra headers, optional: one Name: value per line" aria-label="Extra headers" onChange={(e) => setOai({ ...oai, headers: e.target.value })} /></div>
+              )}
+              <p className="help">
+                {oai.preset === "openrouter" && <>Get a key at <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">openrouter.ai/keys</a>. The model must accept images.</>}
+                {oai.preset === "copilot" && <><b>Experimental.</b> The token lasts about 30 minutes, then run the command again. A web page is probably blocked from calling Copilot, so this likely needs the Node server.</>}
+                {oai.preset === "other" && <>Any service that speaks the OpenAI chat API. The model must accept images, and the service must allow requests from a web page.</>}
+              </p>
             </>
           )}
         </div>
@@ -124,7 +151,7 @@ export function Setup({ onDone, onCancel }: { onDone: () => void; onCancel?: () 
               <b>This browser</b><span>Simple. Gone if you clear site data.</span>
             </button>
             <button type="button" className={`choice${mode === "folder" ? " on" : ""}${folderSupported ? "" : " off"}`} disabled={!folderSupported} onClick={() => setMode("folder")}>
-              <b>A folder</b><span>{folderSupported ? "One file per board, easy to back up." : "Needs Chrome, Edge or Opera on desktop."}</span>
+              <b>Local folder</b><span>{folderSupported ? "One file per board, easy to back up." : "Needs Chrome, Edge or Opera on desktop."}</span>
             </button>
           </div>
           {mode === "folder" && folderSupported && (

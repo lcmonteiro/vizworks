@@ -5,6 +5,7 @@
 //   npm run copilot-login -- --ghe-host example.ghe.com
 //   npm run copilot-login -- --models          # also list the models your account can use
 //   npm run copilot-login -- --json            # print JSON only (for scripts)
+//   curl -fsSL https://raw.githubusercontent.com/lcmonteiro/vizworks/main/scripts/copilot-login.mjs | node --input-type=module - --models   # no clone needed
 //   npm run copilot-login -- --new             # ignore the saved sign-in and log in again
 //
 // UNOFFICIAL: it uses the GitHub CLI's public client id and Copilot's internal token endpoint,
@@ -118,7 +119,10 @@ export async function main(argv, io = {}) {
   out(`Base URL:  ${base}\nAPI key:   ${session.token}\nExpires:   ${expires.toLocaleString()} (in about ${mins} min). Run this again for a fresh key.\n\nExtra headers (paste into Setup):\n${Object.entries(EDITOR_HEADERS).map(([k, v]) => `${k}: ${v}`).join("\n")}\n${models ? `\nModels: ${models.join(", ") || "(none listed)"}\n` : "\nModel: pick one with --models (for example gpt-4o).\n"}`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// Run when started as a script, or piped to node (`curl ... | node --input-type=module -`, where
+// argv[1] is "-" or missing); stay quiet when imported (tests).
+const entry = process.argv[1];
+if (!entry || entry === "-" || entry === fileURLToPath(import.meta.url)) {
   main(process.argv.slice(2)).catch((e) => {
     console.error(`Error: ${e.message}`);
     process.exit(1);

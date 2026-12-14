@@ -10,18 +10,27 @@ const STORE = "handles";
 
 export type Provider = "anthropic" | "openai";
 
+/** Which OpenAI-compatible service: the base URL (and for Copilot, the headers) are filled in for the first two. */
+export type OpenAiPreset = "openrouter" | "copilot" | "other";
+
 export interface OpenAiSettings {
+  preset: OpenAiPreset;
+  /** Only used by "other". */
   baseUrl: string;
   key: string;
   model: string;
-  /** Extra request headers, one `Name: value` per line (some services need them). */
+  /** Only used by "other": extra request headers, one `Name: value` per line. */
   headers: string;
+  /** Copilot only: a GitHub Enterprise host such as acme.ghe.com; empty is github.com. */
+  ghe: string;
+  /** Copilot only: the API address, when it isn't the default for the host above. */
+  copilotApi: string;
 }
 const KEY_PROVIDER = "vizworks.provider.v1";
 interface ProviderStore { provider: Provider; openai: OpenAiSettings }
 const DEFAULTS: ProviderStore = {
   provider: "anthropic",
-  openai: { baseUrl: "https://openrouter.ai/api/v1", key: "", model: "", headers: "" },
+  openai: { preset: "openrouter", baseUrl: "", key: "", model: "", headers: "", ghe: "", copilotApi: "" },
 };
 
 const readProviders = (): ProviderStore => {
@@ -42,7 +51,7 @@ export const setOpenAi = (o: OpenAiSettings) => writeProviders({ openai: o });
 /** True when the chosen provider has everything it needs. */
 export const providerReady = (): boolean => {
   const r = readProviders();
-  if (r.provider === "openai") return !!(r.openai.baseUrl.trim() && r.openai.key.trim() && r.openai.model.trim());
+  if (r.provider === "openai") return !!((r.openai.preset !== "other" || r.openai.baseUrl.trim()) && r.openai.key.trim() && r.openai.model.trim());
   return !!getApiKey();
 };
 
