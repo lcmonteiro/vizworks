@@ -4,14 +4,14 @@ import { AgentError, toDesign, toNaming } from "./answer";
 
 /**
  * The same two calls as `anthropicCalls`, for any OpenAI-compatible chat API
- * (OpenRouter, OpenAI, a local server, GitHub Copilot). Many of those have no
+ * (OpenRouter, OpenAI, a local server). Many of those have no
  * structured output, so the JSON shape is asked for in the prompt and read
  * back leniently. Used by the Node server and the static site.
  */
 export interface OpenAiConfig {
   /** Up to and including the version, e.g. https://openrouter.ai/api/v1 */
   baseUrl: string;
-  /** The key to send now; a function lets a provider (Copilot) refresh it first. */
+  /** The key to send now; a function lets a caller refresh it first. */
   key: string | (() => Promise<string>);
   model: string;
   /** Extra headers some providers need. */

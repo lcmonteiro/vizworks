@@ -1,7 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { getApiKey, getCopilot, getOpenAi, getProvider, setCopilot } from "../state/settings";
+import { getApiKey, getOpenAi, getProvider } from "../state/settings";
 import { askDesign, askNaming, DEFAULT_MODEL } from "./anthropicCalls";
-import { copilotConfig } from "./copilot";
 import type { DesignAgent } from "./DesignAgent";
 import { askDesignOpenAi, askNamingOpenAi, type OpenAiConfig } from "./openaiCalls";
 
@@ -12,16 +11,15 @@ const anthropic = () => {
   return new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
 };
 
-/** The OpenAI-compatible settings of the chosen provider (OpenRouter and the like, or Copilot). */
+/** Lines of `Name: value` as headers. */
+const parseHeaders = (text: string): Record<string, string> =>
+  Object.fromEntries(text.split("\n").map((l) => l.split(/:(.*)/s)).filter((p) => p[0].trim() && p[1]?.trim()).map((p) => [p[0].trim(), p[1].trim()]));
+
+/** The OpenAI-compatible settings (OpenRouter and the like). */
 const openAi = (): OpenAiConfig => {
-  if (getProvider() === "copilot") {
-    const c = getCopilot();
-    if (!c.githubToken) throw new Error("Not signed in with GitHub. Open Setup.");
-    return copilotConfig({ net: { proxy: c.proxy, ghe: c.ghe, apiBase: c.apiBase }, githubToken: c.githubToken, model: c.model, cached: c.session, onSession: (session) => setCopilot({ ...getCopilot(), session }) });
-  }
   const o = getOpenAi();
   if (!o.baseUrl.trim() || !o.key.trim() || !o.model.trim()) throw new Error("The provider isn't set up yet. Open Setup.");
-  return { baseUrl: o.baseUrl.trim(), key: o.key.trim(), model: o.model.trim() };
+  return { baseUrl: o.baseUrl.trim(), key: o.key.trim(), model: o.model.trim(), headers: parseHeaders(o.headers ?? "") };
 };
 
 const explain = (e: unknown): Error => {

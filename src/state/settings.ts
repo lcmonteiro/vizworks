@@ -8,35 +8,26 @@ const KEY_VAULT = "vizworks.vaultmode.v1";
 const DB = "vizworks.settings";
 const STORE = "handles";
 
-export type Provider = "anthropic" | "openai" | "copilot";
+export type Provider = "anthropic" | "openai";
 
-export interface OpenAiSettings { baseUrl: string; key: string; model: string }
-export interface CopilotSettings {
-  /** Long-lived GitHub token from the device flow. */
-  githubToken: string;
-  /** Address of the local proxy (`npm run copilot-proxy`); empty talks to GitHub directly (works from a server, not a browser). */
-  proxy: string;
-  /** GitHub Enterprise host; empty is github.com. */
-  ghe: string;
-  /** Copilot API address override; empty uses the one GitHub reports (api.githubcopilot.com by default). */
-  apiBase: string;
+export interface OpenAiSettings {
+  baseUrl: string;
+  key: string;
   model: string;
-  /** The last Copilot session token, so a reload doesn't need a new one. */
-  session?: { token: string; expiresAt: number; apiBase: string };
+  /** Extra request headers, one `Name: value` per line (some services need them). */
+  headers: string;
 }
-
 const KEY_PROVIDER = "vizworks.provider.v1";
-interface ProviderStore { provider: Provider; openai: OpenAiSettings; copilot: CopilotSettings }
+interface ProviderStore { provider: Provider; openai: OpenAiSettings }
 const DEFAULTS: ProviderStore = {
   provider: "anthropic",
-  openai: { baseUrl: "https://openrouter.ai/api/v1", key: "", model: "" },
-  copilot: { githubToken: "", proxy: "http://localhost:8788", ghe: "", apiBase: "", model: "" },
+  openai: { baseUrl: "https://openrouter.ai/api/v1", key: "", model: "", headers: "" },
 };
 
 const readProviders = (): ProviderStore => {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY_PROVIDER) ?? "{}") as Partial<ProviderStore>;
-    return { provider: raw.provider ?? DEFAULTS.provider, openai: { ...DEFAULTS.openai, ...raw.openai }, copilot: { ...DEFAULTS.copilot, ...raw.copilot } };
+    return { provider: raw.provider ?? DEFAULTS.provider, openai: { ...DEFAULTS.openai, ...raw.openai } };
   } catch {
     return DEFAULTS;
   }
@@ -47,14 +38,11 @@ export const getProvider = () => readProviders().provider;
 export const setProvider = (p: Provider) => writeProviders({ provider: p });
 export const getOpenAi = () => readProviders().openai;
 export const setOpenAi = (o: OpenAiSettings) => writeProviders({ openai: o });
-export const getCopilot = () => readProviders().copilot;
-export const setCopilot = (c: CopilotSettings) => writeProviders({ copilot: c });
 
 /** True when the chosen provider has everything it needs. */
 export const providerReady = (): boolean => {
   const r = readProviders();
   if (r.provider === "openai") return !!(r.openai.baseUrl.trim() && r.openai.key.trim() && r.openai.model.trim());
-  if (r.provider === "copilot") return !!(r.copilot.githubToken && r.copilot.model.trim());
   return !!getApiKey();
 };
 
