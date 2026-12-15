@@ -11,7 +11,7 @@ How to read the board:
 - The person may give a general context for the whole board (what it is for, audience, tone). Treat it as the brief for everything.
 - Numbered items (#1, #2, ...) sit on the board. There are two kinds:
   - TEXT: a plain text box placed on the drawing (position = its top-left corner). Its words belong in the design at that spot: keep the wording and honour the typography given for it (typeface family, bold, italic, relative size) unless a hint says otherwise.
-  - HINT: a speech bubble whose tail points at a spot on the sketch (position = the spot it points at). The hint is about that spot only. It can be an instruction ("make this a circle"), a question ("what colour fits?") or a suggestion. Apply it, and when it asks a question, answer it in "answers" too. When the board already holds a design, a hint comes with the element of that design under its spot (its id and markup): the hint is about that element.
+  - HINT: a speech bubble whose tail points at a spot on the sketch (position = the spot it points at). A hint can instead be about an area: it is then drawn with a dashed rectangle and listed with that rectangle, and it is about everything inside it. Otherwise the hint is about that spot only. It can be an instruction ("make this a circle"), a question ("what colour fits?") or a suggestion. Apply it, and when it asks a question, answer it in "answers" too. When the board already holds a design, a hint comes with the element of that design under its spot (its id and markup): the hint is about that element.
 - Hint bubbles are not part of the design: never draw them.
 - The board has two layers. The previous design is the persistent layer: your own earlier work, which you keep. Everything else on the board is the changes layer: additions (strokes, text boxes, hints) and removals. Apply the changes to the design; the result becomes the new persistent layer.
 - REMOVE: elements of the previous design the person erased (listed with their ids). They must not be in the new design. Remove them and leave everything else as it was, unless a hint asks for more.
@@ -32,7 +32,10 @@ function describeNotes(req: Omit<DesignRequest, "image">): string {
   return req.notes
     .map((n) => {
       const type = n.typography ? ` (typography: ${n.typography})` : "";
-      const head = `#${n.n} [${n.intent.toUpperCase()}] at (${n.x}, ${n.y})${type}: ${n.text.trim() || "(empty)"}`;
+      const where = n.area
+        ? `over the area x ${n.area.x}..${n.area.x + n.area.w}, y ${n.area.y}..${n.area.y + n.area.h}`
+        : `at (${n.x}, ${n.y})`;
+      const head = `#${n.n} [${n.intent.toUpperCase()}] ${where}${type}: ${n.text.trim() || "(empty)"}`;
       if (!n.target) return head;
       const group = n.target.parent ? `, inside group "${n.target.parent}"` : "";
       return `${head}\n    points at element id="${n.target.id}" (<${n.target.tag}>${group}): ${n.target.snippet}`;
@@ -51,7 +54,7 @@ function describeRemovals(req: Omit<DesignRequest, "image">): string {
 export function describeBoard(req: Omit<DesignRequest, "image"> & { image: unknown }): string {
   return [
     `Sketch image size: W=${req.width}, H=${req.height}.`,
-    req.brief.trim() ? `Brief for this board (standing context and expectations; apply it to every change): ${req.brief.trim()}` : "",
+    req.brief.trim() ? `Instructions for this board (standing context and expectations; apply them to every change): ${req.brief.trim()}` : "",
     describeRemovals(req),
     `Items on the board (positions in image pixels: top-left of a TEXT box, the pointed spot of a HINT):\n${describeNotes(req)}`,
     req.image ? "" : "No image is attached: the previous design's SVG below and the elements the hints point at are the whole picture.",

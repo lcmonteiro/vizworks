@@ -7,12 +7,22 @@ import type { DesignAgent } from "./DesignAgent";
  * Run one round with the agent: ask, apply the answer to the board's design,
  * and fall back to asking for the whole SVG once if the edits do not fit.
  */
+/** The board's two instruction boxes as the one standing brief the prompt reads. */
+export function joinInstructions(about: string, style?: string): string {
+  return [
+    about.trim() && `What the board is about: ${about.trim()}`,
+    style?.trim() && `Transformation style (how far to go when changing it, and how loosely to read the sketch): ${style.trim()}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 export async function produceDesign(
   agent: DesignAgent,
   board: Board,
   snap: Snapshot,
 ): Promise<{ svg: string; data: DesignResponse }> {
-  const request = { ...snap.request, brief: board.context };
+  const request = { ...snap.request, brief: joinInstructions(board.context, board.style) };
   // Edits apply to the previous design; a whole SVG just gets cleaned up.
   const resolve = (r: DesignResponse) =>
     r.patch.length > 0 && !r.svg && board.design ? applyPatch(board.design.svg, r.patch) : normalizeSvg(r.svg);

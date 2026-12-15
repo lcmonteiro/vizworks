@@ -52,7 +52,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .note-del { font-size: 14px; line-height: 1; padding: 1px 6px 3px; }
 .note textarea {
   display: block; width: 100%; border: 0; resize: none; outline: none;
-  background: transparent; padding: 8px 10px; font: 14px/18px system-ui, sans-serif;
+  background: transparent; color: var(--text); padding: 8px 10px; font: 14px/18px system-ui, sans-serif;
   overflow: hidden; user-select: text;
 }
 .note-answer {
@@ -246,6 +246,10 @@ button:disabled { opacity: 0.4; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .press-ring { animation: none; opacity: 0.6; } }
 
 /* Hint bubble: sits above the spot it points at; the tail ends on the pin. */
+.hint-area {
+  position: absolute; border: 2px dashed var(--hint); background: color-mix(in srgb, var(--hint) 10%, transparent);
+  pointer-events: none;
+}
 .pin {
   position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
   background: var(--hint); box-shadow: 0 0 0 2px var(--surface); pointer-events: none;
@@ -344,15 +348,11 @@ button:disabled { opacity: 0.4; cursor: default; }
 .note.text-box.locked .drag-edge, .note.text-box.locked .text-bar { display: none; }
 .note.text-box.locked textarea { cursor: inherit; caret-color: transparent; }
 
-.board-panel .field-head { display: flex; align-items: center; justify-content: space-between; min-height: 22px; }
-.board-panel .gen { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 500; padding: 3px 8px; border-radius: 999px; }
-.board-panel .gen:hover:not(:disabled) { background: var(--field-hover); color: var(--text); }
-.board-panel .gen:disabled { opacity: 0.55; }
 
 .board-panel .head-actions { display: flex; align-items: center; gap: 6px; }
-.board-panel .panel-head .eink-toggle { height: 22px; padding: 0 9px !important; border: 1px solid var(--line-strong) !important; border-radius: 999px; background: transparent; font-size: 11px; line-height: 1; font-weight: 500; }
-.board-panel .panel-head .eink-toggle:hover:not(:disabled) { background: var(--field-hover); }
-.board-panel .panel-head .eink-toggle.on { background: var(--solid); color: var(--on-solid); border-color: var(--solid) !important; }
+.board-panel .eink-toggle { height: 22px; padding: 0 9px !important; border: 1px solid var(--line-strong) !important; border-radius: 999px; background: transparent; font-size: 11px; line-height: 1; font-weight: 500; }
+.board-panel .eink-toggle:hover:not(:disabled) { background: var(--field-hover); }
+.board-panel .eink-toggle.on { background: var(--solid); color: var(--on-solid); border-color: var(--solid) !important; }
 
 /* Setup page (static site) */
 .setup{height:100%;overflow-y:auto;display:flex;padding:24px}
@@ -400,3 +400,32 @@ button:disabled { opacity: 0.4; cursor: default; }
 @media(max-width:480px){.setup .choices{grid-template-columns:1fr}.setup .card{padding:24px}}
 
 .board-panel button.link { border: 0; background: transparent; padding: 0; margin-left: 6px; color: var(--muted); text-decoration: underline; font-size: 11.5px; }
+
+/* Board panel rhythm: blocks 14px apart; inside a block, a 16px head row (label left, small buttons right) sits 6px above its box. */
+.board-panel section { gap: 14px; }
+.board-panel .block { display: flex; flex-direction: column; gap: 6px; }
+.board-panel .block-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 16px; font-size: 12px; font-weight: 500; letter-spacing: 0.01em; color: var(--muted-2); }
+.board-panel .block-head.chips { justify-content: flex-end; flex-wrap: nowrap; overflow-x: auto; }
+.board-panel .block textarea, .board-panel .block input { font-size: 14px; }
+.board-panel .block input.name-input { font-size: 14px; font-weight: 600; }
+.board-panel textarea.one-line { field-sizing: content; min-height: 0; max-height: 40vh; }
+/* The small pill buttons (Generate, suggestions): one size, one style. */
+.board-panel .pill { box-sizing: border-box; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 3px; width: 64px; height: 14px; padding: 0; margin: 0; white-space: nowrap; border: 1px solid var(--field-border, var(--shadow-line)); border-radius: 999px; background: transparent; color: var(--muted); font-size: 9px; font-weight: 500; line-height: 1; }
+.board-panel .pill svg { width: 8px; height: 8px; }
+.board-panel .pill:hover:not(:disabled), .board-panel .pill.on { background: var(--field-hover); color: var(--text); }
+.board-panel .pill:disabled { opacity: 0.55; }
+/* No scroll bars anywhere: things still scroll, the bars are just not drawn. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+/* Save and New live in the header, right after the title. */
+.board-panel .head-main { gap: 8px; }
+.board-panel .head-main h2 { margin: 0 4px 0 0; }
+.board-panel .eink-toggle.primary-head { background: var(--solid); color: var(--on-solid); border-color: var(--solid) !important; font-weight: 600; }
+.board-panel .eink-toggle.primary-head:hover:not(:disabled) { background: var(--solid-hover); }
+.board-panel .modes-row { display: flex; gap: 6px; align-items: center; }
+/* Board panel header: title, Save, New and × share one 24px row, centered, with equal 6px gaps. */
+.board-panel .panel-head { align-items: center; min-height: 24px; }
+.board-panel .panel-head h2 { margin: 0; line-height: 24px; }
+.board-panel .panel-head .head-actions { gap: 6px; }
+.board-panel .eink-toggle { box-sizing: border-box; height: 24px; display: inline-flex; align-items: center; justify-content: center; margin: 0; }
+.board-panel .panel-head .head-actions > button:last-child { box-sizing: border-box; width: 24px; height: 24px; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; line-height: 1; margin: 0; }

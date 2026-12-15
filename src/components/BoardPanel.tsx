@@ -31,6 +31,13 @@ const RECENT = 5;
 
 const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
+/** Ready-made answers for the transformation style box: how far Claude may go from the sketch. */
+const STYLE_SUGGESTIONS = [
+  { label: "Faithful", text: "Stay close to my sketch: keep the layout, shapes and wording as drawn, and only clean them up." },
+  { label: "Polished", text: "Keep my layout, but polish it: align, balance spacing, and choose good type and colors." },
+  { label: "Reimagine", text: "Treat my sketch as a rough idea: feel free to restructure and redesign it for the best result." },
+];
+
 /** The board panel, docked on the left like the change log: this sheet (name, brief, save) and the vault (search, open, new, delete). */
 export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agent, onApply, theme, onTheme, onClose, onOpenSetup }: Props) {
   const [query, setQuery] = useState("");
@@ -63,7 +70,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
   const genButton = (field: "name" | "brief") => (
     <button
       type="button"
-      className="gen"
+      className="pill"
       disabled={writing !== null}
       title={`Let Claude suggest the ${field === "name" ? "name" : "brief"} from the board as it is now (Ctrl+Z undoes)`}
       onClick={() => generate(field)}
@@ -96,50 +103,70 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
       <div className="panel-head">
         <h2>Board</h2>
         <div className="head-actions">
+          <button className="eink-toggle primary-head" onClick={save}>Save</button>
           <button
-            className={`eink-toggle${theme === "eink" ? " on" : ""}`}
-            aria-pressed={theme === "eink"}
-            title="E-ink theme: flat colors and high contrast, for color e-ink screens"
-            onClick={() => onTheme(theme === "eink" ? "light" : "eink")}
+            className="eink-toggle"
+            title="Start an empty board (Ctrl+Z brings the old one back)"
+            onClick={() => {
+              onReplace(emptyBoard);
+              setNote("");
+            }}
           >
-            E-ink
+            New
           </button>
           <button title="Close panel" onClick={onClose}>×</button>
         </div>
       </div>
 
       <section>
-        <label className="field">
-          <span className="field-head">Name{genButton("name")}</span>
+        <div className="block">
+          <div className="block-head">
+            <span>Name</span>
+            {genButton("name")}
+          </div>
           <input
             className="name-input"
+            aria-label="Name"
             value={board.name ?? ""}
             placeholder="Untitled board"
             onChange={(e) => onEdit({ name: e.target.value })}
           />
-        </label>
-        <label className="field">
-          <span className="field-head" title="Standing instructions: sent to Claude with every commit">Brief{genButton("brief")}</span>
+        </div>
+        <div className="block">
+          <div className="block-head" title="Sent to Claude with every commit">
+            <span>Instructions</span>
+            {genButton("brief")}
+          </div>
           <textarea
-            rows={5}
+            aria-label="What the board is about"
+            className="one-line"
+            rows={1}
             value={board.context}
-            placeholder="What is this board for, who is it for, what tone, and what should a good result do? Claude reads this with every commit."
+            placeholder="What is this board for, who is it for, what tone? Claude reads this with every commit."
             onChange={(e) => onEdit({ context: e.target.value })}
           />
-        </label>
-        <div className="field">
-          <div className="row-buttons">
-            <button className="primary" onClick={save}>Save</button>
-            <button
-              title="Start an empty board (Ctrl+Z brings the old one back)"
-              onClick={() => {
-                onReplace(emptyBoard);
-                setNote("");
-              }}
-            >
-              New
-            </button>
+        </div>
+        <div className="block">
+          <div className="block-head chips" role="group" aria-label="Suggested transformation styles">
+            {STYLE_SUGGESTIONS.map((s) => (
+              <button
+                key={s.label}
+                type="button"
+                className={`pill${(board.style ?? "").trim() === s.text ? " on" : ""}`}
+                title={s.text}
+                onClick={() => onEdit({ style: s.text })}
+              >
+                {s.label}
+              </button>
+            ))}
           </div>
+          <textarea
+            aria-label="Transformation style"
+            rows={2}
+            value={board.style ?? ""}
+            placeholder="How far to go: keep my sketch close, or reinterpret it freely? Polish only, or redesign?"
+            onChange={(e) => onEdit({ style: e.target.value })}
+          />
         </div>
         {(note || saved) && <p className="muted">{note || `Last saved ${when(saved!.savedAt)}`}</p>}
       </section>
@@ -188,6 +215,20 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
               </ul>
             )}
           </div>
+      </section>
+
+      <section className="modes">
+        <h3>Modes</h3>
+        <div className="modes-row">
+            <button
+              className={`eink-toggle${theme === "eink" ? " on" : ""}`}
+              aria-pressed={theme === "eink"}
+              title="E-ink theme: flat colors and high contrast, for color e-ink screens"
+              onClick={() => onTheme(theme === "eink" ? "light" : "eink")}
+            >
+              E-ink
+            </button>
+        </div>
       </section>
 
       <p className="muted vault-where">

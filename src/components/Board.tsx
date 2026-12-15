@@ -39,13 +39,16 @@ interface Props {
 }
 
 const DOT_DELAY_MS = 250;
+const TAP_SLOP = 8; // screen px a tap may wander and still count as a tap
 
 type Gesture =
   | { kind: "draw"; stroke: Stroke }
   | { kind: "erase"; recorded: boolean; layer: EraserLayer; index: DesignIndex | null }
   | { kind: "pan"; last: Point }
   | { kind: "pinch"; cx: number; cy: number; dist: number }
-  | { kind: "move-note"; id: string; last: Point; recorded: boolean };
+  | { kind: "move-note"; id: string; last: Point; recorded: boolean }
+  | { kind: "area"; id: string; origin: Point }
+  | { kind: "tap-text"; world: Point; screen: Point };
 
 /** A stroke's drawn width: its own, but never thinner than the theme's minimum. */
 const lineWidth = (w: number) => `max(${w}px, var(--min-stroke, 0px))`;
@@ -59,6 +62,8 @@ export function Board(props: Props) {
   const spaceHeld = useSpaceHeld();
   const longPress = useLongPress(viewport);
   // A tap with the pencil becomes a dot once the double-click window passes without a second tap.
+  /** A box made by a long press takes the keyboard when the finger lifts, so touch keyboards open. */
+  const focusOnRelease = useRef<string | null>(null);
   const pendingDot = useRef<{ timer: number; x: number; y: number } | null>(null);
   const secondTap = useRef(false); // the press now in progress is the second tap of a double-click
   const cancelDot = () => {
@@ -73,9 +78,9 @@ export function Board(props: Props) {
     return [(clientX - r.left) / camera.zoom + camera.x, (clientY - r.top) / camera.zoom + camera.y];
   };
 
-  useWheelCamera(viewport, setCamera);
-
+  // Zoom and pan belong to navigation mode (the eye tool, or Space held).
   const panning = tool === "pan" || spaceHeld;
+  useWheelCamera(viewport, setCamera, panning);
 
   // Text is only selected and edited with the text tool.
   useEffect(() => {
@@ -84,18 +89,17 @@ export function Board(props: Props) {
   }, [tool]);
 
   /** Eye mode: hold still for a moment and a hint bubble for the agent appears, pointing there. */
-  const startPress = (e: React.PointerEvent, world: Point, kind: "hint" | "text" = "hint") => {
+  const startPress = (e: React.PointerEvent, world: Point) => {
     longPress.start(e, () => {
       if (gesture.current?.kind === "erase") gesture.current.index?.close();
       gesture.current = null; // drop the stroke or erase that began with this press
       setDraft(null);
-      const note: Note =
-        kind === "text"
-          ? { id: uid(), x: world[0], y: world[1], text: "", intent: "text", centered: true, style: props.textStyle }
-          : { id: uid(), x: world[0], y: world[1], text: "", intent: "hint" };
+      const note: Note = { id: uid(), x: world[0], y: world[1], text: "", intent: "hint" };
       update((b) => ({ ...b, notes: [...b.notes, note] }));
       setSelectedId(note.id);
-      setFocusNoteId(note.id);
+      focusOnRelease.current = note.id;
+      // Keep the finger down and drag: the hint becomes about the rectangle to where it lifts.
+      gesture.current = { kind: "area", id: note.id, origin: world };
     });
   };
 
@@ -145,7 +149,7 @@ export function Board(props: Props) {
     e.preventDefault();
     viewport.current!.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pointers.current.size === 2) return beginPinch();
+    if (pointers.current.size === 2) return panning ? beginPinch() : undefined; // pinch-zoom only in navigation mode
     if (pointers.current.size > 2) return;
 
     // A second tap near a waiting dot is a double-click: no dot.
@@ -157,7 +161,7 @@ export function Board(props: Props) {
     setSelectedId(null);
     const p = toWorld(e.clientX, e.clientY);
 
-    if (panning || e.button === 1) {
+    if (panning) {
       gesture.current = { kind: "pan", last: [e.clientX, e.clientY] };
       if (e.button !== 1) startPress(e, p);
       return;
@@ -179,8 +183,8 @@ export function Board(props: Props) {
         eraseAt(p);
         break;
       case "text":
-        // Text is placed with a long press, so a tap or a drag never leaves stray boxes.
-        startPress(e, p, "text");
+        // A tap places a text box; dragging away from the spot cancels it, so no stray boxes.
+        gesture.current = { kind: "tap-text", world: p, screen: [e.clientX, e.clientY] };
         break;
     }
   };
@@ -215,6 +219,10 @@ export function Board(props: Props) {
       setCamera((c) => ({ ...c, x: c.x - dx / c.zoom, y: c.y - dy / c.zoom }));
       return;
     }
+    if (g.kind === "tap-text") {
+      if (Math.hypot(e.clientX - g.screen[0], e.clientY - g.screen[1]) > TAP_SLOP) gesture.current = null;
+      return;
+    }
     const p = toWorld(e.clientX, e.clientY);
     if (g.kind === "draw") {
       const last = g.stroke.points[g.stroke.points.length - 1];
@@ -223,6 +231,21 @@ export function Board(props: Props) {
       setDraft(g.stroke);
     } else if (g.kind === "erase") {
       eraseAt(p);
+    } else if (g.kind === "area") {
+      const [ox, oy] = g.origin;
+      const big = Math.hypot(p[0] - ox, p[1] - oy) > 8 / camera.zoom;
+      const area = big ? { x: Math.min(ox, p[0]), y: Math.min(oy, p[1]), w: Math.abs(p[0] - ox), h: Math.abs(p[1] - oy) } : undefined;
+      update(
+        (b) => ({
+          ...b,
+          notes: b.notes.map((n) => {
+            if (n.id !== g.id) return n;
+            const { area: _old, ...rest } = n;
+            return area ? { ...rest, area, x: area.x + area.w / 2, y: area.y } : { ...rest, x: ox, y: oy };
+          }),
+        }),
+        false,
+      );
     } else {
       const dx = p[0] - g.last[0];
       const dy = p[1] - g.last[1];
@@ -232,7 +255,7 @@ export function Board(props: Props) {
         g.recorded = true;
       }
       update(
-        (b) => ({ ...b, notes: b.notes.map((n) => (n.id === g.id ? { ...n, x: n.x + dx, y: n.y + dy } : n)) }),
+        (b) => ({ ...b, notes: b.notes.map((n) => (n.id === g.id ? { ...n, x: n.x + dx, y: n.y + dy, ...(n.area ? { area: { ...n.area, x: n.area.x + dx, y: n.area.y + dy } } : {}) } : n)) }),
         false,
       );
     }
@@ -241,6 +264,11 @@ export function Board(props: Props) {
   const onPointerUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
     longPress.clear();
+    if (focusOnRelease.current) {
+      const id = focusOnRelease.current;
+      focusOnRelease.current = null;
+      viewport.current?.querySelector<HTMLTextAreaElement>(`textarea[data-note-id="${id}"]`)?.focus();
+    }
     const wasSecondTap = secondTap.current;
     secondTap.current = false;
     const g = gesture.current;
@@ -249,6 +277,12 @@ export function Board(props: Props) {
       return;
     }
     gesture.current = null;
+    if (g?.kind === "tap-text" && e.type === "pointerup") {
+      const note: Note = { id: uid(), x: g.world[0], y: g.world[1], text: "", intent: "text", centered: true, style: props.textStyle };
+      update((b) => ({ ...b, notes: [...b.notes, note] }));
+      setSelectedId(note.id);
+      setFocusNoteId(note.id);
+    }
     // Tapping the edge of a box, without moving it, edits its text.
     if (g?.kind === "move-note" && !g.recorded) setFocusNoteId(g.id);
     if (g?.kind === "erase") g.index?.close();
