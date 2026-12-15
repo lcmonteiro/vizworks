@@ -129,8 +129,8 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
           <span className="field-head section-head" title="Sent to Claude with every commit">Instructions{genButton("brief")}</span>
         </div>
         <label className="field">
-          <span className="field-head">What the board is about</span>
           <textarea
+            aria-label="What the board is about"
             rows={5}
             value={board.context}
             placeholder="What is this board for, who is it for, what tone? Claude reads this with every commit."
