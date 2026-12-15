@@ -101,8 +101,8 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
   return (
     <aside className="panel board-panel">
       <div className="panel-head">
-        <div className="head-actions head-main">
-          <h2>Board</h2>
+        <h2>Board</h2>
+        <div className="head-actions">
           <button className="eink-toggle primary-head" onClick={save}>Save</button>
           <button
             className="eink-toggle"
@@ -114,8 +114,6 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
           >
             New
           </button>
-        </div>
-        <div className="head-actions">
           <button title="Close panel" onClick={onClose}>×</button>
         </div>
       </div>
