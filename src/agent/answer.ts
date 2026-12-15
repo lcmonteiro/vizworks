@@ -32,11 +32,19 @@ function repairJson(text: string): string {
   if (start < 0) return "";
   const stack: string[] = [];
   let out = "", inStr = false, esc = false;
-  for (const c of text.slice(start)) {
+  const src = text.slice(start);
+  /** A quote ends a string only when what follows is JSON structure; otherwise it is a stray quote the model forgot to escape. */
+  const closesString = (i: number) => {
+    const rest = src.slice(i + 1).match(/^\s*(.?)\s*(.?)/)!;
+    if (rest[1] === "" || rest[1] === "}" || rest[1] === "]" || rest[1] === ":") return true;
+    return rest[1] === "," && (rest[2] === "" || /["{[\]}\d\-tfn]/.test(rest[2]));
+  };
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
     if (inStr) {
-      if (esc) { esc = false; out += c; }
+      if (esc) { esc = false; out += /["\\/bfnrtu]/.test(c) ? c : out.slice(-1) === "\\" ? "" : ""; if (!/["\\/bfnrtu]/.test(c)) out = out.slice(0, -1) + c; }
       else if (c === "\\") { esc = true; out += c; }
-      else if (c === '"') { inStr = false; out += c; }
+      else if (c === '"') { if (closesString(i)) { inStr = false; out += c; } else out += '\\"'; }
       else if (c === "\n") out += "\\n";
       else if (c === "\r") out += "\\r";
       else if (c === "\t") out += "\\t";

@@ -72,7 +72,7 @@ export function describeBoard(req: Omit<DesignRequest, "image"> & { image: unkno
 }
 
 /** Spelled-out output format, for callers that cannot pass a JSON schema. */
-export const JSON_FORMAT = `Reply with only one JSON object, no other text: {"svg": string, "patch": [{"op": "replace"|"remove"|"insert_before"|"insert_after"|"append_to", "id": string, "svg": string}], "summary": string, "answers": [{"n": number, "answer": string}]}`;
+export const JSON_FORMAT = `Reply with only one JSON object, no other text. Inside the JSON strings, write SVG attributes with single quotes (<rect x='1'/>) and escape every other double quote and newline, so the JSON stays valid: {"svg": string, "patch": [{"op": "replace"|"remove"|"insert_before"|"insert_after"|"append_to", "id": string, "svg": string}], "summary": string, "answers": [{"n": number, "answer": string}]}`;
 
 
 /** Asking for a name and a brief for the board, from what is on it. */
