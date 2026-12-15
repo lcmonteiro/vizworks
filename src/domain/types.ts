@@ -95,6 +95,8 @@ export interface Removal {
 export interface Board {
   /** General context for the whole board, written by the person. */
   context: string;
+  /** How far a commit may go: the level and kind of interpretation, written by the person. */
+  style?: string;
   /** Persistent layer. */
   design: Design | null;
   /** What the person calls this board. */
@@ -159,6 +161,8 @@ export interface DesignRequest {
   removals: { id: string; tag: string; snippet: string }[];
   /** The board's general context text. */
   brief: string;
+  /** How far a commit may transform the board (level and kind of interpretation). */
+  style?: string;
   /** The design being iterated on, and where it sits in the sketch image (image pixels). */
   previous: { svg: string; x: number; y: number; w: number; h: number } | null;
   /**

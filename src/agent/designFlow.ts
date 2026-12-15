@@ -12,7 +12,7 @@ export async function produceDesign(
   board: Board,
   snap: Snapshot,
 ): Promise<{ svg: string; data: DesignResponse }> {
-  const request = { ...snap.request, brief: board.context };
+  const request = { ...snap.request, brief: board.context, style: board.style ?? "" };
   // Edits apply to the previous design; a whole SVG just gets cleaned up.
   const resolve = (r: DesignResponse) =>
     r.patch.length > 0 && !r.svg && board.design ? applyPatch(board.design.svg, r.patch) : normalizeSvg(r.svg);

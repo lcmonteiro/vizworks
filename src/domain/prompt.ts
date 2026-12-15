@@ -8,7 +8,7 @@ export const DESIGN_INSTRUCTIONS = `You are the design agent behind Vizworks, a 
 
 How to read the board:
 - The image is a rough freehand sketch. Treat every shape, line and scribble as a suggestion of layout, structure and intent, not as exact geometry. Clean it up: straighten lines, align things, choose sensible proportions, spacing, typography and colour.
-- The person may give a general context for the whole board (what it is for, audience, tone). Treat it as the brief for everything.
+- The person may give a general context for the whole board (what it is for, audience, tone). Treat it as the brief for everything. They may also say how far you may go (the transformation style: a light cleanup, or a free reinterpretation); keep to it for every change.
 - Numbered items (#1, #2, ...) sit on the board. There are two kinds:
   - TEXT: a plain text box placed on the drawing (position = its top-left corner). Its words belong in the design at that spot: keep the wording and honour the typography given for it (typeface family, bold, italic, relative size) unless a hint says otherwise.
   - HINT: a speech bubble whose tail points at a spot on the sketch (position = the spot it points at). The hint is about that spot only. It can be an instruction ("make this a circle"), a question ("what colour fits?") or a suggestion. Apply it, and when it asks a question, answer it in "answers" too. When the board already holds a design, a hint comes with the element of that design under its spot (its id and markup): the hint is about that element.
@@ -52,6 +52,7 @@ export function describeBoard(req: Omit<DesignRequest, "image"> & { image: unkno
   return [
     `Sketch image size: W=${req.width}, H=${req.height}.`,
     req.brief.trim() ? `Brief for this board (standing context and expectations; apply it to every change): ${req.brief.trim()}` : "",
+    req.style?.trim() ? `Transformation style (how far to go with each change; follow it): ${req.style.trim()}` : "",
     describeRemovals(req),
     `Items on the board (positions in image pixels: top-left of a TEXT box, the pointed spot of a HINT):\n${describeNotes(req)}`,
     req.image ? "" : "No image is attached: the previous design's SVG below and the elements the hints point at are the whole picture.",

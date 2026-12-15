@@ -259,7 +259,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
             <button
               className="board-btn"
               aria-label={`Board: ${board.name?.trim() || "Untitled board"}`}
-              title={`Board: ${board.name?.trim() || "Untitled board"}. Name, brief, save and open`}
+              title={`Board: ${board.name?.trim() || "Untitled board"}. Name, instructions, save and open`}
               onClick={() => {
                 setPanelOpen(false); // one panel at a time
                 setBoardOpen(true);

@@ -397,3 +397,4 @@ button:disabled { opacity: 0.4; cursor: default; }
 @media(max-width:480px){.setup .choices{grid-template-columns:1fr}.setup .card{padding:24px}}
 
 .board-panel button.link { border: 0; background: transparent; padding: 0; margin-left: 6px; color: var(--muted); text-decoration: underline; font-size: 11.5px; }
+.board-panel h3.instructions-title { font-size: 13px; font-weight: 600; color: var(--text); margin-top: 4px; }

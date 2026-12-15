@@ -42,7 +42,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
 
   /** Asks Claude for a name or brief from what is on the board, and fills just that field. */
   const generate = async (field: "name" | "brief") => {
-    const has = board.name?.trim() || board.context.trim() || board.design || board.notes.some((n) => n.text.trim()) || board.strokes.length > 0;
+    const has = board.name?.trim() || board.context.trim() || board.style?.trim() || board.design || board.notes.some((n) => n.text.trim()) || board.strokes.length > 0;
     if (!has) return setNote("Draw or write something first, so there is something to go on.");
     setWriting(field);
     setNote("");
@@ -80,7 +80,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     // Entries come newest first: with no search, show the latest few; a search looks through all of them.
-    return q ? entries.filter((e) => `${e.name} ${e.board.context}`.toLowerCase().includes(q)) : entries.slice(0, RECENT);
+    return q ? entries.filter((e) => `${e.name} ${e.board.context} ${e.board.style ?? ""}`.toLowerCase().includes(q)) : entries.slice(0, RECENT);
   }, [entries, query]);
 
   const save = async () => {
@@ -118,12 +118,22 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
             onChange={(e) => onEdit({ name: e.target.value })}
           />
         </label>
+        <h3 className="instructions-title" title="Standing instructions: sent to Claude with every commit">Instructions</h3>
         <label className="field">
-          <span className="field-head" title="Standing instructions: sent to Claude with every commit">Brief{genButton("brief")}</span>
+          <span>Transformation style</span>
           <textarea
-            rows={5}
+            rows={3}
+            value={board.style ?? ""}
+            placeholder="How far should a commit go? For example: only tidy up what I drew, or reinterpret it freely."
+            onChange={(e) => onEdit({ style: e.target.value })}
+          />
+        </label>
+        <label className="field">
+          <span className="field-head">What the board is about{genButton("brief")}</span>
+          <textarea
+            rows={4}
             value={board.context}
-            placeholder="What is this board for, who is it for, what tone, and what should a good result do? Claude reads this with every commit."
+            placeholder="What is this board for, who is it for, what tone, and what should a good result do?"
             onChange={(e) => onEdit({ context: e.target.value })}
           />
         </label>
