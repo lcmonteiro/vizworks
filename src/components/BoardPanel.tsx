@@ -119,12 +119,21 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
           />
         </label>
         <label className="field">
-          <span className="field-head" title="Standing instructions: sent to Claude with every commit">Brief{genButton("brief")}</span>
+          <span className="field-head" title="Sent to Claude with every commit">What the board is about{genButton("brief")}</span>
           <textarea
             rows={5}
             value={board.context}
-            placeholder="What is this board for, who is it for, what tone, and what should a good result do? Claude reads this with every commit."
+            placeholder="What is this board for, who is it for, what tone? Claude reads this with every commit."
             onChange={(e) => onEdit({ context: e.target.value })}
+          />
+        </label>
+        <label className="field">
+          <span className="field-head" title="Sent to Claude with every commit">Transformation style</span>
+          <textarea
+            rows={3}
+            value={board.style ?? ""}
+            placeholder="How far to go: keep my sketch close, or reinterpret it freely? Polish only, or redesign?"
+            onChange={(e) => onEdit({ style: e.target.value })}
           />
         </label>
         <div className="field">

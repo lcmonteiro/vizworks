@@ -97,6 +97,8 @@ export interface Removal {
 export interface Board {
   /** General context for the whole board, written by the person. */
   context: string;
+  /** How far Claude should go when it transforms the board (level of interpretation), written by the person. */
+  style?: string;
   /** Persistent layer. */
   design: Design | null;
   /** What the person calls this board. */

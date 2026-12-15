@@ -54,7 +54,7 @@ function describeRemovals(req: Omit<DesignRequest, "image">): string {
 export function describeBoard(req: Omit<DesignRequest, "image"> & { image: unknown }): string {
   return [
     `Sketch image size: W=${req.width}, H=${req.height}.`,
-    req.brief.trim() ? `Brief for this board (standing context and expectations; apply it to every change): ${req.brief.trim()}` : "",
+    req.brief.trim() ? `Instructions for this board (standing context and expectations; apply them to every change): ${req.brief.trim()}` : "",
     describeRemovals(req),
     `Items on the board (positions in image pixels: top-left of a TEXT box, the pointed spot of a HINT):\n${describeNotes(req)}`,
     req.image ? "" : "No image is attached: the previous design's SVG below and the elements the hints point at are the whole picture.",
