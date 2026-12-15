@@ -63,7 +63,7 @@ function repairJson(text: string): string {
 }
 
 /** Reads a JSON object out of a model's text, allowing reasoning blocks, code fences or sentences around it (models without structured output add them). */
-export function readJson<T>(text: string): T {
+export function readJson<T>(text: string, strict = false): T {
   const clean = text.replace(/<(think|thinking|reasoning)>[\s\S]*?<\/\1>/gi, "").replace(/^\uFEFF/, "").trim();
   const unfenced = clean.replace(/^```[a-z]*\s*/i, "").replace(/```\s*$/, "").trim();
   const fenced = [...clean.matchAll(/```[a-z]*\s*([\s\S]*?)```/gi)].map((m) => m[1].trim());
@@ -78,7 +78,7 @@ export function readJson<T>(text: string): T {
       reason ||= (e as Error).message;
     }
   }
-  const svg = clean.match(/<svg[\s\S]*<\/svg>/i)?.[0];
+  const svg = strict ? undefined : clean.match(/<svg[\s\S]*<\/svg>/i)?.[0];
   if (svg) {
     logError("parse failed, using the bare SVG from the reply", { why: reason, length: text.length, head: clip(text, 300), tail: text.slice(-300) });
     return { svg } as T;
@@ -90,12 +90,36 @@ export function readJson<T>(text: string): T {
 }
 
 /** The design answer with every field present. */
-export function toDesign(text: string): DesignResponse {
-  const out = readJson<Partial<DesignResponse>>(text);
+export function toDesign(text: string, strict = false): DesignResponse {
+  const out = readJson<Partial<DesignResponse>>(text, strict);
   return { svg: out.svg ?? "", patch: Array.isArray(out.patch) ? out.patch : [], summary: String(out.summary ?? ""), answers: Array.isArray(out.answers) ? out.answers : [] };
 }
 
-export function toNaming(text: string): { name: string; brief: string } {
-  const out = readJson<{ name?: string; brief?: string }>(text);
+export function toNaming(text: string, strict = false): { name: string; brief: string } {
+  const out = readJson<{ name?: string; brief?: string }>(text, strict);
   return { name: String(out.name ?? "").trim(), brief: String(out.brief ?? "").trim() };
+}
+
+/** What a retry sends back: the model's unreadable reply and why it could not be read. */
+export interface Feedback {
+  reply: string;
+  error: string;
+}
+
+/** The user turn that asks the model to correct a reply that could not be read. */
+export const fixRequest = (error: string) => `Your previous reply could not be read: ${error}\nReply again with only the complete, corrected JSON object, nothing else.`;
+
+/** Asks, and when the reply cannot be read asks again (up to `retries` times) with the bad reply and its error fed back. The last attempt may fall back to a bare SVG instead of failing. */
+export async function askUntilValid<R>(ask: (feedback?: Feedback) => Promise<string>, parse: (text: string, strict: boolean) => R, retries = 2): Promise<R> {
+  let feedback: Feedback | undefined;
+  for (let attempt = 0; ; attempt++) {
+    const reply = await ask(feedback);
+    try {
+      return parse(reply, attempt < retries);
+    } catch (e) {
+      if (!(e instanceof AgentError) || attempt >= retries) throw e;
+      logError("unreadable reply, asking again", { attempt: attempt + 1, of: retries, error: e.message, length: reply.length, tail: reply.slice(-200) });
+      feedback = { reply, error: e.message.replace(/\s*Try again\.$/, "") };
+    }
+  }
 }

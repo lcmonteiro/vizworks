@@ -23,3 +23,24 @@ describe("Anthropic cut-off replies", () => {
     expect(await askNaming(client, "m", "t", null)).toEqual({ name: "A", brief: "B" });
   });
 });
+
+describe("Anthropic asks again on an unreadable reply", () => {
+  it("sends the bad reply and the error as extra turns", async () => {
+    const replies = [message("end_turn", "not json"), message("end_turn", '{"name":"A","brief":"B"}')];
+    const create = vi.fn(async () => replies.shift());
+    const client = { messages: { create } } as unknown as Anthropic;
+    expect(await askNaming(client, "m", "t", null)).toEqual({ name: "A", brief: "B" });
+    expect(create).toHaveBeenCalledTimes(2);
+    const sent = (create.mock.calls[1] as unknown as [{ messages: { role: string; content: string }[] }])[0].messages;
+    expect(sent.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+    expect(sent[1].content).toBe("not json");
+    expect(sent[2].content).toContain("could not be read");
+  });
+  it("retries a design the same way", async () => {
+    const replies = [message("end_turn", "oops"), message("end_turn", '{"svg":"<svg/>","patch":[],"summary":"ok","answers":[]}')];
+    const stream = vi.fn(() => ({ finalMessage: async () => replies.shift() }));
+    const client = { beta: { messages: { stream } } } as unknown as Anthropic;
+    expect((await askDesign(client, "m", req)).summary).toBe("ok");
+    expect(stream).toHaveBeenCalledTimes(2);
+  });
+});

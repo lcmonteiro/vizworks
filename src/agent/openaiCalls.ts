@@ -1,7 +1,7 @@
 import { describeBoard, DESIGN_INSTRUCTIONS, JSON_FORMAT, NAMING_FORMAT, NAMING_INSTRUCTIONS } from "../domain/prompt";
 import type { DesignRequest, DesignResponse } from "../domain/types";
 import { clip, log, logError } from "./log";
-import { AgentError, toDesign, toNaming } from "./answer";
+import { AgentError, askUntilValid, fixRequest, toDesign, toNaming, type Feedback } from "./answer";
 
 /**
  * The same two calls as `anthropicCalls`, for any OpenAI-compatible chat API
@@ -23,7 +23,7 @@ type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { u
 
 type Data = { choices?: { message?: { content?: unknown; refusal?: string | null }; text?: string; finish_reason?: string }[]; error?: { message?: string } | string; usage?: unknown };
 
-async function chat(cfg: OpenAiConfig, system: string, parts: Part[], maxTokens: number): Promise<string> {
+async function chat(cfg: OpenAiConfig, system: string, parts: Part[], maxTokens: number, feedback?: Feedback): Promise<string> {
   const key = typeof cfg.key === "function" ? await cfg.key() : cfg.key;
   const url = `${cfg.baseUrl.replace(/\/+$/, "")}/chat/completions`;
   const t0 = Date.now();
@@ -39,6 +39,7 @@ async function chat(cfg: OpenAiConfig, system: string, parts: Part[], maxTokens:
         messages: [
           { role: "system", content: system },
           { role: "user", content: parts },
+          ...(feedback ? [{ role: "assistant", content: feedback.reply }, { role: "user", content: fixRequest(feedback.error) }] : []),
         ],
       }),
     });
@@ -76,11 +77,11 @@ const image = (b64: string): Part => ({ type: "image_url", image_url: { url: `da
 
 /** `req.image` is the sketch as base64 PNG, when one is sent. */
 export async function askDesignOpenAi(cfg: OpenAiConfig, req: DesignRequest): Promise<DesignResponse> {
-  const text = await chat(cfg, DESIGN_INSTRUCTIONS, [...(req.image ? [image(req.image)] : []), { type: "text", text: `${describeBoard(req)}\n\n${JSON_FORMAT}` }], 16000);
-  return toDesign(text);
+  const parts: Part[] = [...(req.image ? [image(req.image)] : []), { type: "text", text: `${describeBoard(req)}\n\n${JSON_FORMAT}` }];
+  return askUntilValid((fb) => chat(cfg, DESIGN_INSTRUCTIONS, parts, 16000, fb), toDesign);
 }
 
 export async function askNamingOpenAi(cfg: OpenAiConfig, text: string, img: string | null): Promise<{ name: string; brief: string }> {
-  const out = await chat(cfg, NAMING_INSTRUCTIONS, [...(img ? [image(img)] : []), { type: "text", text: `${text}\n\n${NAMING_FORMAT}` }], 1000);
-  return toNaming(out);
+  const parts: Part[] = [...(img ? [image(img)] : []), { type: "text", text: `${text}\n\n${NAMING_FORMAT}` }];
+  return askUntilValid((fb) => chat(cfg, NAMING_INSTRUCTIONS, parts, 1000, fb), toNaming);
 }
