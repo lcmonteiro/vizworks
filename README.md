@@ -41,6 +41,10 @@ Production: `npm run build && npm start` serves the app and API on port 8787 (`P
 
 The model defaults to `claude-opus-5-5`; set `VIZWORKS_MODEL` to use another. Credentials stay on the server; the browser never sees them.
 
+## Tests
+
+`npm test` runs the unit tests in `tests/` (Vitest): reading model replies, building the prompt, saved settings and boards, and `scripts/copilot-login.mjs`. CI (`.github/workflows/ci.yml`) runs the type check, the tests and the Pages build on every push to `main` and every pull request.
+
 ## Why updates are cheaper and more precise
 
 - Every element of a design gets an id. A hint is tied to the element under its pointed spot, and the agent receives that element's id and markup, not only x/y coordinates.
