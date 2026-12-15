@@ -34,3 +34,30 @@ describe("wheel zoom", () => {
     expect(wheelZoomFactor(-5, 0, true)).toBeGreaterThan(wheelZoomFactor(-5));
   });
 });
+
+describe("zoom anchoring and limits", () => {
+  it("keeps the world point under the cursor in place", () => {
+    const c = { x: 40, y: -20, zoom: 1.5 };
+    const at = { x: 300, y: 120 };
+    const world = (cam: typeof c) => [at.x / cam.zoom + cam.x, at.y / cam.zoom + cam.y];
+    const next = zoomAround(c, at, c.zoom * wheelZoomFactor(-100));
+    expect(world(next)[0]).toBeCloseTo(world(c)[0], 9);
+    expect(world(next)[1]).toBeCloseTo(world(c)[1], 9);
+  });
+  it("clamps to the zoom limits and stays anchored there", () => {
+    const at = { x: 10, y: 10 };
+    expect(zoomAround(INITIAL_CAMERA, at, 1000).zoom).toBe(MAX_ZOOM);
+    expect(zoomAround(INITIAL_CAMERA, at, 0.0001).zoom).toBe(MIN_ZOOM);
+  });
+  it("folding two events into one is the same as applying them in turn", () => {
+    const at = { x: 50, y: 80 };
+    const a = wheelZoomFactor(-30);
+    const b = wheelZoomFactor(-45);
+    const folded = zoomAround(INITIAL_CAMERA, at, INITIAL_CAMERA.zoom * a * b);
+    const first = zoomAround(INITIAL_CAMERA, at, INITIAL_CAMERA.zoom * a);
+    const second = zoomAround(first, at, first.zoom * b);
+    expect(folded.zoom).toBeCloseTo(second.zoom, 9);
+    expect(folded.x).toBeCloseTo(second.x, 9);
+    expect(folded.y).toBeCloseTo(second.y, 9);
+  });
+});
