@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { ZOOM_STEP } from "../domain/camera";
 import type { Tool } from "../domain/types";
 
 interface Shortcuts {
@@ -36,8 +37,8 @@ export function useKeyboardShortcuts(s: Shortcuts) {
         const tool = toolForKey(e.key.toLowerCase());
         if (tool) chooseTool(tool);
         if (e.key === "1") fit();
-        if (e.key === "+" || e.key === "=") zoomBy(1.25);
-        if (e.key === "-") zoomBy(0.8);
+        if (e.key === "+" || e.key === "=") zoomBy(ZOOM_STEP);
+        if (e.key === "-") zoomBy(1 / ZOOM_STEP);
       }
     };
     window.addEventListener("keydown", onKey);
