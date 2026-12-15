@@ -1,4 +1,5 @@
 import type { DesignResponse } from "../domain/types";
+import { clip, logError } from "./log";
 
 /** A failure with a message fit to show, and an HTTP status for the server to answer with. */
 export class AgentError extends Error {
@@ -41,6 +42,7 @@ export function readJson<T>(text: string): T {
       reason ||= (e as Error).message;
     }
   }
+  logError("parse failed", { why: reason || "no JSON object found", length: text.length, raw: clip(text) });
   const snippet = clean.replace(/\s+/g, " ").slice(0, 120);
   const why = !clean ? "the reply was empty" : !clean.includes("{") ? "it held no JSON object" : `invalid JSON: ${reason}`;
   throw new AgentError(`Claude's answer couldn't be read (${why}${snippet ? `; it began: "${snippet}${clean.length > 120 ? "…" : ""}"` : ""}). Try again.`);
