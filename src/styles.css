@@ -347,8 +347,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 
 .board-panel .field-head { display: flex; align-items: center; justify-content: space-between; min-height: 22px; }
 .board-panel .section-head { font-weight: 600; }
-.board-panel .style-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.board-panel .style-chips button { border: 1px solid var(--field-border, var(--shadow-line)); background: transparent; color: var(--muted); font-size: 12px; padding: 3px 10px; border-radius: 999px; }
+.board-panel .style-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: -4px; }
+.board-panel .style-chips button { border: 1px solid var(--field-border, var(--shadow-line)); background: transparent; color: var(--muted); font-size: 11px; line-height: 1.3; padding: 1px 8px; border-radius: 999px; }
 .board-panel .style-chips button:hover, .board-panel .style-chips button.on { background: var(--field-hover); color: var(--text); }
 .board-panel .gen { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 500; padding: 3px 8px; border-radius: 999px; }
 .board-panel .gen:hover:not(:disabled) { background: var(--field-hover); color: var(--text); }

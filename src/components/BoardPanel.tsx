@@ -152,8 +152,8 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
           ))}
         </div>
         <label className="field">
-          <span className="field-head">Transformation style</span>
           <textarea
+            aria-label="Transformation style"
             rows={3}
             value={board.style ?? ""}
             placeholder="How far to go: keep my sketch close, or reinterpret it freely? Polish only, or redesign?"
