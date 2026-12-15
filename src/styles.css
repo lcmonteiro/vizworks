@@ -6,7 +6,10 @@ body {
   background: var(--bg-app);
   overscroll-behavior: none;
 }
-button { font: inherit; color: inherit; cursor: pointer; }
+/* The page draws its own light surfaces, so form controls must not switch to light-on-dark text when the browser or viewer is in dark mode. */
+:root { color-scheme: light; }
+button, textarea, input { color: inherit; }
+button { font: inherit; cursor: pointer; }
 button:disabled { opacity: 0.4; cursor: default; }
 
 .app { position: fixed; inset: 0; display: flex; }
