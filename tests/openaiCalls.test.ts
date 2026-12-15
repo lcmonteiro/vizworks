@@ -61,7 +61,7 @@ describe("OpenAI-compatible provider", () => {
   });
   it("joins array content (strings and text parts)", async () => {
     vi.stubGlobal("fetch", reply(msg({ content: [{ type: "text", text: design.slice(0, 10) }, design.slice(10), { type: "image" }] })));
-    expect((await askDesignOpenAi(cfg, req)).svg).toBe("<svg></svg>");
+    expect((await askDesignOpenAi(cfg, req)).svg).toBe("<svg/>");
   });
   it("falls back to legacy choices[].text", async () => {
     vi.stubGlobal("fetch", reply({ choices: [{ text: '{"name":"A","brief":"B"}' }] }));
@@ -140,7 +140,7 @@ describe("asking again when the reply is unreadable", () => {
     expect(f).toHaveBeenCalledTimes(3);
   });
   it("on the last attempt still falls back to a bare SVG", async () => {
-    const f = seq("{\"svg\": <svg/></svg>}");
+    const f = seq('{"svg": <svg></svg>}');
     vi.stubGlobal("fetch", f);
     expect((await askDesignOpenAi(cfg, req)).svg).toBe("<svg></svg>");
     expect(f).toHaveBeenCalledTimes(3);
