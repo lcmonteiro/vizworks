@@ -14,6 +14,21 @@ const design = '{"svg":"<svg/>","patch":[],"summary":"done","answers":[]}';
 beforeEach(quiet);
 afterEach(() => vi.unstubAllGlobals());
 
+describe("incomplete replies", () => {
+  it("names the reason and the limit, and logs usage", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", reply({ ...msg({ content: '{"svg":' }, "length"), usage: { completion_tokens: 16000 } }));
+    await expect(askDesignOpenAi(cfg, req)).rejects.toThrow("Answer was cut off (max tokens, limit 16000)");
+    expect(String(err.mock.calls.at(-1)?.[0])).toContain("incomplete response");
+    expect(String(err.mock.calls.at(-1)?.[0])).toContain("completion_tokens");
+    err.mockRestore();
+  });
+  it("treats an incomplete finish reason as cut off, even on a later choice", async () => {
+    vi.stubGlobal("fetch", reply({ choices: [{ message: { content: "{" }, finish_reason: null }, { message: { content: '"svg"' }, finish_reason: "incomplete" }] }));
+    await expect(askDesignOpenAi(cfg, req)).rejects.toThrow("incomplete");
+  });
+});
+
 describe("OpenAI-compatible provider", () => {
   it("posts to /chat/completions with the key and extra headers, image first", async () => {
     const f = reply(msg({ content: design }));
@@ -37,6 +52,11 @@ describe("OpenAI-compatible provider", () => {
   });
   it("reads a reply wrapped in think block and code fence", async () => {
     vi.stubGlobal("fetch", reply(msg({ content: `<think>plan</think>\n\`\`\`json\n${design}\n\`\`\`` })));
+    expect((await askDesignOpenAi(cfg, req)).summary).toBe("done");
+  });
+  it("joins the text of every choice when a provider splits one reply across several", async () => {
+    const half = Math.floor(design.length / 2);
+    vi.stubGlobal("fetch", reply({ choices: [{ message: { content: design.slice(0, half) }, finish_reason: null }, { message: { content: design.slice(half) }, finish_reason: "stop" }] }));
     expect((await askDesignOpenAi(cfg, req)).summary).toBe("done");
   });
   it("joins array content (strings and text parts)", async () => {
