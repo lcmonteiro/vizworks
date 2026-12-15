@@ -423,3 +423,5 @@ button:disabled { opacity: 0.4; cursor: default; }
 /* Every small button row (Generate, suggestions) is 22px tall with 6px to its box. */
 .board-panel .field-head, .board-panel .style-chips, .board-panel .about-row .gen { min-height: 22px; }
 .board-panel .instructions .style-chips { margin-top: 12px; }
+/* Both Generate buttons and the suggestion buttons are exactly the same size. */
+.board-panel .gen, .board-panel .style-chips button { box-sizing: border-box; height: 22px; min-height: 22px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; line-height: 1; padding: 0 10px; margin: 0; }
