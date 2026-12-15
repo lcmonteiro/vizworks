@@ -125,6 +125,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
             onChange={(e) => onEdit({ name: e.target.value })}
           />
         </label>
+        <div className="instructions">
         <div className="field">
           <span className="field-head section-head" title="Sent to Claude with every commit">Instructions</span>
         </div>
@@ -161,6 +162,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
             onChange={(e) => onEdit({ style: e.target.value })}
           />
         </label>
+        </div>
         <div className="field">
           <div className="row-buttons">
             <button className="primary" onClick={save}>Save</button>

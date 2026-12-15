@@ -411,3 +411,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .board-panel textarea.one-line { field-sizing: content; min-height: 0; max-height: 40vh; }
 .board-panel .about-row { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
 .board-panel .about-row .gen { align-self: flex-end; margin-bottom: -2px; }
+/* The instructions block: heading, Generate, the about box, suggestions and the style box sit close together. */
+.board-panel .instructions { display: flex; flex-direction: column; gap: 4px; }
+.board-panel .instructions .style-chips { margin-bottom: 0; }
+.board-panel .instructions .about-row .gen { margin-bottom: 0; }
