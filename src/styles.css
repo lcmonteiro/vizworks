@@ -415,3 +415,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .board-panel .instructions { display: flex; flex-direction: column; gap: 4px; }
 .board-panel .instructions .style-chips { margin-bottom: 0; }
 .board-panel .instructions .about-row .gen { margin-bottom: 0; }
+/* Generate in the instructions block matches the suggestion buttons. */
+.board-panel .instructions .about-row .gen { border: 1px solid var(--field-border, var(--shadow-line)); background: transparent; color: var(--muted); font-size: 11px; line-height: 1.3; padding: 1px 8px; gap: 4px; border-radius: 999px; }
+.board-panel .instructions .about-row .gen svg { width: 11px; height: 11px; }
+.board-panel .instructions .about-row .gen:hover:not(:disabled) { background: var(--field-hover); color: var(--text); }
