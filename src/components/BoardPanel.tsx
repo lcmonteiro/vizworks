@@ -116,14 +116,6 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
           </button>
         </div>
         <div className="head-actions">
-          <button
-            className={`eink-toggle${theme === "eink" ? " on" : ""}`}
-            aria-pressed={theme === "eink"}
-            title="E-ink theme: flat colors and high contrast, for color e-ink screens"
-            onClick={() => onTheme(theme === "eink" ? "light" : "eink")}
-          >
-            E-ink
-          </button>
           <button title="Close panel" onClick={onClose}>×</button>
         </div>
       </div>
@@ -225,6 +217,20 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
               </ul>
             )}
           </div>
+      </section>
+
+      <section className="modes">
+        <h3>Modes</h3>
+        <div className="modes-row">
+            <button
+              className={`eink-toggle${theme === "eink" ? " on" : ""}`}
+              aria-pressed={theme === "eink"}
+              title="E-ink theme: flat colors and high contrast, for color e-ink screens"
+              onClick={() => onTheme(theme === "eink" ? "light" : "eink")}
+            >
+              E-ink
+            </button>
+        </div>
       </section>
 
       <p className="muted vault-where">

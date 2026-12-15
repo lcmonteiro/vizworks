@@ -347,9 +347,9 @@ button:disabled { opacity: 0.4; cursor: default; }
 
 
 .board-panel .head-actions { display: flex; align-items: center; gap: 6px; }
-.board-panel .panel-head .eink-toggle { height: 22px; padding: 0 9px !important; border: 1px solid var(--line-strong) !important; border-radius: 999px; background: transparent; font-size: 11px; line-height: 1; font-weight: 500; }
-.board-panel .panel-head .eink-toggle:hover:not(:disabled) { background: var(--field-hover); }
-.board-panel .panel-head .eink-toggle.on { background: var(--solid); color: var(--on-solid); border-color: var(--solid) !important; }
+.board-panel .eink-toggle { height: 22px; padding: 0 9px !important; border: 1px solid var(--line-strong) !important; border-radius: 999px; background: transparent; font-size: 11px; line-height: 1; font-weight: 500; }
+.board-panel .eink-toggle:hover:not(:disabled) { background: var(--field-hover); }
+.board-panel .eink-toggle.on { background: var(--solid); color: var(--on-solid); border-color: var(--solid) !important; }
 
 /* Setup page (static site) */
 .setup{height:100%;overflow-y:auto;display:flex;padding:24px}
@@ -417,5 +417,6 @@ button:disabled { opacity: 0.4; cursor: default; }
 /* Save and New live in the header, right after the title. */
 .board-panel .head-main { gap: 8px; }
 .board-panel .head-main h2 { margin: 0 4px 0 0; }
-.board-panel .panel-head .eink-toggle.primary-head { background: var(--solid); color: var(--on-solid); border-color: var(--solid) !important; font-weight: 600; }
-.board-panel .panel-head .eink-toggle.primary-head:hover:not(:disabled) { background: var(--solid-hover); }
+.board-panel .eink-toggle.primary-head { background: var(--solid); color: var(--on-solid); border-color: var(--solid) !important; font-weight: 600; }
+.board-panel .eink-toggle.primary-head:hover:not(:disabled) { background: var(--solid-hover); }
+.board-panel .modes-row { display: flex; gap: 6px; align-items: center; }
