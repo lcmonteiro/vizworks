@@ -1,4 +1,4 @@
-import type { Camera } from "../domain/camera";
+import { ZOOM_STEP, type Camera } from "../domain/camera";
 import type { EraserLayer, TextStyle, Tool } from "../domain/types";
 import { FONT_IDS, FONTS, TEXT_SIZES } from "../domain/textStyle";
 import { Icon } from "./icons";
@@ -160,9 +160,9 @@ export function Toolbar({
       )}
       {tool === "pan" && (
         <div className="bar-row options">
-          <button title="Zoom out (-)" onClick={() => zoomBy(0.8)}><Icon name="minus" /></button>
+          <button title="Zoom out (-)" onClick={() => zoomBy(1 / ZOOM_STEP)}><Icon name="minus" /></button>
           <span className="zoom" title="Zoom">{Math.round(camera.zoom * 100)}%</span>
-          <button title="Zoom in (+)" onClick={() => zoomBy(1.25)}><Icon name="plus" /></button>
+          <button title="Zoom in (+)" onClick={() => zoomBy(ZOOM_STEP)}><Icon name="plus" /></button>
           <span className="sep" />
           <button className="text-btn" title="Fit to drawing (1)" onClick={fit}><Icon name="fit" size={18} />Fit to drawing</button>
         </div>

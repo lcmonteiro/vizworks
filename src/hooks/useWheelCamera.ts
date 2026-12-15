@@ -1,7 +1,10 @@
 import { useEffect, type RefObject } from "react";
-import { zoomAround, type Camera } from "../domain/camera";
+import { wheelZoomFactor, zoomAround, type Camera } from "../domain/camera";
 
-/** In navigation mode, wheel pans; ctrl/cmd + wheel (and trackpad pinch) zooms around the cursor. */
+/**
+ * In navigation mode the plain wheel zooms around the cursor (small steps, scaled by how far it
+ * scrolled); trackpad pinch (ctrl/cmd + wheel) zooms too, and Shift + wheel pans.
+ */
 export function useWheelCamera(
   viewport: RefObject<HTMLElement | null>,
   setCamera: (fn: (c: Camera) => Camera) => void,
@@ -13,13 +16,16 @@ export function useWheelCamera(
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       if (!enabled) return;
-      const r = el.getBoundingClientRect();
-      if (e.ctrlKey || e.metaKey) {
-        const anchor = { x: e.clientX - r.left, y: e.clientY - r.top };
-        setCamera((c) => zoomAround(c, anchor, c.zoom * Math.exp(-e.deltaY * 0.01)));
-      } else {
-        setCamera((c) => ({ ...c, x: c.x + e.deltaX / c.zoom, y: c.y + e.deltaY / c.zoom }));
+      if (e.shiftKey && !(e.ctrlKey || e.metaKey)) {
+        // Shift turns a vertical wheel into a sideways one in most browsers; use whichever axis moved.
+        const dx = e.deltaX || e.deltaY;
+        setCamera((c) => ({ ...c, x: c.x + dx / c.zoom }));
+        return;
       }
+      const r = el.getBoundingClientRect();
+      const anchor = { x: e.clientX - r.left, y: e.clientY - r.top };
+      const factor = wheelZoomFactor(e.deltaY, e.deltaMode, e.ctrlKey || e.metaKey);
+      setCamera((c) => zoomAround(c, anchor, c.zoom * factor));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);

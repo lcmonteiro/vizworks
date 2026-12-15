@@ -16,6 +16,8 @@ Every commit is kept in the **Change log**, where you can view, reset to, or rem
 |---|---|
 | P / T / E / V | Pencil / text / eraser / eye (pan and zoom) |
 | Long press (eye) | Hint for Claude |
+| Scroll wheel (eye) | Zoom in and out around the cursor, in small steps (trackpad pinch also zooms; Shift + wheel pans) |
+| + / - (eye) | Zoom in and out in small steps |
 | Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
 
 ## Quick start
