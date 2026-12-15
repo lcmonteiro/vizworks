@@ -15,7 +15,7 @@ The **eraser** has two options. **Changes** erases your own marks (strokes, and 
 - **Toolbar:** the top row holds the tools (pencil, text, eraser, eye) plus undo, redo and clear. The board opens in the eye (navigation) mode, and the how-to hint on an empty board only shows there. Pressing **Commit**, or opening the **Change log**, switches to the eye (navigation) mode. **Board**, **Change log** and **Commit** are round icon buttons stacked in the bottom-right corner of the board, in that order from the top (Commit, the main action, is a little larger). Each tool's options appear in a second row only while that tool is selected: pencil colour and thickness, text font, bold, italic and size (they change the selected text box, or the next one you place), eraser size, and for the eye zoom and fit to drawing.
 - **Pencil and eraser:** draw rough shapes; erase strokes by touching them.
 - **Eye:** drag to look around the board; wheel, Ctrl + wheel, pinch, or the + / − buttons to zoom; **Fit to drawing** frames everything.
-- **Text box:** pick the **T** tool and long-press where it goes. This is wording that belongs in the design. The frame only shows while you edit or select the text; otherwise the board shows just the text. The box is centred on the spot you pressed, grows to fit the text (it wraps at about 320px), and can be moved by dragging its edge or the grip above it. Outside the text tool the text is just text: it can't be selected or edited.
+- **Text box:** pick the **T** tool and tap where it goes. This is wording that belongs in the design. The frame only shows while you edit or select the text; otherwise the board shows just the text. The box is centred on the spot you pressed, grows to fit the text (it wraps at about 320px), and can be moved by dragging its edge or the grip above it. Outside the text tool the text is just text: it can't be selected or edited.
 - **Hints for the agent:** in the eye (navigation) mode, hold a spot (long press) and a speech bubble appears with its tail pointing at that spot. Write anything about it: an instruction ("make this a circle"), a question ("what colour fits?"), a suggestion. No categories.
 - **Double-click** the board to switch between the pencil and the eye.
 
@@ -74,7 +74,7 @@ Setup can be reopened from the Board panel.
 | P / T / E / V | Pencil / text box / eraser / eye (look around and zoom) |
 | Double-click | Toggle pencil and eye |
 | Long press (eye mode) | Hint bubble for the agent, pointing at that spot |
-| Long press (text tool) | New text at that spot |
+| Tap (text tool) | New text at that spot |
 | Wheel, Ctrl + wheel, pinch | Scroll, zoom |
 | + / − / 1 | Zoom in / zoom out / fit to drawing |
 | Space (held) | Move |
