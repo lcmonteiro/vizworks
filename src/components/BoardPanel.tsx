@@ -31,6 +31,13 @@ const RECENT = 5;
 
 const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
+/** Ready-made answers for the transformation style box: how far Claude may go from the sketch. */
+const STYLE_SUGGESTIONS = [
+  { label: "Faithful", text: "Stay close to my sketch: keep the layout, shapes and wording as drawn, and only clean them up." },
+  { label: "Polished", text: "Keep my layout, but polish it: align, balance spacing, and choose good type and colors." },
+  { label: "Reimagine", text: "Treat my sketch as a rough idea: feel free to restructure and redesign it for the best result." },
+];
+
 /** The board panel, docked on the left like the change log: this sheet (name, brief, save) and the vault (search, open, new, delete). */
 export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agent, onApply, theme, onTheme, onClose, onOpenSetup }: Props) {
   const [query, setQuery] = useState("");
@@ -118,8 +125,11 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
             onChange={(e) => onEdit({ name: e.target.value })}
           />
         </label>
+        <div className="field">
+          <span className="field-head section-head" title="Sent to Claude with every commit">Instructions{genButton("brief")}</span>
+        </div>
         <label className="field">
-          <span className="field-head" title="Sent to Claude with every commit">What the board is about{genButton("brief")}</span>
+          <span className="field-head">What the board is about</span>
           <textarea
             rows={5}
             value={board.context}
@@ -127,8 +137,21 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
             onChange={(e) => onEdit({ context: e.target.value })}
           />
         </label>
+        <div className="field style-chips" role="group" aria-label="Suggested transformation styles">
+          {STYLE_SUGGESTIONS.map((s) => (
+            <button
+              key={s.label}
+              type="button"
+              className={(board.style ?? "").trim() === s.text ? "on" : ""}
+              title={s.text}
+              onClick={() => onEdit({ style: s.text })}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
         <label className="field">
-          <span className="field-head" title="Sent to Claude with every commit">Transformation style</span>
+          <span className="field-head">Transformation style</span>
           <textarea
             rows={3}
             value={board.style ?? ""}
