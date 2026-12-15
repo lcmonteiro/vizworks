@@ -41,15 +41,16 @@ async function chat(cfg: OpenAiConfig, system: string, parts: Part[], maxTokens:
   }
   if (res.status === 401 || res.status === 403) throw new AgentError("The key was rejected. Check it in Setup.", 401);
   if (res.status === 429) throw new AgentError("Too many requests right now. Try again in a little while.", 429);
-  const data = (await res.json().catch(() => ({}))) as { choices?: { message?: { content?: string }; finish_reason?: string }[]; error?: { message?: string } | string };
+  const data = (await res.json().catch(() => ({}))) as { choices?: { message?: { content?: unknown; refusal?: string | null }; text?: string; finish_reason?: string }[]; error?: { message?: string } | string };
   if (!res.ok) {
     const msg = typeof data.error === "string" ? data.error : data.error?.message;
     throw new AgentError(msg || `The provider returned ${res.status}.`);
   }
   const choice = data.choices?.[0];
   if (choice?.finish_reason === "length") throw new AgentError("The answer was cut off. Try a smaller sketch or a model with a larger output limit.");
-  const text = choice?.message?.content;
-  if (!text) throw new AgentError("The model returned nothing. Try again.");
+  const raw = choice?.message?.content ?? choice?.text;
+  const text = typeof raw === "string" ? raw : Array.isArray(raw) ? raw.map((p) => (typeof p === "string" ? p : typeof (p as { text?: unknown })?.text === "string" ? (p as { text: string }).text : "")).join("") : "";
+  if (!text.trim()) throw new AgentError(choice?.message?.refusal ? `The model declined: ${choice.message.refusal}` : `The model returned nothing${choice?.finish_reason ? ` (finish reason: ${choice.finish_reason})` : ""}. Try again.`);
   return text;
 }
 
