@@ -131,7 +131,8 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
         <label className="field">
           <textarea
             aria-label="What the board is about"
-            rows={5}
+            className="one-line"
+            rows={1}
             value={board.context}
             placeholder="What is this board for, who is it for, what tone? Claude reads this with every commit."
             onChange={(e) => onEdit({ context: e.target.value })}

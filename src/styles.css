@@ -405,3 +405,6 @@ button:disabled { opacity: 0.4; cursor: default; }
 @media(max-width:480px){.setup .choices{grid-template-columns:1fr}.setup .card{padding:24px}}
 
 .board-panel button.link { border: 0; background: transparent; padding: 0; margin-left: 6px; color: var(--muted); text-decoration: underline; font-size: 11.5px; }
+
+/* One line to start with; grows with the text where the browser supports it. */
+.board-panel textarea.one-line { field-sizing: content; min-height: 0; max-height: 40vh; }
