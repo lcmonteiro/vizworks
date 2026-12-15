@@ -70,13 +70,13 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
   const genButton = (field: "name" | "brief") => (
     <button
       type="button"
-      className={`gen${writing === field ? " busy" : ""}`}
-      aria-label={writing === field ? "Writing…" : "Generate"}
+      className="gen"
       disabled={writing !== null}
       title={`Let Claude suggest the ${field === "name" ? "name" : "brief"} from the board as it is now (Ctrl+Z undoes)`}
       onClick={() => generate(field)}
     >
       <Icon name="spark" size={13} />
+      {writing === field ? "Writing…" : "Generate"}
     </button>
   );
 
