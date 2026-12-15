@@ -409,3 +409,6 @@ button:disabled { opacity: 0.4; cursor: default; }
 
 /* One line to start with; grows with the text where the browser supports it. */
 .board-panel textarea.one-line { field-sizing: content; min-height: 0; max-height: 40vh; }
+.board-panel .about-row { display: flex; align-items: flex-start; gap: 4px; }
+.board-panel .about-row textarea { flex: 1; min-width: 0; }
+.board-panel .about-row .gen { flex: 0 0 auto; }

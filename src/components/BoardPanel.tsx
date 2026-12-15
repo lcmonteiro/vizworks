@@ -126,9 +126,9 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
           />
         </label>
         <div className="field">
-          <span className="field-head section-head" title="Sent to Claude with every commit">Instructions{genButton("brief")}</span>
+          <span className="field-head section-head" title="Sent to Claude with every commit">Instructions</span>
         </div>
-        <label className="field">
+        <div className="field about-row">
           <textarea
             aria-label="What the board is about"
             className="one-line"
@@ -137,7 +137,8 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
             placeholder="What is this board for, who is it for, what tone? Claude reads this with every commit."
             onChange={(e) => onEdit({ context: e.target.value })}
           />
-        </label>
+          {genButton("brief")}
+        </div>
         <div className="field style-chips" role="group" aria-label="Suggested transformation styles">
           {STYLE_SUGGESTIONS.map((s) => (
             <button
