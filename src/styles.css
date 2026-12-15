@@ -423,3 +423,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 /* Every small button row (Generate, suggestions) is 22px tall with 6px to its box. */
 .board-panel .field-head, .board-panel .style-chips, .board-panel .about-row .gen { min-height: 22px; }
 .board-panel .instructions .style-chips { margin-top: 12px; }
+/* Generate is just its icon: a small round button; it pulses while Claude writes. */
+.board-panel .gen { justify-content: center; width: 22px; height: 22px; padding: 0; }
+.board-panel .gen.busy { opacity: 1; animation: gen-pulse 1s ease-in-out infinite; }
+@keyframes gen-pulse { 50% { opacity: 0.35; } }
