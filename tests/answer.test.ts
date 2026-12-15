@@ -4,6 +4,21 @@ import { quiet } from "./helpers";
 
 beforeEach(quiet);
 
+describe("readJson repairs stray quotes", () => {
+  const tail = ',"patch":[],"summary":"Centred the \'ola\' title","answers":[]}';
+  it("escapes unescaped attribute quotes inside the svg string", () => {
+    const out = readJson<{ svg: string; summary: string }>('{"svg":"<svg viewBox="0 0 10 10"><text id="ola-text" x="5">ola</text></svg>"' + tail);
+    expect(out.svg).toBe('<svg viewBox="0 0 10 10"><text id="ola-text" x="5">ola</text></svg>');
+    expect(out.summary).toBe("Centred the 'ola' title");
+  });
+  it("escapes quotes around text content", () => {
+    expect(readJson<{ svg: string }>('{"svg":"<svg><text>"ola", the title</text></svg>"' + tail).svg).toBe('<svg><text>"ola", the title</text></svg>');
+  });
+  it("drops invalid escapes such as a backslash before an apostrophe", () => {
+    expect(readJson<{ svg: string }>('{"svg":"<svg><text>it\\\'s</text></svg>"' + tail).svg).toBe("<svg><text>it's</text></svg>");
+  });
+});
+
 describe("readJson repairs", () => {
   it("accepts raw newlines and tabs inside strings", () => {
     expect(readJson('{"svg":"<svg>\n\t<g/></svg>"}')).toEqual({ svg: "<svg>\n\t<g/></svg>" });
