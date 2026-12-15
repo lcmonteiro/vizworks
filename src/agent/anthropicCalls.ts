@@ -2,6 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { DESIGN_SCHEMA, NAMING_SCHEMA } from "../domain/schema";
 import { describeBoard, DESIGN_INSTRUCTIONS, NAMING_INSTRUCTIONS } from "../domain/prompt";
 import type { DesignRequest, DesignResponse } from "../domain/types";
+import { logError } from "./log";
 import { AgentError, toDesign, toNaming } from "./answer";
 
 export { AgentError } from "./answer";
@@ -28,7 +29,10 @@ export async function askDesign(client: Anthropic, model: string, req: DesignReq
   });
   const message = await stream.finalMessage();
   if (message.stop_reason === "refusal") throw new AgentError("Claude declined this request. Try changing the notes.", 422);
-  if (message.stop_reason === "max_tokens") throw new AgentError("The design was too large to finish. Try a smaller sketch.");
+  if (message.stop_reason === "max_tokens") {
+    logError("incomplete response", { reason: "max_tokens", maxTokens: 64000, usage: message.usage });
+    throw new AgentError("Answer was cut off (max tokens, limit 64000). Try again with a smaller sketch.");
+  }
   const text = message.content.map((b) => (b.type === "text" ? b.text : "")).join("");
   return toDesign(text);
 }
@@ -42,6 +46,10 @@ export async function askNaming(client: Anthropic, model: string, text: string, 
     output_config: { format: { type: "json_schema", schema: NAMING_SCHEMA } },
     messages: [{ role: "user", content: image ? [imageBlock(image), { type: "text" as const, text }] : text }],
   });
+  if (message.stop_reason === "max_tokens") {
+    logError("incomplete response", { reason: "max_tokens", maxTokens: 1000, usage: message.usage });
+    throw new AgentError("Answer was cut off (max tokens, limit 1000). Try again.");
+  }
   const out = message.content.map((b) => (b.type === "text" ? b.text : "")).join("");
   return toNaming(out);
 }

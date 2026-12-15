@@ -58,7 +58,11 @@ async function chat(cfg: OpenAiConfig, system: string, parts: Part[], maxTokens:
   }
   const choices = data.choices ?? [];
   const choice = choices[0];
-  if (choices.some((c) => c.finish_reason === "length")) throw new AgentError("The answer was cut off. Try a smaller sketch or a model with a larger output limit.");
+  const cut = choices.find((c) => c.finish_reason === "length" || c.finish_reason === "max_tokens" || c.finish_reason === "incomplete");
+  if (cut) {
+    logError("incomplete response", { reason: cut.finish_reason, maxTokens, usage: data.usage });
+    throw new AgentError(`Answer was cut off (${cut.finish_reason === "length" ? "max tokens" : cut.finish_reason}, limit ${maxTokens}). Try again with a smaller sketch, or use a model with a larger output limit.`);
+  }
   // Some providers (Copilot with Claude models) split one reply across several choices; join them in order.
   const partText = (raw: unknown) => (typeof raw === "string" ? raw : Array.isArray(raw) ? raw.map((p) => (typeof p === "string" ? p : typeof (p as { text?: unknown })?.text === "string" ? (p as { text: string }).text : "")).join("") : "");
   const text = choices.map((c) => partText(c.message?.content ?? c.text)).join("");
