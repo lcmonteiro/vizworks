@@ -39,6 +39,11 @@ describe("OpenAI-compatible provider", () => {
     vi.stubGlobal("fetch", reply(msg({ content: `<think>plan</think>\n\`\`\`json\n${design}\n\`\`\`` })));
     expect((await askDesignOpenAi(cfg, req)).summary).toBe("done");
   });
+  it("joins the text of every choice when a provider splits one reply across several", async () => {
+    const half = Math.floor(design.length / 2);
+    vi.stubGlobal("fetch", reply({ choices: [{ message: { content: design.slice(0, half) }, finish_reason: null }, { message: { content: design.slice(half) }, finish_reason: "stop" }] }));
+    expect((await askDesignOpenAi(cfg, req)).summary).toBe("done");
+  });
   it("joins array content (strings and text parts)", async () => {
     vi.stubGlobal("fetch", reply(msg({ content: [{ type: "text", text: design.slice(0, 10) }, design.slice(10), { type: "image" }] })));
     expect((await askDesignOpenAi(cfg, req)).svg).toBe("<svg/>");

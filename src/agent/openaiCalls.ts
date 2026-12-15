@@ -49,17 +49,20 @@ async function chat(cfg: OpenAiConfig, system: string, parts: Part[], maxTokens:
   const bodyText = await res.text().catch(() => "");
   let data: Data = {};
   try { data = JSON.parse(bodyText) as Data; } catch { /* not JSON */ }
-  log("response", { url, model: cfg.model, status: res.status, ms: Date.now() - t0, contentType: res.headers.get("content-type"), topLevelKeys: Object.keys(data ?? {}), finishReason: data?.choices?.[0]?.finish_reason, contentKind: Array.isArray(data?.choices?.[0]?.message?.content) ? "array" : typeof data?.choices?.[0]?.message?.content, messageKeys: Object.keys(data?.choices?.[0]?.message ?? {}), usage: data?.usage, head: clip(bodyText, 600), tail: bodyText.slice(-300) });
+  log("response", { url, model: cfg.model, status: res.status, ms: Date.now() - t0, contentType: res.headers.get("content-type"), topLevelKeys: Object.keys(data ?? {}), finishReason: data?.choices?.[0]?.finish_reason, contentKind: Array.isArray(data?.choices?.[0]?.message?.content) ? "array" : typeof data?.choices?.[0]?.message?.content, messageKeys: Object.keys(data?.choices?.[0]?.message ?? {}), choiceCount: data?.choices?.length, usage: data?.usage, head: clip(bodyText, 600), tail: bodyText.slice(-300) });
   if (res.status === 401 || res.status === 403) throw new AgentError("The key was rejected. Check it in Setup.", 401);
   if (res.status === 429) throw new AgentError("Too many requests right now. Try again in a little while.", 429);
   if (!res.ok) {
     const msg = typeof data.error === "string" ? data.error : data.error?.message;
     throw new AgentError(msg || `The provider returned ${res.status}.`);
   }
-  const choice = data.choices?.[0];
-  if (choice?.finish_reason === "length") throw new AgentError("The answer was cut off. Try a smaller sketch or a model with a larger output limit.");
-  const raw = choice?.message?.content ?? choice?.text;
-  const text = typeof raw === "string" ? raw : Array.isArray(raw) ? raw.map((p) => (typeof p === "string" ? p : typeof (p as { text?: unknown })?.text === "string" ? (p as { text: string }).text : "")).join("") : "";
+  const choices = data.choices ?? [];
+  const choice = choices[0];
+  if (choices.some((c) => c.finish_reason === "length")) throw new AgentError("The answer was cut off. Try a smaller sketch or a model with a larger output limit.");
+  // Some providers (Copilot with Claude models) split one reply across several choices; join them in order.
+  const partText = (raw: unknown) => (typeof raw === "string" ? raw : Array.isArray(raw) ? raw.map((p) => (typeof p === "string" ? p : typeof (p as { text?: unknown })?.text === "string" ? (p as { text: string }).text : "")).join("") : "");
+  const text = choices.map((c) => partText(c.message?.content ?? c.text)).join("");
+  if (choices.length > 1) log("joined choices", { count: choices.length, lengths: choices.map((c) => partText(c.message?.content ?? c.text).length), finishReasons: choices.map((c) => c.finish_reason) });
   log("reply text", { head: clip(text, 600), tail: text.slice(-300) });
   if (!text.trim()) throw new AgentError(choice?.message?.refusal ? `The model declined: ${choice.message.refusal}` : `The model returned nothing${choice?.finish_reason ? ` (finish reason: ${choice.finish_reason})` : ""}. Try again.`);
   return text;
