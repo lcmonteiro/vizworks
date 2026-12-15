@@ -82,7 +82,8 @@ export function union(a: Rect | null, b: Rect): Rect {
 export function noteRect(note: Note): Rect {
   const h = noteHeight(note);
   if (note.intent === "hint") {
-    return { x: note.x - BUBBLE_LEFT, y: note.y - h - TAIL, w: NOTE_WIDTH, h: h + TAIL };
+    const bubble = { x: note.x - BUBBLE_LEFT, y: note.y - h - TAIL, w: NOTE_WIDTH, h: h + TAIL };
+    return note.area ? union(bubble, note.area) : bubble;
   }
   if (note.centered) {
     const { w, h: th } = textLayout(note);

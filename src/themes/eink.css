@@ -93,7 +93,7 @@
 [data-theme="eink"] .board-panel .vault-list li.on,
 [data-theme="eink"] .change-panel .commits > li.on { outline: 3px solid #000; }
 [data-theme="eink"] .commits > li.on { border-color: #000; }
-[data-theme="eink"] .board-panel .gen { border: 2px solid #000; }
+[data-theme="eink"] .board-panel .pill { border: 2px solid #000; }
 [data-theme="eink"] .board-panel .vault-list .del.sure { border: 2px solid var(--danger); }
 [data-theme="eink"] .toolbar button:hover:not(:disabled):not(.on),
 [data-theme="eink"] .panel button:hover:not(:disabled) { background: #fff; }
@@ -101,6 +101,7 @@
 [data-theme="eink"] .note.selected { box-shadow: 0 0 0 3px #0b3fbf; }
 [data-theme="eink"] .note.hint-bubble { border-color: #0b3fbf; }
 [data-theme="eink"] .removal-mark { border-color: #c8102e; background: transparent; border-width: 3px; }
-[data-theme="eink"] .board-panel .panel-head .eink-toggle { border: 2px solid #000 !important; }
-[data-theme="eink"] .board-panel .panel-head .eink-toggle.on,
-[data-theme="eink"] .board-panel .panel-head .eink-toggle.on:hover:not(:disabled) { background: #000; color: #fff; }
+[data-theme="eink"] .board-panel .eink-toggle { border: 2px solid #000 !important; }
+[data-theme="eink"] .board-panel .eink-toggle.on,
+[data-theme="eink"] .board-panel .eink-toggle.on:hover:not(:disabled) { background: #000; color: #fff; }
+[data-theme="eink"] .board-panel .eink-toggle.primary-head { background: #000; color: #fff; }

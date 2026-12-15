@@ -90,7 +90,11 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
     fitTo(board.design ? union(content, board.design.rect) : content);
   }, [board, fitTo]);
 
-  useKeyboardShortcuts({ undo, redo, deleteSelected, clearSelection, chooseTool, toolForKey, fit, zoomBy });
+  // Zoom and fit shortcuts only work in navigation mode.
+  const navigating = tool === "pan";
+  const navFit = useCallback(() => navigating && fit(), [navigating, fit]);
+  const navZoomBy = useCallback((f: number) => navigating && zoomBy(f), [navigating, zoomBy]);
+  useKeyboardShortcuts({ undo, redo, deleteSelected, clearSelection, chooseTool, toolForKey, fit: navFit, zoomBy: navZoomBy });
 
   const empty = board.strokes.length === 0 && board.notes.length === 0 && !board.design;
   const hasContent = board.strokes.length > 0 || board.notes.length > 0 || board.removals.length > 0;

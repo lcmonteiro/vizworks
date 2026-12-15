@@ -35,6 +35,8 @@ export interface Note {
   centered?: boolean;
   /** For a text box: its typography. */
   style?: TextStyle;
+  /** For a hint about an area (long press, then drag): the rectangle it is about; x, y is then its top-centre. */
+  area?: Rect;
 }
 
 export interface Rect {
@@ -95,6 +97,8 @@ export interface Removal {
 export interface Board {
   /** General context for the whole board, written by the person. */
   context: string;
+  /** How far Claude should go when it transforms the board (level of interpretation), written by the person. */
+  style?: string;
   /** Persistent layer. */
   design: Design | null;
   /** What the person calls this board. */
@@ -152,6 +156,8 @@ export interface DesignRequest {
     y: number;
     /** For a text box: the typography the person chose, sizes in image pixels. */
     typography?: string;
+    /** For a hint about an area: the rectangle, in image pixels. */
+    area?: Rect;
     /** For a hint on a design: the element under its pointed spot. */
     target?: HintTarget | null;
   }[];

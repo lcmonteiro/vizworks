@@ -58,7 +58,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
   // points at (the hint bubbles are only chrome and may stick out).
   let marks: Rect | null = null;
   for (const s of board.strokes) marks = union(marks, strokeBounds(s));
-  for (const n of board.notes) marks = union(marks, n.intent === "hint" ? { x: n.x, y: n.y, w: 0, h: 0 } : noteRect(n));
+  for (const n of board.notes) marks = union(marks, n.intent === "hint" ? n.area ?? { x: n.x, y: n.y, w: 0, h: 0 } : noteRect(n));
   // When every mark is inside the design, keep its frame, so the agent can edit it in place.
   const patchable = !!design && (!marks || contains(design.rect, marks));
   const rect = design ? (patchable ? design.rect : union(content, design.rect)) : content;
@@ -121,7 +121,15 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
     } else {
-      // A speech bubble whose tail tip is the spot the hint is about.
+      // A speech bubble whose tail tip is the spot the hint is about (or the top of its area).
+      if (note.area) {
+        ctx.save();
+        ctx.strokeStyle = HINT_COLOR;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(note.area.x, note.area.y, note.area.w, note.area.h);
+        ctx.restore();
+      }
       const bx = note.x - BUBBLE_LEFT;
       const by = note.y - TAIL - h;
       ctx.fillStyle = SNAPSHOT.hintBg;
@@ -155,7 +163,11 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
     // For a hint on a design, name the element under the spot it points at.
     const target =
       design && note.intent === "hint"
-        ? hitTarget(design.svg, (note.x - design.rect.x) / design.rect.w, (note.y - design.rect.y) / design.rect.h)
+        ? hitTarget(
+            design.svg,
+            ((note.area ? note.area.x + note.area.w / 2 : note.x) - design.rect.x) / design.rect.w,
+            ((note.area ? note.area.y + note.area.h / 2 : note.y) - design.rect.y) / design.rect.h,
+          )
         : undefined;
     return {
       n,
@@ -163,6 +175,16 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
       text: note.text,
       x: Math.round((note.x - rect.x) * scale),
       y: Math.round((note.y - rect.y) * scale),
+      ...(note.area
+        ? {
+            area: {
+              x: Math.round((note.area.x - rect.x) * scale),
+              y: Math.round((note.area.y - rect.y) * scale),
+              w: Math.round(note.area.w * scale),
+              h: Math.round(note.area.h * scale),
+            },
+          }
+        : {}),
       ...(target !== undefined ? { target } : {}),
       ...(note.intent === "text" ? { typography: describeStyle(note.style ?? DEFAULT_TEXT_STYLE, scale) } : {}),
     };

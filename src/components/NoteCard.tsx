@@ -44,6 +44,7 @@ export function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, on
   const field = (
     <textarea
       ref={text}
+      data-note-id={note.id}
       rows={1}
       readOnly={locked}
       tabIndex={locked ? -1 : 0}
@@ -97,6 +98,12 @@ export function NoteCard({ note, selected, autoFocus, onFocused, onDragStart, on
   // A hint: a speech bubble above the spot it points at, tail down to the pin.
   return (
     <>
+      {note.area && (
+        <span
+          className="hint-area"
+          style={{ left: note.area.x, top: note.area.y, width: note.area.w, height: note.area.h }}
+        />
+      )}
       <span className="pin" style={{ left: note.x, top: note.y }} />
       <div
         className={`note hint-bubble${selected ? " selected" : ""}`}
