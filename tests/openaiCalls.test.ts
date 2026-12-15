@@ -102,3 +102,58 @@ describe("OpenAI-compatible provider", () => {
     expect(e.message).toContain("example.test");
   });
 });
+
+describe("asking again when the reply is unreadable", () => {
+  const seq = (...texts: string[]) => {
+    let i = 0;
+    return vi.fn(async () => new Response(JSON.stringify(msg({ content: texts[Math.min(i++, texts.length - 1)] })), { status: 200 }));
+  };
+  const bodyOf = (f: ReturnType<typeof seq>, n: number) => JSON.parse(((f.mock.calls[n] as unknown as [string, RequestInit])[1]).body as string);
+
+  it("feeds the bad reply and the error back, then uses the corrected one", async () => {
+    const f = seq("I cannot do that, sorry", design);
+    vi.stubGlobal("fetch", f);
+    expect((await askDesignOpenAi(cfg, req)).summary).toBe("done");
+    expect(f).toHaveBeenCalledTimes(2);
+    const msgs = bodyOf(f, 1).messages;
+    expect(msgs[2]).toEqual({ role: "assistant", content: "I cannot do that, sorry" });
+    expect(msgs[3].role).toBe("user");
+    expect(msgs[3].content).toContain("could not be read");
+    expect(msgs[3].content).toContain("no JSON object");
+  });
+  it("does not ask again for a valid reply", async () => {
+    const f = seq(design);
+    vi.stubGlobal("fetch", f);
+    await askDesignOpenAi(cfg, req);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+  it("retries a reply that only had a bare SVG, rather than losing the summary", async () => {
+    const f = seq('{"svg": <svg></svg>}', design);
+    vi.stubGlobal("fetch", f);
+    expect((await askDesignOpenAi(cfg, req)).summary).toBe("done");
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+  it("gives up after two retries and then fails with the reason", async () => {
+    const f = seq("nope");
+    vi.stubGlobal("fetch", f);
+    await expect(askDesignOpenAi(cfg, req)).rejects.toThrow("couldn't be read");
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+  it("on the last attempt still falls back to a bare SVG", async () => {
+    const f = seq('{"svg": <svg></svg>}');
+    vi.stubGlobal("fetch", f);
+    expect((await askDesignOpenAi(cfg, req)).svg).toBe("<svg></svg>");
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+  it("does not retry a provider error", async () => {
+    const f = reply({ error: { message: "boom" } }, 500);
+    vi.stubGlobal("fetch", f);
+    await expect(askDesignOpenAi(cfg, req)).rejects.toThrow("boom");
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+  it("retries naming too", async () => {
+    const f = seq("hmm", '{"name":"A","brief":"B"}');
+    vi.stubGlobal("fetch", f);
+    expect(await askNamingOpenAi(cfg, "t", null)).toEqual({ name: "A", brief: "B" });
+  });
+});

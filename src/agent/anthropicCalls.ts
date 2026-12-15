@@ -3,7 +3,7 @@ import { DESIGN_SCHEMA, NAMING_SCHEMA } from "../domain/schema";
 import { describeBoard, DESIGN_INSTRUCTIONS, NAMING_INSTRUCTIONS } from "../domain/prompt";
 import type { DesignRequest, DesignResponse } from "../domain/types";
 import { logError } from "./log";
-import { AgentError, toDesign, toNaming } from "./answer";
+import { AgentError, askUntilValid, fixRequest, toDesign, toNaming, type Feedback } from "./answer";
 
 export { AgentError } from "./answer";
 
@@ -18,6 +18,13 @@ const imageBlock = (data: string) => ({ type: "image" as const, source: { type: 
 
 /** `req.image` is the sketch as base64 PNG, when one is sent. */
 export async function askDesign(client: Anthropic, model: string, req: DesignRequest): Promise<DesignResponse> {
+  const first = { role: "user" as const, content: [...(req.image ? [imageBlock(req.image)] : []), { type: "text" as const, text: describeBoard(req) }] };
+  return askUntilValid((fb) => designOnce(client, model, [first, ...followUp(fb)]), toDesign);
+}
+
+const followUp = (fb?: Feedback) => (fb ? [{ role: "assistant" as const, content: fb.reply }, { role: "user" as const, content: fixRequest(fb.error) }] : []);
+
+async function designOnce(client: Anthropic, model: string, messages: Anthropic.Beta.BetaMessageParam[]): Promise<string> {
   const stream = client.beta.messages.stream({
     model,
     max_tokens: 64000,
@@ -25,7 +32,7 @@ export async function askDesign(client: Anthropic, model: string, req: DesignReq
     fallbacks: "default",
     system: DESIGN_INSTRUCTIONS,
     output_config: { effort: "high", format: { type: "json_schema", schema: DESIGN_SCHEMA } },
-    messages: [{ role: "user", content: [...(req.image ? [imageBlock(req.image)] : []), { type: "text" as const, text: describeBoard(req) }] }],
+    messages,
   });
   const message = await stream.finalMessage();
   if (message.stop_reason === "refusal") throw new AgentError("Claude declined this request. Try changing the notes.", 422);
@@ -33,23 +40,27 @@ export async function askDesign(client: Anthropic, model: string, req: DesignReq
     logError("incomplete response", { reason: "max_tokens", maxTokens: 64000, usage: message.usage });
     throw new AgentError("Answer was cut off (max tokens, limit 64000). Try again with a smaller sketch.");
   }
-  const text = message.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-  return toDesign(text);
+  return message.content.map((b) => (b.type === "text" ? b.text : "")).join("");
 }
 
 /** A suggested name and brief; `image` is the board as base64 PNG, when there is one. */
 export async function askNaming(client: Anthropic, model: string, text: string, image: string | null): Promise<{ name: string; brief: string }> {
+  const first = { role: "user" as const, content: image ? [imageBlock(image), { type: "text" as const, text }] : text };
+  return askUntilValid((fb) => namingOnce(client, model, [first, ...followUp(fb)]), toNaming);
+}
+
+async function namingOnce(client: Anthropic, model: string, messages: Anthropic.MessageParam[]): Promise<string> {
   const message = await client.messages.create({
     model,
     max_tokens: 1000,
     system: NAMING_INSTRUCTIONS,
     output_config: { format: { type: "json_schema", schema: NAMING_SCHEMA } },
-    messages: [{ role: "user", content: image ? [imageBlock(image), { type: "text" as const, text }] : text }],
+    messages,
   });
   if (message.stop_reason === "max_tokens") {
     logError("incomplete response", { reason: "max_tokens", maxTokens: 1000, usage: message.usage });
     throw new AgentError("Answer was cut off (max tokens, limit 1000). Try again.");
   }
   const out = message.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-  return toNaming(out);
+  return out;
 }
