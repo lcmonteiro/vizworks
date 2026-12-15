@@ -4,6 +4,18 @@ import { quiet } from "./helpers";
 
 beforeEach(quiet);
 
+describe("readJson repairs", () => {
+  it("accepts raw newlines and tabs inside strings", () => {
+    expect(readJson('{"svg":"<svg>\n\t<g/></svg>"}')).toEqual({ svg: "<svg>\n\t<g/></svg>" });
+  });
+  it("closes a reply that stops early", () => {
+    expect(readJson('{"svg":"<svg/>","patch":[],"summary":"x"')).toEqual({ svg: "<svg/>", patch: [], summary: "x" });
+  });
+  it("falls back to the bare SVG when the JSON is beyond repair", () => {
+    expect(readJson('{"svg": <svg><g/></svg>}')).toEqual({ svg: "<svg><g/></svg>" });
+  });
+});
+
 describe("readJson", () => {
   it("reads plain JSON", () => {
     expect(readJson('{"a":1}')).toEqual({ a: 1 });
