@@ -414,3 +414,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 /* No scroll bars anywhere: things still scroll, the bars are just not drawn. */
 * { scrollbar-width: none; }
 *::-webkit-scrollbar { display: none; }
+/* Save and New live in the header, right after the title. */
+.board-panel .head-main { gap: 8px; }
+.board-panel .head-main h2 { margin: 0 4px 0 0; }
+.board-panel .panel-head .eink-toggle.primary-head { background: var(--solid); color: var(--on-solid); border-color: var(--solid) !important; font-weight: 600; }
+.board-panel .panel-head .eink-toggle.primary-head:hover:not(:disabled) { background: var(--solid-hover); }

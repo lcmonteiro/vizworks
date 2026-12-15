@@ -101,7 +101,20 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
   return (
     <aside className="panel board-panel">
       <div className="panel-head">
-        <h2>Board</h2>
+        <div className="head-actions head-main">
+          <h2>Board</h2>
+          <button className="eink-toggle primary-head" onClick={save}>Save</button>
+          <button
+            className="eink-toggle"
+            title="Start an empty board (Ctrl+Z brings the old one back)"
+            onClick={() => {
+              onReplace(emptyBoard);
+              setNote("");
+            }}
+          >
+            New
+          </button>
+        </div>
         <div className="head-actions">
           <button
             className={`eink-toggle${theme === "eink" ? " on" : ""}`}
@@ -164,20 +177,6 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
             placeholder="How far to go: keep my sketch close, or reinterpret it freely? Polish only, or redesign?"
             onChange={(e) => onEdit({ style: e.target.value })}
           />
-        </div>
-        <div className="field">
-          <div className="row-buttons">
-            <button className="primary" onClick={save}>Save</button>
-            <button
-              title="Start an empty board (Ctrl+Z brings the old one back)"
-              onClick={() => {
-                onReplace(emptyBoard);
-                setNote("");
-              }}
-            >
-              New
-            </button>
-          </div>
         </div>
         {(note || saved) && <p className="muted">{note || `Last saved ${when(saved!.savedAt)}`}</p>}
       </section>
