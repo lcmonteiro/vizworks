@@ -93,8 +93,7 @@
 [data-theme="eink"] .board-panel .vault-list li.on,
 [data-theme="eink"] .change-panel .commits > li.on { outline: 3px solid #000; }
 [data-theme="eink"] .commits > li.on { border-color: #000; }
-[data-theme="eink"] .board-panel .style-chips button, [data-theme="eink"] .board-panel .gen { border: 2px solid #000; }
-[data-theme="eink"] .board-panel .gen { border: 2px solid #000; }
+[data-theme="eink"] .board-panel .pill { border: 2px solid #000; }
 [data-theme="eink"] .board-panel .vault-list .del.sure { border: 2px solid var(--danger); }
 [data-theme="eink"] .toolbar button:hover:not(:disabled):not(.on),
 [data-theme="eink"] .panel button:hover:not(:disabled) { background: #fff; }

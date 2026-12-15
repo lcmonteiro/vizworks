@@ -345,15 +345,6 @@ button:disabled { opacity: 0.4; cursor: default; }
 .note.text-box.locked .drag-edge, .note.text-box.locked .text-bar { display: none; }
 .note.text-box.locked textarea { cursor: inherit; caret-color: transparent; }
 
-.board-panel .field-head { display: flex; align-items: center; justify-content: space-between; min-height: 22px; }
-.board-panel .section-head { font-weight: 600; }
-.board-panel .style-chips { display: flex; flex-direction: row; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 6px; overflow-x: auto; }
-.board-panel .style-chips button { flex: 0 0 auto; white-space: nowrap; }
-.board-panel .style-chips button { border: 1px solid var(--field-border, var(--shadow-line)); background: transparent; color: var(--muted); font-size: 11px; line-height: 1.3; padding: 1px 8px; border-radius: 999px; }
-.board-panel .style-chips button:hover, .board-panel .style-chips button.on { background: var(--field-hover); color: var(--text); }
-.board-panel .gen { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 500; padding: 3px 8px; border-radius: 999px; }
-.board-panel .gen:hover:not(:disabled) { background: var(--field-hover); color: var(--text); }
-.board-panel .gen:disabled { opacity: 0.55; }
 
 .board-panel .head-actions { display: flex; align-items: center; gap: 6px; }
 .board-panel .panel-head .eink-toggle { height: 22px; padding: 0 9px !important; border: 1px solid var(--line-strong) !important; border-radius: 999px; background: transparent; font-size: 11px; line-height: 1; font-weight: 500; }
@@ -407,27 +398,19 @@ button:disabled { opacity: 0.4; cursor: default; }
 
 .board-panel button.link { border: 0; background: transparent; padding: 0; margin-left: 6px; color: var(--muted); text-decoration: underline; font-size: 11.5px; }
 
-/* One line to start with; grows with the text where the browser supports it. */
+/* Board panel rhythm: blocks 14px apart; inside a block, a 22px head row (label left, small buttons right) sits 6px above its box. */
+.board-panel section { gap: 14px; }
+.board-panel .block { display: flex; flex-direction: column; gap: 6px; }
+.board-panel .block-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 22px; font-size: 12px; font-weight: 500; letter-spacing: 0.01em; color: var(--muted-2); }
+.board-panel .block-head.chips { justify-content: flex-end; flex-wrap: nowrap; overflow-x: auto; }
+.board-panel .block textarea, .board-panel .block input { font-size: 14px; }
+.board-panel .block input.name-input { font-size: 14px; font-weight: 600; }
 .board-panel textarea.one-line { field-sizing: content; min-height: 0; max-height: 40vh; }
-.board-panel .about-row { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
-.board-panel .about-row .gen { align-self: flex-end; }
-/* The instructions block: heading, Generate, the about box, suggestions and the style box sit close together. */
-.board-panel .instructions { display: flex; flex-direction: column; gap: 6px; }
-/* Every Generate button matches the suggestion buttons. */
-.board-panel .gen { border: 1px solid var(--field-border, var(--shadow-line)); background: transparent; color: var(--muted); font-size: 11px; line-height: 1.3; padding: 1px 8px; gap: 4px; border-radius: 999px; }
-.board-panel .gen svg { width: 11px; height: 11px; }
-.board-panel .gen:hover:not(:disabled) { background: var(--field-hover); color: var(--text); }
+/* The small pill buttons (Generate, suggestions): one size, one style. */
+.board-panel .pill { box-sizing: border-box; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 3px; height: 18px; padding: 0 8px; margin: 0; white-space: nowrap; border: 1px solid var(--field-border, var(--shadow-line)); border-radius: 999px; background: transparent; color: var(--muted); font-size: 10px; font-weight: 500; line-height: 1; }
+.board-panel .pill svg { width: 10px; height: 10px; }
+.board-panel .pill:hover:not(:disabled), .board-panel .pill.on { background: var(--field-hover); color: var(--text); }
+.board-panel .pill:disabled { opacity: 0.55; }
 /* No scroll bars anywhere: things still scroll, the bars are just not drawn. */
 * { scrollbar-width: none; }
 *::-webkit-scrollbar { display: none; }
-/* Every small button row (Generate, suggestions) is 22px tall with 6px to its box. */
-.board-panel .field-head, .board-panel .style-chips, .board-panel .about-row .gen { min-height: 22px; }
-.board-panel .instructions .style-chips { margin-top: 12px; }
-/* Both Generate buttons and the suggestion buttons are exactly the same size. */
-.board-panel .gen, .board-panel .style-chips button { box-sizing: border-box; height: 22px; min-height: 22px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; line-height: 1; padding: 0 10px; margin: 0; }
-/* Smaller still. */
-.board-panel .gen, .board-panel .style-chips button { height: 18px; min-height: 18px; font-size: 10px; padding: 0 8px; gap: 3px; }
-.board-panel .gen svg { width: 10px; height: 10px; }
-/* Smaller again. */
-.board-panel .gen, .board-panel .style-chips button { height: 15px; min-height: 15px; font-size: 9px; padding: 0 6px; gap: 2px; }
-.board-panel .gen svg { width: 9px; height: 9px; }

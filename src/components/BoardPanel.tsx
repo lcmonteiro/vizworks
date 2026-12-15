@@ -116,21 +116,24 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
       </div>
 
       <section>
-        <label className="field">
-          <span className="field-head">Name{genButton("name")}</span>
+        <div className="block">
+          <div className="block-head">
+            <span>Name</span>
+            {genButton("name")}
+          </div>
           <input
             className="name-input"
+            aria-label="Name"
             value={board.name ?? ""}
             placeholder="Untitled board"
             onChange={(e) => onEdit({ name: e.target.value })}
           />
-        </label>
-        <div className="instructions">
-        <div className="field">
-          <span className="field-head section-head" title="Sent to Claude with every commit">Instructions</span>
         </div>
-        <div className="field about-row">
-          {genButton("brief")}
+        <div className="block">
+          <div className="block-head" title="Sent to Claude with every commit">
+            <span>Instructions</span>
+            {genButton("brief")}
+          </div>
           <textarea
             aria-label="What the board is about"
             className="one-line"
@@ -140,28 +143,27 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
             onChange={(e) => onEdit({ context: e.target.value })}
           />
         </div>
-        <div className="field style-chips" role="group" aria-label="Suggested transformation styles">
-          {STYLE_SUGGESTIONS.map((s) => (
-            <button
-              key={s.label}
-              type="button"
-              className={(board.style ?? "").trim() === s.text ? "on" : ""}
-              title={s.text}
-              onClick={() => onEdit({ style: s.text })}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-        <label className="field">
+        <div className="block">
+          <div className="block-head chips" role="group" aria-label="Suggested transformation styles">
+            {STYLE_SUGGESTIONS.map((s) => (
+              <button
+                key={s.label}
+                type="button"
+                className={`pill${(board.style ?? "").trim() === s.text ? " on" : ""}`}
+                title={s.text}
+                onClick={() => onEdit({ style: s.text })}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
           <textarea
             aria-label="Transformation style"
-            rows={3}
+            rows={2}
             value={board.style ?? ""}
             placeholder="How far to go: keep my sketch close, or reinterpret it freely? Polish only, or redesign?"
             onChange={(e) => onEdit({ style: e.target.value })}
           />
-        </label>
         </div>
         <div className="field">
           <div className="row-buttons">
