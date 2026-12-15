@@ -407,7 +407,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .board-panel .block input.name-input { font-size: 14px; font-weight: 600; }
 .board-panel textarea.one-line { field-sizing: content; min-height: 0; max-height: 40vh; }
 /* The small pill buttons (Generate, suggestions): one size, one style. */
-.board-panel .pill { box-sizing: border-box; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 2px; height: 14px; padding: 0 6px; margin: 0; white-space: nowrap; border: 1px solid var(--field-border, var(--shadow-line)); border-radius: 999px; background: transparent; color: var(--muted); font-size: 9px; font-weight: 500; line-height: 1; }
+.board-panel .pill { box-sizing: border-box; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 3px; width: 64px; height: 14px; padding: 0; margin: 0; white-space: nowrap; border: 1px solid var(--field-border, var(--shadow-line)); border-radius: 999px; background: transparent; color: var(--muted); font-size: 9px; font-weight: 500; line-height: 1; }
 .board-panel .pill svg { width: 8px; height: 8px; }
 .board-panel .pill:hover:not(:disabled), .board-panel .pill.on { background: var(--field-hover); color: var(--text); }
 .board-panel .pill:disabled { opacity: 0.55; }
