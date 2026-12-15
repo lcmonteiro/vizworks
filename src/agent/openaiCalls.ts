@@ -1,5 +1,6 @@
 import { describeBoard, DESIGN_INSTRUCTIONS, JSON_FORMAT, NAMING_FORMAT, NAMING_INSTRUCTIONS } from "../domain/prompt";
 import type { DesignRequest, DesignResponse } from "../domain/types";
+import { clip, log, logError } from "./log";
 import { AgentError, toDesign, toNaming } from "./answer";
 
 /**
@@ -20,11 +21,16 @@ export interface OpenAiConfig {
 
 type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 
+type Data = { choices?: { message?: { content?: unknown; refusal?: string | null }; text?: string; finish_reason?: string }[]; error?: { message?: string } | string; usage?: unknown };
+
 async function chat(cfg: OpenAiConfig, system: string, parts: Part[], maxTokens: number): Promise<string> {
   const key = typeof cfg.key === "function" ? await cfg.key() : cfg.key;
+  const url = `${cfg.baseUrl.replace(/\/+$/, "")}/chat/completions`;
+  const t0 = Date.now();
+  log("request", { url, model: cfg.model, maxTokens, extraHeaders: Object.keys(cfg.headers ?? {}), hasKey: !!key, parts: parts.map((p) => p.type) });
   let res: Response;
   try {
-    res = await fetch(`${cfg.baseUrl.replace(/\/+$/, "")}/chat/completions`, {
+    res = await fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}), ...cfg.headers },
       body: JSON.stringify({
@@ -36,20 +42,26 @@ async function chat(cfg: OpenAiConfig, system: string, parts: Part[], maxTokens:
         ],
       }),
     });
-  } catch {
+  } catch (e) {
+    logError("network error", { url, error: String(e) });
     throw new AgentError(`Couldn't reach ${new URL(cfg.baseUrl).host}. Check the address and your connection (a browser also needs the service to allow it, CORS).`);
   }
+  const bodyText = await res.text().catch(() => "");
+  let data: Data = {};
+  try { data = JSON.parse(bodyText) as Data; } catch { /* not JSON */ }
+  log("response", { url, model: cfg.model, status: res.status, ms: Date.now() - t0, contentType: res.headers.get("content-type"), topLevelKeys: Object.keys(data ?? {}), finishReason: data?.choices?.[0]?.finish_reason, contentKind: Array.isArray(data?.choices?.[0]?.message?.content) ? "array" : typeof data?.choices?.[0]?.message?.content, messageKeys: Object.keys(data?.choices?.[0]?.message ?? {}), usage: data?.usage, raw: clip(bodyText, 1000) });
   if (res.status === 401 || res.status === 403) throw new AgentError("The key was rejected. Check it in Setup.", 401);
   if (res.status === 429) throw new AgentError("Too many requests right now. Try again in a little while.", 429);
-  const data = (await res.json().catch(() => ({}))) as { choices?: { message?: { content?: string }; finish_reason?: string }[]; error?: { message?: string } | string };
   if (!res.ok) {
     const msg = typeof data.error === "string" ? data.error : data.error?.message;
     throw new AgentError(msg || `The provider returned ${res.status}.`);
   }
   const choice = data.choices?.[0];
   if (choice?.finish_reason === "length") throw new AgentError("The answer was cut off. Try a smaller sketch or a model with a larger output limit.");
-  const text = choice?.message?.content;
-  if (!text) throw new AgentError("The model returned nothing. Try again.");
+  const raw = choice?.message?.content ?? choice?.text;
+  const text = typeof raw === "string" ? raw : Array.isArray(raw) ? raw.map((p) => (typeof p === "string" ? p : typeof (p as { text?: unknown })?.text === "string" ? (p as { text: string }).text : "")).join("") : "";
+  log("reply text", { length: text.length, text: clip(text) });
+  if (!text.trim()) throw new AgentError(choice?.message?.refusal ? `The model declined: ${choice.message.refusal}` : `The model returned nothing${choice?.finish_reason ? ` (finish reason: ${choice.finish_reason})` : ""}. Try again.`);
   return text;
 }
 

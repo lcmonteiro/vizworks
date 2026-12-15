@@ -1,5 +1,6 @@
 import { describeBoard, DESIGN_INSTRUCTIONS, JSON_FORMAT, NAMING_FORMAT, NAMING_INSTRUCTIONS } from "../domain/prompt";
 import type { DesignRequest, DesignResponse } from "../domain/types";
+import { logError } from "./log";
 import type { DesignAgent } from "./DesignAgent";
 
 const SAMPLE_ERRORS: Record<string, string> = {
@@ -31,6 +32,7 @@ export const artifactAgent: DesignAgent = {
       return { svg: out.svg, patch: Array.isArray(out.patch) ? out.patch : [], summary: String(out.summary ?? ""), answers: Array.isArray(out.answers) ? out.answers : [] };
     } catch (e) {
       const code = (e as { code?: string }).code ?? "";
+      logError("artifact sample failed", { code, error: e });
       if (code === "cancelled") throw new Error("Cancelled.");
       throw new Error(SAMPLE_ERRORS[code] ?? "Claude couldn't finish the design. Try again.");
     }
@@ -45,6 +47,7 @@ export const artifactAgent: DesignAgent = {
       return { name: String(out.name ?? "").trim(), brief: String(out.brief ?? "").trim() };
     } catch (e) {
       const code = (e as { code?: string }).code ?? "";
+      logError("artifact sample failed", { code, error: e });
       if (code === "cancelled") throw new Error("Cancelled.");
       throw new Error(SAMPLE_ERRORS[code] ?? "Claude couldn't write that. Try again.");
     }
