@@ -13,7 +13,9 @@
     "typecheck": "tsc --noEmit",
     "build:artifact": "node scripts/build-artifact.mjs",
     "build:pages": "tsc --noEmit && VITE_STATIC=1 VITE_BASE=/vizworks/ vite build",
-    "copilot-login": "node scripts/copilot-login.mjs"
+    "copilot-login": "node scripts/copilot-login.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "repository": {
     "type": "git",
@@ -32,6 +34,7 @@
     "concurrently": "^10.1.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }
