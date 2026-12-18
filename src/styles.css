@@ -276,7 +276,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 /* The title row stays on top while a panel scrolls, so the close button is always there. */
 .panel.board-panel .panel-head, .panel.change-panel .panel-head {
   position: sticky; top: -20px; z-index: 3; background: var(--surface);
-  margin: -20px -22px 0; padding: 16px 22px 10px;
+  margin: -20px -22px 0; padding: 12px 22px;
 }
 
 /* Change log: same quiet style as the Board panel. */
@@ -424,7 +424,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 :is(.board-panel, .change-panel) .eink-toggle.primary-head:hover:not(:disabled) { background: var(--solid-hover); }
 .board-panel .modes-row { display: flex; gap: 6px; align-items: center; }
 /* Board panel header: title, Save, New and × share one 24px row, centered, with equal 6px gaps. */
-.board-panel .panel-head, .change-panel .panel-head { align-items: center; min-height: 24px; }
+/* 24px buttons plus a 12px margin above and below, so the header always encloses them. */
+.board-panel .panel-head, .change-panel .panel-head { align-items: center; min-height: 48px; overflow: visible; }
 .board-panel .panel-head h2, .change-panel .panel-head h2 { margin: 0; line-height: 24px; }
 :is(.board-panel, .change-panel) .panel-head .head-actions { gap: 6px; }
 :is(.board-panel, .change-panel) .eink-toggle { box-sizing: border-box; height: 24px; display: inline-flex; align-items: center; justify-content: center; margin: 0; }
