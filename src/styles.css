@@ -429,8 +429,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 :is(.board-panel, .change-panel) .panel-head .head-actions { gap: 6px; }
 :is(.board-panel, .change-panel) .eink-toggle { box-sizing: border-box; height: 24px; display: inline-flex; align-items: center; justify-content: center; margin: 0; }
 :is(.board-panel, .change-panel) .panel-head .head-actions > button:last-child { box-sizing: border-box; width: 24px; height: 24px; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; line-height: 1; margin: 0; }
-/* Header icon buttons (Save, New, Clear): same 24px round shape as the close button, outlined like the other small buttons. */
-:is(.board-panel, .change-panel) .panel-head .icon-head { box-sizing: border-box; width: 24px; height: 24px; padding: 0 !important; margin: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line-strong) !important; border-radius: 999px; background: transparent; color: var(--text); }
+/* Header icon buttons (Save, New, Clear): 24px tall pills, wider than the close button, outlined like the other small buttons. */
+:is(.board-panel, .change-panel) .panel-head .icon-head { box-sizing: border-box; width: 38px; height: 24px; padding: 0 !important; margin: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line-strong) !important; border-radius: 999px; background: transparent; color: var(--text); }
 :is(.board-panel, .change-panel) .panel-head .icon-head:hover:not(:disabled) { background: var(--field-hover); }
 :is(.board-panel, .change-panel) .panel-head .icon-head.primary-head { background: var(--solid); color: var(--on-solid); border-color: var(--solid) !important; }
 :is(.board-panel, .change-panel) .panel-head .icon-head.primary-head:hover:not(:disabled) { background: var(--solid-hover); }
