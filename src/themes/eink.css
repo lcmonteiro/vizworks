@@ -101,7 +101,9 @@
 [data-theme="eink"] .note.selected { box-shadow: 0 0 0 3px #0b3fbf; }
 [data-theme="eink"] .note.hint-bubble { border-color: #0b3fbf; }
 [data-theme="eink"] .removal-mark { border-color: #c8102e; background: transparent; border-width: 3px; }
-[data-theme="eink"] .board-panel .eink-toggle { border: 2px solid #000 !important; }
-[data-theme="eink"] .board-panel .eink-toggle.on,
-[data-theme="eink"] .board-panel .eink-toggle.on:hover:not(:disabled) { background: #000; color: #fff; }
-[data-theme="eink"] .board-panel .eink-toggle.primary-head { background: #000; color: #fff; }
+[data-theme="eink"] :is(.board-panel, .change-panel) .eink-toggle { border: 2px solid #000 !important; }
+[data-theme="eink"] :is(.board-panel, .change-panel) .eink-toggle.on,
+[data-theme="eink"] :is(.board-panel, .change-panel) .eink-toggle.on:hover:not(:disabled) { background: #000; color: #fff; }
+[data-theme="eink"] :is(.board-panel, .change-panel) .eink-toggle.primary-head { background: #000; color: #fff; }
+[data-theme="eink"] :is(.board-panel, .change-panel) .panel-head .icon-head { border: 2px solid #000 !important; }
+[data-theme="eink"] :is(.board-panel, .change-panel) .panel-head .icon-head.primary-head { background: #000; color: #fff; }

@@ -103,16 +103,19 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
       <div className="panel-head">
         <h2>Board</h2>
         <div className="head-actions">
-          <button className="eink-toggle primary-head" onClick={save}>Save</button>
+          <button className="icon-head primary-head" title="Save this board" aria-label="Save" onClick={save}>
+            <Icon name="save" size={15} />
+          </button>
           <button
-            className="eink-toggle"
-            title="Start an empty board (Ctrl+Z brings the old one back)"
+            className="icon-head"
+            title="New board (Ctrl+Z brings the old one back)"
+            aria-label="New board"
             onClick={() => {
               onReplace(emptyBoard);
               setNote("");
             }}
           >
-            New
+            <Icon name="newfile" size={15} />
           </button>
           <button title="Close panel" onClick={onClose}>×</button>
         </div>

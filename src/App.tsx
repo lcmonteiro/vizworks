@@ -191,6 +191,8 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           onView={setViewing}
           onResetHead={resetHead}
           onRemove={removeOne}
+          empty={empty}
+          onClear={() => update((b) => ({ ...b, strokes: [], notes: [], removals: [], design: null, history: [] }))}
         />
       )}
       <div className="stage">
@@ -223,8 +225,6 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           canRedo={canRedo}
           undo={undo}
           redo={redo}
-          empty={empty}
-          onClear={() => update((b) => ({ ...b, strokes: [], notes: [], removals: [], design: null, history: [] }))}
           hasDesign={!!board.design}
           color={color}
           setColor={setColor}

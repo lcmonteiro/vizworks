@@ -1,6 +1,7 @@
 import { deltaThumb, describeDelta } from "../domain/designDelta";
 import type { Board } from "../domain/types";
 import { AnswersList } from "./AnswersList";
+import { Icon } from "./icons";
 
 interface Props {
   board: Board;
@@ -16,16 +17,25 @@ interface Props {
   onResetHead: (k: number) => void;
   /** Drop just this commit's changes and apply the later ones again. */
   onRemove: (k: number) => void;
+  /** Nothing on the board: clearing does nothing. */
+  empty: boolean;
+  /** Wipe the board (sketch, notes, design and commits); Ctrl+Z brings it back. */
+  onClear: () => void;
 }
 
 /** Side panel: the commits, each with only what it changed. */
-export function ChangeLog({ board, svg, copied, copy, onClose, viewing, onView, onResetHead, onRemove }: Props) {
+export function ChangeLog({ board, svg, copied, copy, onClose, viewing, onView, onResetHead, onRemove, empty, onClear }: Props) {
   const history = board.history ?? [];
   return (
     <aside className="panel change-panel">
       <div className="panel-head">
         <h2>Change log</h2>
-        <button title="Close panel" onClick={onClose}>×</button>
+        <div className="head-actions">
+          <button className="icon-head" title="Clear board (Ctrl+Z brings it back)" aria-label="Clear board" disabled={empty} onClick={onClear}>
+            <Icon name="trash" size={15} />
+          </button>
+          <button title="Close panel" onClick={onClose}>×</button>
+        </div>
       </div>
 
       {svg && (
