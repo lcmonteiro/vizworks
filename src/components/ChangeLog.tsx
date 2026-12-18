@@ -1,6 +1,7 @@
 import { deltaThumb, describeDelta } from "../domain/designDelta";
 import type { Board } from "../domain/types";
 import { AnswersList } from "./AnswersList";
+import { Icon } from "./icons";
 
 interface Props {
   board: Board;
@@ -30,8 +31,8 @@ export function ChangeLog({ board, svg, copied, copy, onClose, viewing, onView, 
       <div className="panel-head">
         <h2>Change log</h2>
         <div className="head-actions">
-          <button className="eink-toggle" title="Clear board (Ctrl+Z brings it back)" disabled={empty} onClick={onClear}>
-            Clear
+          <button className="icon-head" title="Clear board (Ctrl+Z brings it back)" aria-label="Clear board" disabled={empty} onClick={onClear}>
+            <Icon name="trash" size={15} />
           </button>
           <button title="Close panel" onClick={onClose}>×</button>
         </div>

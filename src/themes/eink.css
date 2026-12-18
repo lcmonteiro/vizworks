@@ -105,3 +105,5 @@
 [data-theme="eink"] :is(.board-panel, .change-panel) .eink-toggle.on,
 [data-theme="eink"] :is(.board-panel, .change-panel) .eink-toggle.on:hover:not(:disabled) { background: #000; color: #fff; }
 [data-theme="eink"] :is(.board-panel, .change-panel) .eink-toggle.primary-head { background: #000; color: #fff; }
+[data-theme="eink"] :is(.board-panel, .change-panel) .panel-head .icon-head { border: 2px solid #000 !important; }
+[data-theme="eink"] :is(.board-panel, .change-panel) .panel-head .icon-head.primary-head { background: #000; color: #fff; }
