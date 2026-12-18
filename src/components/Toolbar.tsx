@@ -12,9 +12,6 @@ interface Props {
   canRedo: boolean;
   undo: () => void;
   redo: () => void;
-  /** Nothing on the board: clearing does nothing. */
-  empty: boolean;
-  onClear: () => void;
   hasDesign: boolean;
   color: string;
   setColor: (c: string) => void;
@@ -33,7 +30,7 @@ interface Props {
 }
 
 export function Toolbar({
-  tool, chooseTool, canUndo, canRedo, undo, redo, empty, onClear, hasDesign, color, setColor, width, setWidth, eraserSize, setEraserSize, eraserLayer,
+  tool, chooseTool, canUndo, canRedo, undo, redo, hasDesign, color, setColor, width, setWidth, eraserSize, setEraserSize, eraserLayer,
   setEraserLayer, shownStyle, changeStyle, camera, zoomBy, fit,
 }: Props) {
   return (
@@ -52,13 +49,6 @@ export function Toolbar({
       <span className="sep" />
       <button title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}><Icon name="undo" /></button>
       <button title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}><Icon name="redo" /></button>
-      <button
-        title="Clear board"
-        disabled={empty}
-        onClick={onClear}
-      >
-        <Icon name="trash" />
-      </button>
       </div>
       {/* Options belong to the selected tool and only show while it is selected. */}
       {tool === "pen" && (

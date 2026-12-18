@@ -156,6 +156,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 .toast.error { background: var(--danger); cursor: pointer; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; }
 .panel-head button { border: 0 !important; font-size: 20px; line-height: 1; padding: 2px 8px !important; }
+.panel-head .clear-board { display: inline-flex; align-items: center; padding: 4px 6px !important; margin-right: 6px; }
+.panel-head .clear-board + h2 { flex: 1; }
 .toolbar { max-width: calc(100% - 24px); flex-direction: column; align-items: stretch; gap: 2px; }
 .bar-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; }
 .bar-row.options { border-top: 1px solid var(--line-soft); padding-top: 6px; margin-top: 2px; }

@@ -1,9 +1,14 @@
 import { deltaThumb, describeDelta } from "../domain/designDelta";
 import type { Board } from "../domain/types";
+import { Icon } from "./icons";
 import { AnswersList } from "./AnswersList";
 
 interface Props {
   board: Board;
+  /** Nothing on the board: clearing does nothing. */
+  empty: boolean;
+  /** Wipe the whole board: drawing, hints, design and every commit. */
+  onClear: () => void;
   /** The design to copy: the chosen commit's, or the latest. */
   svg: string | null;
   copied: string | null;
@@ -19,11 +24,12 @@ interface Props {
 }
 
 /** Side panel: the commits, each with only what it changed. */
-export function ChangeLog({ board, svg, copied, copy, onClose, viewing, onView, onResetHead, onRemove }: Props) {
+export function ChangeLog({ board, empty, onClear, svg, copied, copy, onClose, viewing, onView, onResetHead, onRemove }: Props) {
   const history = board.history ?? [];
   return (
     <aside className="panel change-panel">
       <div className="panel-head">
+        <button className="clear-board" title="Clear board (Ctrl+Z undoes)" aria-label="Clear board" disabled={empty} onClick={onClear}><Icon name="trash" /></button>
         <h2>Change log</h2>
         <button title="Close panel" onClick={onClose}>×</button>
       </div>

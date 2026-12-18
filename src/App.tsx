@@ -183,6 +183,8 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
       {panelOpen && (
         <ChangeLog
           board={board}
+          empty={empty}
+          onClear={() => update((b) => ({ ...b, strokes: [], notes: [], removals: [], design: null, history: [] }))}
           svg={copySvg}
           copied={copied}
           copy={copy}
@@ -223,8 +225,6 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           canRedo={canRedo}
           undo={undo}
           redo={redo}
-          empty={empty}
-          onClear={() => update((b) => ({ ...b, strokes: [], notes: [], removals: [], design: null, history: [] }))}
           hasDesign={!!board.design}
           color={color}
           setColor={setColor}
