@@ -1,4 +1,5 @@
-import type { HintTarget, PatchOp } from "./types";
+import { inDesign, inv, mul, toAttr, type Mat, type Quad, quadOf } from "./transform";
+import type { Design, HintTarget, PatchOp, Rect } from "./types";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const XLINK_NS = "http://www.w3.org/1999/xlink";
@@ -127,6 +128,10 @@ export interface DesignHit extends HintTarget {
 export interface DesignIndex {
   /** The drawn element under a spot given as fractions of the design, or null. */
   hit(fx: number, fy: number): DesignHit | null;
+  /** The drawn elements whose boxes lie wholly inside a rectangle given as fractions of the design. */
+  within(fx: number, fy: number, fw: number, fh: number): DesignHit[];
+  /** The box around the named elements, as fractions of the design; null when none of them is drawn. */
+  boxOf(ids: string[]): { fx: number; fy: number; fw: number; fh: number } | null;
   /** Removes the off-screen copy of the design. Call it when done. */
   close(): void;
 }
@@ -177,7 +182,43 @@ export function openDesign(svg: string): DesignIndex | null {
   host.appendChild(el);
   document.body.appendChild(host);
 
+  const leaves = () =>
+    [...el.querySelectorAll("*")].filter((n) => n.localName !== "g" && NAMEABLE.has(n.localName) && n.id && !n.closest(NOT_RENDERED));
+  const hitOf = (node: Element): DesignHit => {
+    const r = node.getBoundingClientRect();
+    const parent = node.parentElement?.closest("g[id]");
+    return {
+      id: node.id,
+      tag: node.localName,
+      parent: parent && parent !== el ? parent.id : undefined,
+      snippet: snippet(node),
+      box: { fx: r.left / vw, fy: r.top / vh, fw: r.width / vw, fh: r.height / vh },
+    };
+  };
+
   return {
+    within(fx, fy, fw, fh) {
+      return leaves()
+        .map(hitOf)
+        .filter(
+          (h) =>
+            h.box.fw * h.box.fh > 0 &&
+            h.box.fw * h.box.fh <= 0.85 &&
+            h.box.fx >= fx && h.box.fy >= fy && h.box.fx + h.box.fw <= fx + fw && h.box.fy + h.box.fh <= fy + fh,
+        );
+    },
+    boxOf(ids) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const id of ids) {
+        const node = el.querySelector(`[id="${CSS.escape(id)}"]`);
+        if (!node) continue;
+        const r = node.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top);
+        x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom);
+      }
+      return x0 === Infinity ? null : { fx: x0 / vw, fy: y0 / vh, fw: (x1 - x0) / vw, fh: (y1 - y0) / vh };
+    },
     hit(fx, fy) {
       if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return null;
       const px = fx * vw;
@@ -221,5 +262,79 @@ export function removeElements(svg: string, ids: string[]): string {
   if (ids.length === 0) return svg;
   const doc = parse(svg);
   for (const id of ids) byId(doc.documentElement, id)?.remove();
+  return serialize(doc);
+}
+
+/** The viewBox size of a design, or null when it has none. */
+export function viewBoxSize(svg: string): { vw: number; vh: number } | null {
+  try {
+    const vb = parse(svg).documentElement.getAttribute("viewBox")?.trim().split(/[\s,]+/).map(Number);
+    if (!vb || vb.length !== 4 || vb.some((n) => !Number.isFinite(n)) || vb[2] <= 0 || vb[3] <= 0) return null;
+    return { vw: vb[2], vh: vb[3] };
+  } catch {
+    return null;
+  }
+}
+
+/** The box around the named elements, on the board (it follows the design's own placement). */
+export function selectionRect(design: Design, ids: string[]): Rect | null {
+  const index = ids.length ? openDesign(design.svg) : null;
+  try {
+    const b = index?.boxOf(ids);
+    if (!b) return null;
+    const { x, y, w, h } = design.rect;
+    return { x: x + b.fx * w, y: y + b.fy * h, w: b.fw * w, h: b.fh * h };
+  } finally {
+    index?.close();
+  }
+}
+
+/** The corners of the box around the named elements, on the board. */
+export const selectionQuad = (design: Design, ids: string[]): Quad | null => {
+  const r = selectionRect(design, ids);
+  return r && quadOf(r);
+};
+
+/** Of the named elements, those not inside another named element (a transform on the outer one carries them). */
+function outermost(root: Element, ids: string[]): Element[] {
+  const els = ids.map((id) => byId(root, id)).filter((e): e is Element => !!e);
+  return els.filter((e) => !els.some((o) => o !== e && o.contains(e)));
+}
+
+/**
+ * Moves, scales or turns the named elements: `change` is said in board pixels
+ * (the design sits in `rect` on the board). Each element gets a transform of
+ * its own, worked out in the space its parent lays it out in.
+ */
+export function transformElements(svg: string, ids: string[], change: Mat, rect: Rect): string {
+  const size = viewBoxSize(svg);
+  if (!size || ids.length === 0) return svg;
+  const doc = parse(svg);
+  const root = doc.documentElement;
+  const targets = outermost(root, ids);
+  if (targets.length === 0) return svg;
+
+  // Lay the design out at 1:1 to learn the space each parent puts its children in.
+  const host = document.createElement("div");
+  host.style.cssText = `position:fixed;left:0;top:0;width:${size.vw}px;height:${size.vh}px;visibility:hidden;pointer-events:none;z-index:-1`;
+  const copy = document.importNode(root, true) as unknown as SVGSVGElement;
+  copy.setAttribute("width", String(size.vw));
+  copy.setAttribute("height", String(size.vh));
+  host.appendChild(copy);
+  document.body.appendChild(host);
+  try {
+    const m = inDesign(change, rect, size.vw, size.vh);
+    for (const t of targets) {
+      const laid = byId(copy, t.id) as unknown as SVGGraphicsElement | null;
+      const ctm = laid?.parentElement instanceof SVGGraphicsElement ? laid.parentElement.getScreenCTM() : copy.getScreenCTM();
+      if (!ctm) continue;
+      const p: Mat = [ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f];
+      const local = mul(inv(p), mul(m, p));
+      const own = t.getAttribute("transform");
+      t.setAttribute("transform", own ? `${toAttr(local)} ${own}` : toAttr(local));
+    }
+  } finally {
+    host.remove();
+  }
   return serialize(doc);
 }

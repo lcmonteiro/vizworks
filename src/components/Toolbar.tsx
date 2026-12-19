@@ -27,11 +27,16 @@ interface Props {
   camera: Camera;
   zoomBy: (factor: number) => void;
   fit: () => void;
+  /** Select tool: how many design parts are picked, and what to do to them. */
+  selectedParts: number;
+  turnParts: (deg: number) => void;
+  scaleParts: (factor: number) => void;
+  deleteParts: () => void;
 }
 
 export function Toolbar({
   tool, chooseTool, canUndo, canRedo, undo, redo, hasDesign, color, setColor, width, setWidth, eraserSize, setEraserSize, eraserLayer,
-  setEraserLayer, shownStyle, changeStyle, camera, zoomBy, fit,
+  setEraserLayer, shownStyle, changeStyle, camera, zoomBy, fit, selectedParts, turnParts, scaleParts, deleteParts,
 }: Props) {
   return (
     <div className="toolbar">
@@ -146,6 +151,22 @@ export function Toolbar({
               <span style={{ width: e * 0.6 + 2, height: e * 0.6 + 2 }} />
             </button>
           ))}
+        </div>
+      )}
+      {tool === "select" && (
+        <div className="bar-row options">
+          <span className="zoom" title="Parts of the design picked">
+            {!hasDesign ? "No design yet" : selectedParts === 0 ? "Tap a part, or drag a box (Shift adds)" : `${selectedParts} picked`}
+          </span>
+          <span className="sep" />
+          <button title="Smaller (10%)" disabled={!selectedParts} onClick={() => scaleParts(1 / 1.1)}><Icon name="minus" /></button>
+          <button title="Larger (10%)" disabled={!selectedParts} onClick={() => scaleParts(1.1)}><Icon name="plus" /></button>
+          <button title="Turn left (15°)" disabled={!selectedParts} onClick={() => turnParts(-15)}>
+            <span style={{ display: "inline-flex", transform: "scaleX(-1)" }}><Icon name="rotate" /></span>
+          </button>
+          <button title="Turn right (15°)" disabled={!selectedParts} onClick={() => turnParts(15)}><Icon name="rotate" /></button>
+          <span className="sep" />
+          <button title="Delete the picked parts (Delete)" disabled={!selectedParts} onClick={deleteParts}><Icon name="trash" /></button>
         </div>
       )}
       {tool === "pan" && (

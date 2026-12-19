@@ -14,7 +14,8 @@ Every commit is kept in the **Change log**, where you can view, reset to, or rem
 
 | Key | Action |
 |---|---|
-| P / T / E / V | Pencil / text / eraser / eye (pan and zoom) |
+| P / T / S / E / V | Pencil / text / select / eraser / eye (pan and zoom) |
+| S, then tap or box-select | Move, scale (corner handles or ±), turn (round handle, Shift snaps 15°) and delete (Del) parts of the design; Commit logs them without asking the agent |
 | Long press (eye) | Hint for Claude |
 | Scroll wheel (eye) | Zoom in and out around the cursor, in small steps (trackpad pinch also zooms; Shift + wheel pans) |
 | + / - (eye) | Zoom in and out in small steps |

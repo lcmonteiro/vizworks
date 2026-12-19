@@ -10,7 +10,9 @@ import { Icon } from "./components/icons";
 import { Toolbar } from "./components/Toolbar";
 import { COLORS, ERASER_SIZES, TOOLS, WIDTHS } from "./components/toolbarConfig";
 import { contentBounds, union } from "./domain/geometry";
-import { designAt, removeCommit, timelineAt } from "./domain/designDelta";
+import { commitDelta, designAt, removeCommit, timelineAt } from "./domain/designDelta";
+import { normalizeSvg, removeElements, selectionQuad, transformElements } from "./domain/svgTools";
+import { centreOf, rotation, scaling, type Mat } from "./domain/transform";
 import { DEFAULT_TEXT_STYLE } from "./domain/textStyle";
 import type { EraserLayer, TextStyle, Tool } from "./domain/types";
 import { useCamera } from "./hooks/useCamera";
@@ -35,6 +37,9 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
   const [textStyle, setTextStyle] = useState<TextStyle>(DEFAULT_TEXT_STYLE);
   const [eraserLayer, setEraserLayer] = useState<EraserLayer>("changes");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Parts of the design picked with the select tool (SVG element ids), and what was done to them since the last commit.
+  const [designSel, setDesignSel] = useState<string[]>([]);
+  const handEdits = useRef(new Set<string>());
   // Just the whiteboard by default; the change log opens on demand.
   const [panelOpen, setPanelOpen] = useState(false);
   // The board panel (name, brief, save, open) opens on the left; its button hides meanwhile.
@@ -73,7 +78,30 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
     }
   };
 
+  useEffect(() => {
+    if (tool !== "select") setDesignSel([]);
+  }, [tool]);
+
+  /** Select tool: change the picked design parts (a change in board pixels, about their centre). */
+  const changeParts = (verb: string, make: (centre: [number, number]) => Mat) => {
+    const d = board.design;
+    const quad = d && selectionQuad(d, designSel);
+    if (!d || !quad) return;
+    const svg = transformElements(d.svg, designSel, make(centreOf(quad)), d.rect);
+    handEdits.current.add(verb);
+    update((b) => (b.design ? { ...b, design: { ...b.design, svg } } : b));
+  };
+  const turnParts = (deg: number) => changeParts("turned", (c) => rotation((deg * Math.PI) / 180, c[0], c[1]));
+  const scaleParts = (k: number) => changeParts("scaled", (c) => scaling(k, c[0], c[1]));
+
   const deleteSelected = useCallback(() => {
+    if (designSel.length > 0 && board.design) {
+      handEdits.current.add("deleted");
+      const ids = designSel;
+      update((b) => (b.design ? { ...b, design: { ...b.design, svg: removeElements(b.design.svg, ids) } } : b));
+      setDesignSel([]);
+      return;
+    }
     if (!selectedId) return;
     update((b) => ({
       ...b,
@@ -81,9 +109,12 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
       notes: b.notes.filter((n) => n.id !== selectedId),
     }));
     setSelectedId(null);
-  }, [selectedId, update]);
+  }, [selectedId, designSel, board.design, update]);
 
-  const clearSelection = useCallback(() => setSelectedId(null), []);
+  const clearSelection = useCallback(() => {
+    setSelectedId(null);
+    setDesignSel([]);
+  }, []);
 
   const fit = useCallback(() => {
     const content = contentBounds(board.strokes, board.notes, 48);
@@ -97,6 +128,17 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
   useKeyboardShortcuts({ undo, redo, deleteSelected, clearSelection, chooseTool, toolForKey, fit: navFit, zoomBy: navZoomBy });
 
   const empty = board.strokes.length === 0 && board.notes.length === 0 && !board.design;
+  // Hand edits to the design (moved, scaled, turned, deleted) that no commit has logged yet.
+  const history0 = board.history ?? [];
+  const edited = useMemo(() => {
+    if (!board.design) return false;
+    try {
+      const logged = history0.length > 0 ? designAt(history0, history0.length - 1) : null;
+      return logged === null || normalizeSvg(logged) !== normalizeSvg(board.design.svg);
+    } catch {
+      return false;
+    }
+  }, [board.design, history0]);
   const hasContent = board.strokes.length > 0 || board.notes.length > 0 || board.removals.length > 0;
 
   // A commit picked in the change log: the board shows its design as of then, that commit's changes
@@ -159,6 +201,32 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
 
   const answers = board.design?.answers ?? [];
 
+  /** Logs the hand edits as a commit of their own; the agent is not asked. */
+  const commitEdits = () => {
+    const verbs = [...handEdits.current];
+    handEdits.current.clear();
+    setDesignSel([]);
+    update((b) => {
+      if (!b.design) return b;
+      const h = b.history ?? [];
+      let before: string | null = null;
+      try {
+        before = h.length > 0 ? designAt(h, h.length - 1) : null;
+      } catch {
+        before = null;
+      }
+      const summary = verbs.length ? `Hand edits: ${verbs.join(", ")} parts of the design` : "Hand edits to the design";
+      return {
+        ...b,
+        history: [
+          ...h,
+          { id: crypto.randomUUID(), createdAt: Date.now(), ...commitDelta(before, b.design.svg), rect: b.design.rect, summary, answers: [] },
+        ],
+        design: { ...b.design, summary, answers: [], createdAt: Date.now() },
+      };
+    });
+  };
+
   return (
     <div className="app">
       {boardOpen && (
@@ -213,6 +281,8 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           setCamera={setCamera}
           selectedId={selectedId}
           setSelectedId={setSelectedId}
+          designSel={designSel}
+          setDesignSel={setDesignSel}
           showDesign
           designOpacity={1}
           timeline={timeline}
@@ -239,6 +309,10 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           camera={camera}
           zoomBy={zoomBy}
           fit={fit}
+          selectedParts={designSel.length}
+          turnParts={turnParts}
+          scaleParts={scaleParts}
+          deleteParts={deleteSelected}
         />
 
         {status.state === "error" && (
@@ -287,12 +361,15 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           )}
           <button
             className="commit"
-            title="Commit: the agent turns your sketch and notes into the design, and logs it"
+            title={hasContent ? "Commit: the agent turns your sketch and notes into the design, and logs it" : "Commit: log your edits to the design"}
             aria-label="Commit"
-            disabled={status.state === "busy" || !hasContent}
+            disabled={status.state === "busy" || (!hasContent && !edited)}
             onClick={() => {
               setTool("pan"); // after a commit the next move is looking at the result
-              generate();
+              if (hasContent) {
+                handEdits.current.clear();
+                generate();
+              } else commitEdits();
             }}
           >
             <Icon name="spark" size={22} />

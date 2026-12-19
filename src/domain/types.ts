@@ -114,7 +114,7 @@ export interface Board {
   removals: Removal[];
 }
 
-export type Tool = "pen" | "eraser" | "pan" | "text";
+export type Tool = "pen" | "eraser" | "pan" | "text" | "select";
 
 /** Which layer the eraser works on. */
 export type EraserLayer = "changes" | "design";
