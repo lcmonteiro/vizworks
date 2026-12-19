@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { zoomAround, type Camera } from "../domain/camera";
 import { eraseChanges, hitsChanges, removalAt } from "../domain/erase";
 import { strokePath, uid } from "../domain/geometry";
-import { addChange, fadeElements, frameFor, reframe, keepElements, openDesign, selectionQuad, workingSvg, type DesignIndex } from "../domain/svgTools";
-import { centreOf, moveQuad, rotation, scaling, translation, type Mat, type Quad } from "../domain/transform";
+import { addChange, fadeElements, frameFor, reframe, keepElements, openDesign, selectionQuad, selectionRects, workingSvg, type DesignIndex } from "../domain/svgTools";
+import { centreOf, moveQuad, apply, rotation, scaling, translation, type Mat, type Quad } from "../domain/transform";
 import type { Board as BoardData, EraserLayer, Move, Note, Point, Rect, Stroke, TextStyle, Tool } from "../domain/types";
 import { useLongPress } from "../hooks/useLongPress";
 import { useSpaceHeld } from "../hooks/useSpaceHeld";
@@ -69,6 +69,8 @@ type Gesture =
       anchor: Point;
       recorded: boolean;
       shift: boolean;
+      /** The picked parts' boxes when the drag began. */
+      rects: Rect[];
       /** The part pressed, when the press may turn out to be a plain tap (which then picks just that part). */
       tap?: string;
     };
@@ -113,6 +115,13 @@ export function Board(props: Props) {
     [liveQuad, props.tool, board.design, workSvg, designSel],
   );
   const frame = liveQuad ?? restQuad;
+  // Each picked part is outlined on its own, so a crowded box still shows which parts are in it.
+  const [liveRects, setLiveRects] = useState<Rect[] | null>(null);
+  const restRects = useMemo(
+    () => (!liveRects && props.tool === "select" && board.design && designSel.length > 1 ? selectionRects({ ...board.design, svg: workSvg }, designSel) : []),
+    [liveRects, props.tool, board.design, workSvg, designSel],
+  );
+  const partRects = liveRects ?? restRects;
   const spaceHeld = useSpaceHeld();
   const longPress = useLongPress(viewport);
   // A tap with the pencil becomes a dot once the double-click window passes without a second tap.
@@ -202,7 +211,7 @@ export function Board(props: Props) {
     const design = board.design;
     const quad = design && selectionQuad({ ...design, svg: workSvg }, ids);
     if (!design || !quad) return;
-    gesture.current = { kind: "xform", mode, working: workSvg, moves0: moves, ids, quad, start, anchor, recorded: false, shift };
+    gesture.current = { kind: "xform", mode, working: workSvg, moves0: moves, ids, quad, rects: ids.length > 1 ? selectionRects({ ...design, svg: workSvg }, ids) : [], start, anchor, recorded: false, shift };
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
@@ -340,6 +349,15 @@ export function Board(props: Props) {
       const next = addChange(design, g.moves0, g.ids, w, g.working);
       update((b) => ({ ...b, moves: next }), false);
       setLiveQuad(moveQuad(g.quad, w));
+      if (g.rects.length) {
+        setLiveRects(
+          g.rects.map((r) => {
+            const c = [apply(w, [r.x, r.y]), apply(w, [r.x + r.w, r.y]), apply(w, [r.x + r.w, r.y + r.h]), apply(w, [r.x, r.y + r.h])];
+            const xs = c.map((p) => p[0]), ys = c.map((p) => p[1]);
+            return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+          }),
+        );
+      }
       return;
     }
     if (g.kind === "pick") {
@@ -409,6 +427,7 @@ export function Board(props: Props) {
     gesture.current = null;
     if (g?.kind === "xform") {
       setLiveQuad(null);
+      setLiveRects(null);
       // A tap (no drag) on one of several picked parts picks just that one.
       if (g.tap && !g.recorded && e.type === "pointerup" && designSel.length > 1) setDesignSel([g.tap]);
     }
@@ -561,6 +580,13 @@ export function Board(props: Props) {
         </svg>
         {tool === "select" && marquee && (
           <span className="marquee" style={{ left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h }} />
+        )}
+        {tool === "select" && partRects.length > 0 && (
+          <svg className="sel-frame" width="1" height="1">
+            {partRects.map((r, i) => (
+              <rect key={i} className="part" x={r.x} y={r.y} width={r.w} height={r.h} style={{ strokeWidth: 2 / camera.zoom }} />
+            ))}
+          </svg>
         )}
         {tool === "select" && frame && <SelectionFrame quad={frame} zoom={camera.zoom} begin={(mode, e, anchor) => {
           e.stopPropagation();

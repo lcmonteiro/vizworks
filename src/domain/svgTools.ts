@@ -132,6 +132,8 @@ export interface DesignIndex {
   within(fx: number, fy: number, fw: number, fh: number): DesignHit[];
   /** One drawn element by id, with its box, or null. */
   describe(id: string): DesignHit | null;
+  /** The box of each named element that is drawn, as fractions of the design. */
+  boxesOf(ids: string[]): { id: string; fx: number; fy: number; fw: number; fh: number }[];
   /** The box around the named elements, as fractions of the design; null when none of them is drawn. */
   boxOf(ids: string[]): { fx: number; fy: number; fw: number; fh: number } | null;
   /** Removes the off-screen copy of the design. Call it when done. */
@@ -212,6 +214,14 @@ export function openDesign(svg: string): DesignIndex | null {
             h.box.fw * h.box.fh <= 0.85 &&
             h.box.fx >= fx && h.box.fy >= fy && h.box.fx + h.box.fw <= fx + fw && h.box.fy + h.box.fh <= fy + fh,
         );
+    },
+    boxesOf(ids) {
+      return ids.flatMap((id) => {
+        const h = el.querySelector(`[id="${CSS.escape(id)}"]`);
+        if (!h) return [];
+        const r = h.getBoundingClientRect();
+        return r.width === 0 && r.height === 0 ? [] : [{ id, fx: r.left / vw, fy: r.top / vh, fw: r.width / vw, fh: r.height / vh }];
+      });
     },
     boxOf(ids) {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -456,4 +466,15 @@ export function reframe(svg: string, rect: Rect, frame: Rect): string {
   root.setAttribute("width", String(frame.w * kx));
   root.setAttribute("height", String(frame.h * ky));
   return serialize(doc);
+}
+
+/** The box of every named element on its own, on the board. */
+export function selectionRects(design: Design, ids: string[]): Rect[] {
+  const index = ids.length ? openDesign(design.svg) : null;
+  try {
+    const { x, y, w, h } = design.rect;
+    return (index?.boxesOf(ids) ?? []).map((b) => ({ x: x + b.fx * w, y: y + b.fy * h, w: b.fw * w, h: b.fh * h }));
+  } finally {
+    index?.close();
+  }
 }
