@@ -54,6 +54,8 @@ type Gesture =
   | { kind: "area"; id: string; origin: Point }
   | { kind: "tap-text"; world: Point; screen: Point }
   | { kind: "marquee"; origin: Point; add: boolean }
+  /** A press on a part that is not picked yet: it is picked when the finger lifts, not before. */
+  | { kind: "pick"; id: string; add: boolean; screen: Point }
   | {
       kind: "xform";
       mode: "move" | "scale" | "rotate";
@@ -244,11 +246,9 @@ export function Board(props: Props) {
           });
           break;
         }
-        let ids = designSel;
-        if (e.shiftKey) ids = ids.includes(hit) ? ids.filter((i) => i !== hit) : [...ids, hit];
-        else if (!ids.includes(hit)) ids = [hit];
-        setDesignSel(ids);
-        if (ids.includes(hit)) beginTransform("move", p, ids, e.shiftKey);
+        // A part that is already picked can be dragged at once; any other is picked by a whole click (down and up).
+        if (designSel.includes(hit) && !e.shiftKey) beginTransform("move", p, designSel);
+        else gesture.current = { kind: "pick", id: hit, add: e.shiftKey, screen: [e.clientX, e.clientY] };
         break;
       }
       case "pen": {
@@ -333,6 +333,10 @@ export function Board(props: Props) {
       setLiveQuad(moveQuad(g.quad, w));
       return;
     }
+    if (g.kind === "pick") {
+      if (Math.hypot(e.clientX - g.screen[0], e.clientY - g.screen[1]) > TAP_SLOP) gesture.current = null;
+      return;
+    }
     if (g.kind === "tap-text") {
       if (Math.hypot(e.clientX - g.screen[0], e.clientY - g.screen[1]) > TAP_SLOP) gesture.current = null;
       return;
@@ -392,6 +396,9 @@ export function Board(props: Props) {
     }
     gesture.current = null;
     if (g?.kind === "xform") setLiveQuad(null);
+    if (g?.kind === "pick" && e.type === "pointerup") {
+      setDesignSel(g.add ? (designSel.includes(g.id) ? designSel.filter((i) => i !== g.id) : [...designSel, g.id]) : [g.id]);
+    }
     if (g?.kind === "marquee") {
       const m = marquee;
       setMarquee(null);
