@@ -74,7 +74,9 @@ type Gesture =
     };
 
 /** How far (screen px) the turn handle stands off the top edge of the selection. */
-const TURN_OFFSET = 26;
+const TURN_OFFSET = 40;
+/** Radius (screen px) of the invisible touch target around each handle. */
+const HIT_RADIUS = 26;
 
 /** A stroke's drawn width: its own, but never thinner than the theme's minimum. */
 const lineWidth = (w: number) => `max(${w}px, var(--min-stroke, 0px))`;
@@ -604,28 +606,43 @@ function SelectionFrame({ quad, zoom, begin }: { quad: Quad; zoom: number; begin
   const off = TURN_OFFSET / zoom;
   const knob: Point = [mid[0] + nx * off, mid[1] + ny * off];
   const u = 1 / zoom;
-  const size = 12 * u;
+  const size = 16 * u;
+  // On a small part the targets shrink, so the middle of it can still be dragged.
+  const side = Math.min(len, Math.hypot(quad[3][0] - tl[0], quad[3][1] - tl[1])) * zoom;
+  const hit = Math.max(14, Math.min(HIT_RADIUS, side * 0.35)) * u;
   return (
     <svg className="sel-frame" width="1" height="1">
       <polygon points={quad.map((q) => q.join(",")).join(" ")} style={{ strokeWidth: 1.5 * u, strokeDasharray: `${5 * u} ${4 * u}` }} />
       <line x1={mid[0]} y1={mid[1]} x2={knob[0]} y2={knob[1]} style={{ strokeWidth: 1.5 * u }} />
+      {/* Finger-sized, invisible touch targets (about 52 screen px) with the visible handles drawn small inside. */}
+      <circle className="handle turn" cx={knob[0]} cy={knob[1]} r={size * 0.7} style={{ pointerEvents: "none" }} />
       <circle
-        className="handle turn"
+        className="hit turn"
         data-handle="rotate"
         cx={knob[0]}
         cy={knob[1]}
-        r={size * 0.6}
+        r={hit}
         onPointerDown={(e) => begin("rotate", e, mid)}
       />
       {quad.map((q, i) => (
         <rect
-          key={i}
+          key={`v${i}`}
           className="handle"
-          data-handle={`scale-${i}`}
           x={q[0] - size / 2}
           y={q[1] - size / 2}
           width={size}
           height={size}
+          style={{ pointerEvents: "none" }}
+        />
+      ))}
+      {quad.map((q, i) => (
+        <circle
+          key={`h${i}`}
+          className={`hit corner-${i % 2}`}
+          data-handle={`scale-${i}`}
+          cx={q[0]}
+          cy={q[1]}
+          r={hit}
           onPointerDown={(e) => begin("scale", e, quad[(i + 2) % 4])}
         />
       ))}
