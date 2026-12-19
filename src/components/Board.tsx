@@ -36,6 +36,8 @@ interface Props {
   /** The design parts picked with the select tool, by element id. */
   designSel: string[];
   setDesignSel: (ids: string[]) => void;
+  /** Tells the app what was done to the picked parts ("moved", "scaled", "turned"), for the commit summary. */
+  onHandEdit: (verb: string) => void;
   showDesign: boolean;
   /** A past commit to show instead of the latest design: the design as of then, earlier work faded. */
   timeline: { svg: string; rect: Rect | null } | null;
@@ -303,6 +305,7 @@ export function Board(props: Props) {
       if (!g.recorded) {
         checkpoint();
         g.recorded = true;
+        props.onHandEdit(g.mode === "move" ? "moved" : g.mode === "scale" ? "scaled" : "turned");
       }
       const svg = transformElements(g.svg, g.ids, w, design.rect);
       update((b) => (b.design ? { ...b, design: { ...b.design, svg } } : b), false);
@@ -540,8 +543,8 @@ function SelectionFrame({ quad, zoom, begin }: { quad: Quad; zoom: number; begin
   const mid: Point = [(tl[0] + tr[0]) / 2, (tl[1] + tr[1]) / 2];
   const len = Math.hypot(tr[0] - tl[0], tr[1] - tl[1]) || 1;
   // Out of the top edge, whatever way the frame is turned.
-  const nx = (tl[1] - tr[1]) / len;
-  const ny = (tr[0] - tl[0]) / len;
+  const nx = (tr[1] - tl[1]) / len;
+  const ny = (tl[0] - tr[0]) / len;
   const off = TURN_OFFSET / zoom;
   const knob: Point = [mid[0] + nx * off, mid[1] + ny * off];
   const u = 1 / zoom;

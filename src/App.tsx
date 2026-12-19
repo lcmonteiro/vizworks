@@ -283,6 +283,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           setSelectedId={setSelectedId}
           designSel={designSel}
           setDesignSel={setDesignSel}
+          onHandEdit={(verb) => handEdits.current.add(verb)}
           showDesign
           designOpacity={1}
           timeline={timeline}
