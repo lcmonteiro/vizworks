@@ -1,4 +1,5 @@
-import type { HintTarget, PatchOp } from "./types";
+import { apply, inDesign, inv, mul, toAttr, type Mat, type Quad, quadOf } from "./transform";
+import type { Design, HintTarget, Move, PatchOp, Rect } from "./types";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const XLINK_NS = "http://www.w3.org/1999/xlink";
@@ -126,7 +127,13 @@ export interface DesignHit extends HintTarget {
 
 export interface DesignIndex {
   /** The drawn element under a spot given as fractions of the design, or null. */
-  hit(fx: number, fy: number): DesignHit | null;
+  hit(fx: number, fy: number, outside?: boolean): DesignHit | null;
+  /** The drawn elements whose boxes lie wholly inside a rectangle given as fractions of the design. */
+  within(fx: number, fy: number, fw: number, fh: number): DesignHit[];
+  /** One drawn element by id, with its box, or null. */
+  describe(id: string): DesignHit | null;
+  /** The box around the named elements, as fractions of the design; null when none of them is drawn. */
+  boxOf(ids: string[]): { fx: number; fy: number; fw: number; fh: number } | null;
   /** Removes the off-screen copy of the design. Call it when done. */
   close(): void;
 }
@@ -177,9 +184,49 @@ export function openDesign(svg: string): DesignIndex | null {
   host.appendChild(el);
   document.body.appendChild(host);
 
+  const leaves = () =>
+    [...el.querySelectorAll("*")].filter((n) => n.localName !== "g" && NAMEABLE.has(n.localName) && n.id && !n.closest(NOT_RENDERED));
+  const hitOf = (node: Element): DesignHit => {
+    const r = node.getBoundingClientRect();
+    const parent = node.parentElement?.closest("g[id]");
+    return {
+      id: node.id,
+      tag: node.localName,
+      parent: parent && parent !== el ? parent.id : undefined,
+      snippet: snippet(node),
+      box: { fx: r.left / vw, fy: r.top / vh, fw: r.width / vw, fh: r.height / vh },
+    };
+  };
+
   return {
-    hit(fx, fy) {
-      if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return null;
+    describe(id) {
+      const node = el.querySelector(`[id="${CSS.escape(id)}"]`);
+      return node && node.localName !== "svg" ? hitOf(node) : null;
+    },
+    within(fx, fy, fw, fh) {
+      return leaves()
+        .map(hitOf)
+        .filter(
+          (h) =>
+            h.box.fw * h.box.fh > 0 &&
+            h.box.fw * h.box.fh <= 0.85 &&
+            h.box.fx >= fx && h.box.fy >= fy && h.box.fx + h.box.fw <= fx + fw && h.box.fy + h.box.fh <= fy + fh,
+        );
+    },
+    boxOf(ids) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const id of ids) {
+        const node = el.querySelector(`[id="${CSS.escape(id)}"]`);
+        if (!node) continue;
+        const r = node.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top);
+        x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom);
+      }
+      return x0 === Infinity ? null : { fx: x0 / vw, fy: y0 / vh, fw: (x1 - x0) / vw, fh: (y1 - y0) / vh };
+    },
+    hit(fx, fy, outside = false) {
+      if (!outside && (fx < 0 || fx > 1 || fy < 0 || fy > 1)) return null;
       const px = fx * vw;
       const py = fy * vh;
       let best: { node: Element; area: number } | null = null;
@@ -221,5 +268,192 @@ export function removeElements(svg: string, ids: string[]): string {
   if (ids.length === 0) return svg;
   const doc = parse(svg);
   for (const id of ids) byId(doc.documentElement, id)?.remove();
+  return serialize(doc);
+}
+
+/** The viewBox size of a design, or null when it has none. */
+export function viewBoxSize(svg: string): { vw: number; vh: number } | null {
+  try {
+    const vb = parse(svg).documentElement.getAttribute("viewBox")?.trim().split(/[\s,]+/).map(Number);
+    if (!vb || vb.length !== 4 || vb.some((n) => !Number.isFinite(n)) || vb[2] <= 0 || vb[3] <= 0) return null;
+    return { vw: vb[2], vh: vb[3] };
+  } catch {
+    return null;
+  }
+}
+
+/** The box around the named elements, on the board (it follows the design's own placement). */
+export function selectionRect(design: Design, ids: string[]): Rect | null {
+  const index = ids.length ? openDesign(design.svg) : null;
+  try {
+    const b = index?.boxOf(ids);
+    if (!b) return null;
+    const { x, y, w, h } = design.rect;
+    return { x: x + b.fx * w, y: y + b.fy * h, w: b.fw * w, h: b.fh * h };
+  } finally {
+    index?.close();
+  }
+}
+
+/** The corners of the box around the named elements, on the board. */
+export const selectionQuad = (design: Design, ids: string[]): Quad | null => {
+  const r = selectionRect(design, ids);
+  return r && quadOf(r);
+};
+
+/** Of the named elements, those not inside another named element (a transform on the outer one carries them). */
+function outermost(root: Element, ids: string[]): Element[] {
+  const els = ids.map((id) => byId(root, id)).filter((e): e is Element => !!e);
+  return els.filter((e) => !els.some((o) => o !== e && o.contains(e)));
+}
+
+/**
+ * Moves, scales or turns the named elements: `change` is said in board pixels
+ * (the design sits in `rect` on the board). Each element gets a transform of
+ * its own, worked out in the space its parent lays it out in.
+ */
+export function transformElements(svg: string, ids: string[], change: Mat, rect: Rect): string {
+  const size = viewBoxSize(svg);
+  if (!size || ids.length === 0) return svg;
+  const doc = parse(svg);
+  const root = doc.documentElement;
+  const targets = outermost(root, ids);
+  if (targets.length === 0) return svg;
+
+  // Lay the design out at 1:1 to learn the space each parent puts its children in.
+  const host = document.createElement("div");
+  host.style.cssText = `position:fixed;left:0;top:0;width:${size.vw}px;height:${size.vh}px;visibility:hidden;pointer-events:none;z-index:-1`;
+  const copy = document.importNode(root, true) as unknown as SVGSVGElement;
+  copy.setAttribute("width", String(size.vw));
+  copy.setAttribute("height", String(size.vh));
+  host.appendChild(copy);
+  document.body.appendChild(host);
+  try {
+    const m = inDesign(change, rect, size.vw, size.vh);
+    for (const t of targets) {
+      const laid = byId(copy, t.id) as unknown as SVGGraphicsElement | null;
+      const ctm = laid?.parentElement instanceof SVGGraphicsElement ? laid.parentElement.getScreenCTM() : copy.getScreenCTM();
+      if (!ctm) continue;
+      const p: Mat = [ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f];
+      const local = mul(inv(p), mul(m, p));
+      const own = t.getAttribute("transform");
+      t.setAttribute("transform", own ? `${toAttr(local)} ${own}` : toAttr(local));
+    }
+  } finally {
+    host.remove();
+  }
+  return serialize(doc);
+}
+
+/** Of the named elements, the ids of those not inside another named element. */
+export function outermostIds(svg: string, ids: string[]): string[] {
+  try {
+    return outermost(parse(svg).documentElement, ids).map((e) => e.id);
+  } catch {
+    return ids;
+  }
+}
+
+/** The design as it looks with the person's moves applied (the original stays untouched). */
+export function workingSvg(svg: string, moves: Move[] | undefined, rect: Rect): string {
+  let out = svg;
+  for (const mv of moves ?? []) out = transformElements(out, [mv.id], mv.m, rect);
+  return out;
+}
+
+const drawn = (el: Element) => el.localName !== "g" && NAMEABLE.has(el.localName) && !el.closest(NOT_RENDERED);
+
+/** The design with the named elements faded: the shadow they leave where they were. */
+export function fadeElements(svg: string, ids: string[], opacity = 0.25): string {
+  if (ids.length === 0) return svg;
+  const doc = parse(svg);
+  for (const id of ids) byId(doc.documentElement, id)?.setAttribute("opacity", String(opacity));
+  return serialize(doc);
+}
+
+/** Only the named elements (and what is inside them) stay; every other drawn part is taken out. */
+export function keepElements(svg: string, ids: string[]): string {
+  const doc = parse(svg);
+  const root = doc.documentElement;
+  const keep = ids.map((id) => byId(root, id)).filter((e): e is Element => !!e);
+  for (const el of [...root.querySelectorAll("*")]) {
+    if (drawn(el) && !keep.some((k) => k === el || k.contains(el))) el.remove();
+  }
+  return serialize(doc);
+}
+
+/**
+ * Adds a change (in board pixels) to the moves of the named parts. A part
+ * that is inside another named part rides along with it.
+ */
+export function addChange(design: Design, moves: Move[], ids: string[], change: Mat, working: string): Move[] {
+  const top = outermostIds(working, ids);
+  const index = openDesign(design.svg);
+  try {
+    const out = [...moves];
+    for (const id of top) {
+      const at = out.findIndex((m) => m.id === id);
+      if (at >= 0) {
+        out[at] = { ...out[at], m: mul(change, out[at].m) };
+        continue;
+      }
+      const h = index?.describe(id);
+      if (!h) continue;
+      const { x, y, w, h: ht } = design.rect;
+      out.push({
+        id,
+        tag: h.tag,
+        snippet: h.snippet,
+        box: { x: x + h.box.fx * w, y: y + h.box.fy * ht, w: h.box.fw * w, h: h.box.fh * ht },
+        m: change,
+      });
+    }
+    return out;
+  } finally {
+    index?.close();
+  }
+}
+
+/** Where a moved part now sits on the board (the box around its old box after the change). */
+export function movedBox(mv: Move): Rect {
+  const c = quadOf(mv.box).map((p) => apply(mv.m, p));
+  const xs = c.map((p) => p[0]);
+  const ys = c.map((p) => p[1]);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
+const FRAME_MARGIN = 16;
+
+/**
+ * The canvas the design needs: its own rectangle, grown to hold every moved
+ * part (with a little margin) when a transform pushes one past the edge.
+ */
+export function frameFor(rect: Rect, moves: Move[] | undefined): Rect {
+  let out = rect;
+  for (const mv of moves ?? []) {
+    const b = movedBox(mv);
+    if (b.x < out.x || b.y < out.y || b.x + b.w > out.x + out.w || b.y + b.h > out.y + out.h) {
+      const x0 = Math.min(out.x, b.x - FRAME_MARGIN), y0 = Math.min(out.y, b.y - FRAME_MARGIN);
+      const x1 = Math.max(out.x + out.w, b.x + b.w + FRAME_MARGIN), y1 = Math.max(out.y + out.h, b.y + b.h + FRAME_MARGIN);
+      out = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    }
+  }
+  return out;
+}
+
+/** The same drawing, laid out in a larger frame: the viewBox grows to the frame, nothing else moves. */
+export function reframe(svg: string, rect: Rect, frame: Rect): string {
+  if (frame === rect) return svg;
+  const size = viewBoxSize(svg);
+  if (!size) return svg;
+  const doc = parse(svg);
+  const root = doc.documentElement;
+  const [minx, miny] = root.getAttribute("viewBox")!.trim().split(/[\s,]+/).map(Number);
+  const kx = size.vw / rect.w, ky = size.vh / rect.h;
+  const x = minx + (frame.x - rect.x) * kx, y = miny + (frame.y - rect.y) * ky;
+  root.setAttribute("viewBox", `${x} ${y} ${frame.w * kx} ${frame.h * ky}`);
+  root.setAttribute("width", String(frame.w * kx));
+  root.setAttribute("height", String(frame.h * ky));
   return serialize(doc);
 }

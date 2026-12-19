@@ -435,3 +435,16 @@ button:disabled { opacity: 0.4; cursor: default; }
 :is(.board-panel, .change-panel) .panel-head .icon-head:hover:not(:disabled) { background: var(--field-hover); }
 :is(.board-panel, .change-panel) .panel-head .icon-head.primary-head { background: var(--solid); color: var(--on-solid); border-color: var(--solid) !important; }
 :is(.board-panel, .change-panel) .panel-head .icon-head.primary-head:hover:not(:disabled) { background: var(--solid-hover); }
+
+/* Select tool: the frame around the chosen design parts and the box being dragged to choose. */
+.sel-frame { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.sel-frame polygon { fill: none; stroke: var(--accent); }
+.sel-frame line { stroke: var(--accent); }
+.sel-frame .handle { fill: var(--surface); stroke: var(--accent); stroke-width: 1.5px; pointer-events: all; vector-effect: non-scaling-stroke; }
+.sel-frame .handle.turn { cursor: grab; }
+.sel-frame rect.handle { cursor: nwse-resize; }
+.sel-frame rect.handle:nth-of-type(even) { cursor: nesw-resize; }
+.marquee { position: absolute; border: 1px dashed var(--accent); background: var(--selected-soft); pointer-events: none; }
+.design-ghost { position: absolute; pointer-events: none; }
+/* The canvas grown to hold parts moved past the design edge, drawn under the design. */
+.design-grown { position: absolute; background: var(--surface); box-shadow: 0 0 0 1px var(--shadow-hair); pointer-events: none; }

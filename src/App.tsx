@@ -11,6 +11,8 @@ import { Toolbar } from "./components/Toolbar";
 import { COLORS, ERASER_SIZES, TOOLS, WIDTHS } from "./components/toolbarConfig";
 import { contentBounds, union } from "./domain/geometry";
 import { designAt, removeCommit, timelineAt } from "./domain/designDelta";
+import { addChange, openDesign, selectionQuad, workingSvg } from "./domain/svgTools";
+import { centreOf, rotation, scaling, type Mat } from "./domain/transform";
 import { DEFAULT_TEXT_STYLE } from "./domain/textStyle";
 import type { EraserLayer, TextStyle, Tool } from "./domain/types";
 import { useCamera } from "./hooks/useCamera";
@@ -35,6 +37,8 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
   const [textStyle, setTextStyle] = useState<TextStyle>(DEFAULT_TEXT_STYLE);
   const [eraserLayer, setEraserLayer] = useState<EraserLayer>("changes");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Parts of the design picked with the select tool (SVG element ids).
+  const [designSel, setDesignSel] = useState<string[]>([]);
   // Just the whiteboard by default; the change log opens on demand.
   const [panelOpen, setPanelOpen] = useState(false);
   // The board panel (name, brief, save, open) opens on the left; its button hides meanwhile.
@@ -73,7 +77,43 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
     }
   };
 
+  useEffect(() => {
+    if (tool !== "select") setDesignSel([]);
+  }, [tool]);
+
+  /** Select tool: change the picked design parts (a change in board pixels, about their centre). It is an intent: the commit works it in. */
+  const changeParts = (make: (centre: [number, number]) => Mat) => {
+    const d = board.design;
+    if (!d) return;
+    const working = workingSvg(d.svg, board.moves, d.rect);
+    const quad = selectionQuad({ ...d, svg: working }, designSel);
+    if (!quad) return;
+    const moves = addChange(d, board.moves ?? [], designSel, make(centreOf(quad)), working);
+    update((b) => ({ ...b, moves }));
+  };
+  const turnParts = (deg: number) => changeParts((c) => rotation((deg * Math.PI) / 180, c[0], c[1]));
+  const scaleParts = (k: number) => changeParts((c) => scaling(k, c[0], c[1]));
+
   const deleteSelected = useCallback(() => {
+    const d = board.design;
+    if (designSel.length > 0 && d) {
+      // Deleting a part of the design is an intent too: it is marked for removal until the commit.
+      const index = openDesign(d.svg);
+      const marks = designSel.flatMap((id) => {
+        const h = index?.describe(id);
+        if (!h || d.rect.w === 0) return [];
+        const box = { x: d.rect.x + h.box.fx * d.rect.w, y: d.rect.y + h.box.fy * d.rect.h, w: h.box.fw * d.rect.w, h: h.box.fh * d.rect.h };
+        return [{ id, tag: h.tag, snippet: h.snippet, box }];
+      });
+      index?.close();
+      update((b) => ({
+        ...b,
+        removals: [...b.removals, ...marks.filter((m) => !b.removals.some((r) => r.id === m.id))],
+        moves: (b.moves ?? []).filter((m) => !designSel.includes(m.id)),
+      }));
+      setDesignSel([]);
+      return;
+    }
     if (!selectedId) return;
     update((b) => ({
       ...b,
@@ -81,9 +121,12 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
       notes: b.notes.filter((n) => n.id !== selectedId),
     }));
     setSelectedId(null);
-  }, [selectedId, update]);
+  }, [selectedId, designSel, board.design, update]);
 
-  const clearSelection = useCallback(() => setSelectedId(null), []);
+  const clearSelection = useCallback(() => {
+    setSelectedId(null);
+    setDesignSel([]);
+  }, []);
 
   const fit = useCallback(() => {
     const content = contentBounds(board.strokes, board.notes, 48);
@@ -97,7 +140,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
   useKeyboardShortcuts({ undo, redo, deleteSelected, clearSelection, chooseTool, toolForKey, fit: navFit, zoomBy: navZoomBy });
 
   const empty = board.strokes.length === 0 && board.notes.length === 0 && !board.design;
-  const hasContent = board.strokes.length > 0 || board.notes.length > 0 || board.removals.length > 0;
+  const hasContent = board.strokes.length > 0 || board.notes.length > 0 || board.removals.length > 0 || (board.moves?.length ?? 0) > 0;
 
   // A commit picked in the change log: the board shows its design as of then, that commit's changes
   // at full strength over everything before it, faded.
@@ -135,6 +178,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
         history: h,
         design: { svg: designAt(h, k), summary: c.summary, answers: c.answers, createdAt: c.createdAt, rect: c.rect ?? b.design?.rect ?? { x: 0, y: 0, w: 1, h: 1 } },
         removals: [],
+        moves: [],
       };
     });
     setViewing(null);
@@ -152,6 +196,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           ? { svg: r.svg, summary: last?.summary ?? "", answers: last?.answers ?? [], createdAt: last?.createdAt ?? Date.now(), rect: last?.rect ?? b.design?.rect ?? { x: 0, y: 0, w: 1, h: 1 } }
           : null,
         removals: [],
+        moves: [],
       };
     });
     setViewing(null);
@@ -192,7 +237,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           onResetHead={resetHead}
           onRemove={removeOne}
           empty={empty}
-          onClear={() => update((b) => ({ ...b, strokes: [], notes: [], removals: [], design: null, history: [] }))}
+          onClear={() => update((b) => ({ ...b, strokes: [], notes: [], removals: [], moves: [], design: null, history: [] }))}
         />
       )}
       <div className="stage">
@@ -213,6 +258,8 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           setCamera={setCamera}
           selectedId={selectedId}
           setSelectedId={setSelectedId}
+          designSel={designSel}
+          setDesignSel={setDesignSel}
           showDesign
           designOpacity={1}
           timeline={timeline}
@@ -239,6 +286,10 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           camera={camera}
           zoomBy={zoomBy}
           fit={fit}
+          selectedParts={designSel.length}
+          turnParts={turnParts}
+          scaleParts={scaleParts}
+          deleteParts={deleteSelected}
         />
 
         {status.state === "error" && (
@@ -287,7 +338,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           )}
           <button
             className="commit"
-            title="Commit: the agent turns your sketch and notes into the design, and logs it"
+            title="Commit: the agent turns your sketch, notes and edits into the design, and logs it"
             aria-label="Commit"
             disabled={status.state === "busy" || !hasContent}
             onClick={() => {
