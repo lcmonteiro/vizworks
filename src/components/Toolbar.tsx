@@ -156,7 +156,7 @@ export function Toolbar({
       {tool === "select" && (
         <div className="bar-row options">
           <span className="zoom" title="Parts of the design picked">
-            {!hasDesign ? "No design yet" : selectedParts === 0 ? "Tap a part, or drag a box around parts (Shift adds)" : `${selectedParts} picked`}
+            {!hasDesign ? "No design yet" : selectedParts === 0 ? "Tap a part, hold to add more, or drag a box around parts" : `${selectedParts} picked`}
           </span>
           <span className="sep" />
           <button title="Smaller (10%)" disabled={!selectedParts} onClick={() => scaleParts(1 / 1.1)}><Icon name="minus" /></button>

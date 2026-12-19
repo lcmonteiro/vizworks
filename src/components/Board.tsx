@@ -69,6 +69,8 @@ type Gesture =
       anchor: Point;
       recorded: boolean;
       shift: boolean;
+      /** The part pressed, when the press may turn out to be a plain tap (which then picks just that part). */
+      tap?: string;
     };
 
 /** How far (screen px) the turn handle stands off the top edge of the selection. */
@@ -243,8 +245,17 @@ export function Board(props: Props) {
           break;
         }
         // A part that is already picked can be dragged at once; any other is picked by a whole click (down and up).
-        if (designSel.includes(hit) && !e.shiftKey) beginTransform("move", p, designSel);
+        if (designSel.includes(hit) && !e.shiftKey) {
+          beginTransform("move", p, designSel);
+          if (gesture.current?.kind === "xform") gesture.current.tap = hit;
+        }
         else gesture.current = { kind: "pick", id: hit, add: e.shiftKey, screen: [e.clientX, e.clientY], origin: p };
+        // A long press adds the part to the picked ones (or takes it out), so they move as a group.
+        const sel = designSel;
+        longPress.start(e, () => {
+          gesture.current = null;
+          setDesignSel(sel.includes(hit) ? sel.filter((i) => i !== hit) : [...sel, hit]);
+        });
         break;
       }
       case "pen": {
@@ -394,7 +405,11 @@ export function Board(props: Props) {
       return;
     }
     gesture.current = null;
-    if (g?.kind === "xform") setLiveQuad(null);
+    if (g?.kind === "xform") {
+      setLiveQuad(null);
+      // A tap (no drag) on one of several picked parts picks just that one.
+      if (g.tap && !g.recorded && e.type === "pointerup" && designSel.length > 1) setDesignSel([g.tap]);
+    }
     if (g?.kind === "pick" && e.type === "pointerup") {
       setDesignSel(g.add ? (designSel.includes(g.id) ? designSel.filter((i) => i !== g.id) : [...designSel, g.id]) : [g.id]);
     }
