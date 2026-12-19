@@ -1,4 +1,4 @@
-import { inDesign, inv, mul, toAttr, type Mat, type Quad, quadOf } from "./transform";
+import { apply, inDesign, inv, mul, toAttr, type Mat, type Quad, quadOf } from "./transform";
 import type { Design, HintTarget, Move, PatchOp, Rect } from "./types";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -127,7 +127,7 @@ export interface DesignHit extends HintTarget {
 
 export interface DesignIndex {
   /** The drawn element under a spot given as fractions of the design, or null. */
-  hit(fx: number, fy: number): DesignHit | null;
+  hit(fx: number, fy: number, outside?: boolean): DesignHit | null;
   /** The drawn elements whose boxes lie wholly inside a rectangle given as fractions of the design. */
   within(fx: number, fy: number, fw: number, fh: number): DesignHit[];
   /** One drawn element by id, with its box, or null. */
@@ -225,8 +225,8 @@ export function openDesign(svg: string): DesignIndex | null {
       }
       return x0 === Infinity ? null : { fx: x0 / vw, fy: y0 / vh, fw: (x1 - x0) / vw, fh: (y1 - y0) / vh };
     },
-    hit(fx, fy) {
-      if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return null;
+    hit(fx, fy, outside = false) {
+      if (!outside && (fx < 0 || fx > 1 || fy < 0 || fy > 1)) return null;
       const px = fx * vw;
       const py = fy * vh;
       let best: { node: Element; area: number } | null = null;
@@ -412,4 +412,48 @@ export function addChange(design: Design, moves: Move[], ids: string[], change: 
   } finally {
     index?.close();
   }
+}
+
+/** Where a moved part now sits on the board (the box around its old box after the change). */
+export function movedBox(mv: Move): Rect {
+  const c = quadOf(mv.box).map((p) => apply(mv.m, p));
+  const xs = c.map((p) => p[0]);
+  const ys = c.map((p) => p[1]);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
+const FRAME_MARGIN = 16;
+
+/**
+ * The canvas the design needs: its own rectangle, grown to hold every moved
+ * part (with a little margin) when a transform pushes one past the edge.
+ */
+export function frameFor(rect: Rect, moves: Move[] | undefined): Rect {
+  let out = rect;
+  for (const mv of moves ?? []) {
+    const b = movedBox(mv);
+    if (b.x < out.x || b.y < out.y || b.x + b.w > out.x + out.w || b.y + b.h > out.y + out.h) {
+      const x0 = Math.min(out.x, b.x - FRAME_MARGIN), y0 = Math.min(out.y, b.y - FRAME_MARGIN);
+      const x1 = Math.max(out.x + out.w, b.x + b.w + FRAME_MARGIN), y1 = Math.max(out.y + out.h, b.y + b.h + FRAME_MARGIN);
+      out = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    }
+  }
+  return out;
+}
+
+/** The same drawing, laid out in a larger frame: the viewBox grows to the frame, nothing else moves. */
+export function reframe(svg: string, rect: Rect, frame: Rect): string {
+  if (frame === rect) return svg;
+  const size = viewBoxSize(svg);
+  if (!size) return svg;
+  const doc = parse(svg);
+  const root = doc.documentElement;
+  const [minx, miny] = root.getAttribute("viewBox")!.trim().split(/[\s,]+/).map(Number);
+  const kx = size.vw / rect.w, ky = size.vh / rect.h;
+  const x = minx + (frame.x - rect.x) * kx, y = miny + (frame.y - rect.y) * ky;
+  root.setAttribute("viewBox", `${x} ${y} ${frame.w * kx} ${frame.h * ky}`);
+  root.setAttribute("width", String(frame.w * kx));
+  root.setAttribute("height", String(frame.h * ky));
+  return serialize(doc);
 }

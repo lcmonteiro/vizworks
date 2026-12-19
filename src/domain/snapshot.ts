@@ -1,6 +1,6 @@
 import { DEFAULT_TEXT_STYLE, canvasFont, describeStyle } from "./textStyle";
 import { BUBBLE_LEFT, contentBounds, NOTE_WIDTH, noteHeight, noteRect, strokeBounds, TAIL, textLayout, union } from "./geometry";
-import { fadeElements, hitTarget, keepElements, workingSvg } from "./svgTools";
+import { fadeElements, frameFor, hitTarget, keepElements, movedBox, reframe, workingSvg } from "./svgTools";
 import { apply, quadOf } from "./transform";
 import { SNAPSHOT, snapshotColor } from "../theme/palette";
 import type { Board, DesignRequest, Rect } from "./types";
@@ -53,14 +53,17 @@ function loadSvg(svg: string): Promise<HTMLImageElement | null> {
  * design already, it is drawn underneath, so new marks read as edits to it.
  */
 export async function snapshot(board: Board): Promise<Snapshot | null> {
-  const content = contentBounds(board.strokes, board.notes);
   const design = board.design;
+  let content = contentBounds(board.strokes, board.notes);
+  // A part moved past the design's edge grows the canvas.
+  if (design && board.moves?.length) content = union(content, frameFor(design.rect, board.moves));
   // What belongs to the design itself: strokes, text boxes and the spot each hint
   // points at (the hint bubbles are only chrome and may stick out).
   let marks: Rect | null = null;
   for (const s of board.strokes) marks = union(marks, strokeBounds(s));
   for (const n of board.notes) marks = union(marks, n.intent === "hint" ? n.area ?? { x: n.x, y: n.y, w: 0, h: 0 } : noteRect(n));
   // When every mark is inside the design, keep its frame, so the agent can edit it in place.
+  for (const mv of board.moves ?? []) marks = union(marks, movedBox(mv));
   const patchable = !!design && (!marks || contains(design.rect, marks));
   const rect = design ? (patchable ? design.rect : union(content, design.rect)) : content;
   if (!rect) return null;
@@ -83,8 +86,9 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
     const img = await loadSvg(moves.length ? fadeElements(design.svg, ids) : design.svg);
     if (img) ctx.drawImage(img, design.rect.x, design.rect.y, design.rect.w, design.rect.h);
     if (moves.length) {
-      const ghost = await loadSvg(keepElements(workingSvg(design.svg, moves, design.rect), ids));
-      if (ghost) ctx.drawImage(ghost, design.rect.x, design.rect.y, design.rect.w, design.rect.h);
+      const frame = frameFor(design.rect, moves);
+      const ghost = await loadSvg(reframe(keepElements(workingSvg(design.svg, moves, design.rect), ids), design.rect, frame));
+      if (ghost) ctx.drawImage(ghost, frame.x, frame.y, frame.w, frame.h);
     }
     // Erased elements, marked in red, so the picture shows what is to go.
     for (const r of board.removals) {

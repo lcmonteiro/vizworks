@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { zoomAround, type Camera } from "../domain/camera";
 import { eraseChanges, hitsChanges, removalAt } from "../domain/erase";
 import { strokePath, uid } from "../domain/geometry";
-import { addChange, fadeElements, keepElements, openDesign, selectionQuad, workingSvg, type DesignIndex } from "../domain/svgTools";
+import { addChange, fadeElements, frameFor, reframe, keepElements, openDesign, selectionQuad, workingSvg, type DesignIndex } from "../domain/svgTools";
 import { centreOf, moveQuad, rotation, scaling, translation, type Mat, type Quad } from "../domain/transform";
 import type { Board as BoardData, EraserLayer, Move, Note, Point, Rect, Stroke, TextStyle, Tool } from "../domain/types";
 import { useLongPress } from "../hooks/useLongPress";
@@ -94,7 +94,8 @@ export function Board(props: Props) {
     try {
       const ids = moves.map((m) => m.id);
       const working = workingSvg(d.svg, moves, d.rect);
-      return { working, shadow: fadeElements(d.svg, ids), ghost: keepElements(working, ids) };
+      const frame = frameFor(d.rect, moves);
+      return { working, frame, shadow: fadeElements(d.svg, ids), ghost: reframe(keepElements(working, ids), d.rect, frame) };
     } catch {
       return null;
     }
@@ -228,7 +229,7 @@ export function Board(props: Props) {
         const index = openDesign(workSvg);
         let hit: string | null = null;
         try {
-          const h = index?.hit((p[0] - design.rect.x) / design.rect.w, (p[1] - design.rect.y) / design.rect.h);
+          const h = index?.hit((p[0] - design.rect.x) / design.rect.w, (p[1] - design.rect.y) / design.rect.h, true);
           if (h && h.box.fw * h.box.fh <= 0.85) hit = h.id;
         } finally {
           index?.close();
@@ -488,6 +489,9 @@ export function Board(props: Props) {
         ) : (
           design && props.showDesign && (
             <>
+              {view && view.frame !== design.rect && (
+                <span className="design-grown" style={{ left: view.frame.x, top: view.frame.y, width: view.frame.w, height: view.frame.h }} />
+              )}
               <img
                 className="design-layer"
                 alt="Agent design"
@@ -506,7 +510,7 @@ export function Board(props: Props) {
                   className="design-ghost"
                   alt="Parts you moved, where they would go"
                   src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(view.ghost)}`}
-                  style={{ left: design.rect.x, top: design.rect.y, width: design.rect.w, height: design.rect.h }}
+                  style={{ left: view.frame.x, top: view.frame.y, width: view.frame.w, height: view.frame.h }}
                   draggable={false}
                 />
               )}
