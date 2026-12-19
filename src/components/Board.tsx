@@ -235,8 +235,13 @@ export function Board(props: Props) {
           index?.close();
         }
         if (!hit) {
-          gesture.current = { kind: "marquee", origin: p, add: e.shiftKey };
+          // Like leaving a hint in the eye mode: hold still on empty ground, then drag to box an area.
           if (!e.shiftKey) setDesignSel([]);
+          const add = e.shiftKey;
+          longPress.start(e, () => {
+            gesture.current = { kind: "marquee", origin: p, add };
+            setMarquee({ x: p[0], y: p[1], w: 0, h: 0 });
+          });
           break;
         }
         let ids = designSel;
