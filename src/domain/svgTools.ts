@@ -1,5 +1,5 @@
 import { inDesign, inv, mul, toAttr, type Mat, type Quad, quadOf } from "./transform";
-import type { Design, HintTarget, PatchOp, Rect } from "./types";
+import type { Design, HintTarget, Move, PatchOp, Rect } from "./types";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const XLINK_NS = "http://www.w3.org/1999/xlink";
@@ -130,6 +130,8 @@ export interface DesignIndex {
   hit(fx: number, fy: number): DesignHit | null;
   /** The drawn elements whose boxes lie wholly inside a rectangle given as fractions of the design. */
   within(fx: number, fy: number, fw: number, fh: number): DesignHit[];
+  /** One drawn element by id, with its box, or null. */
+  describe(id: string): DesignHit | null;
   /** The box around the named elements, as fractions of the design; null when none of them is drawn. */
   boxOf(ids: string[]): { fx: number; fy: number; fw: number; fh: number } | null;
   /** Removes the off-screen copy of the design. Call it when done. */
@@ -197,6 +199,10 @@ export function openDesign(svg: string): DesignIndex | null {
   };
 
   return {
+    describe(id) {
+      const node = el.querySelector(`[id="${CSS.escape(id)}"]`);
+      return node && node.localName !== "svg" ? hitOf(node) : null;
+    },
     within(fx, fy, fw, fh) {
       return leaves()
         .map(hitOf)
@@ -337,4 +343,73 @@ export function transformElements(svg: string, ids: string[], change: Mat, rect:
     host.remove();
   }
   return serialize(doc);
+}
+
+/** Of the named elements, the ids of those not inside another named element. */
+export function outermostIds(svg: string, ids: string[]): string[] {
+  try {
+    return outermost(parse(svg).documentElement, ids).map((e) => e.id);
+  } catch {
+    return ids;
+  }
+}
+
+/** The design as it looks with the person's moves applied (the original stays untouched). */
+export function workingSvg(svg: string, moves: Move[] | undefined, rect: Rect): string {
+  let out = svg;
+  for (const mv of moves ?? []) out = transformElements(out, [mv.id], mv.m, rect);
+  return out;
+}
+
+const drawn = (el: Element) => el.localName !== "g" && NAMEABLE.has(el.localName) && !el.closest(NOT_RENDERED);
+
+/** The design with the named elements faded: the shadow they leave where they were. */
+export function fadeElements(svg: string, ids: string[], opacity = 0.25): string {
+  if (ids.length === 0) return svg;
+  const doc = parse(svg);
+  for (const id of ids) byId(doc.documentElement, id)?.setAttribute("opacity", String(opacity));
+  return serialize(doc);
+}
+
+/** Only the named elements (and what is inside them) stay; every other drawn part is taken out. */
+export function keepElements(svg: string, ids: string[]): string {
+  const doc = parse(svg);
+  const root = doc.documentElement;
+  const keep = ids.map((id) => byId(root, id)).filter((e): e is Element => !!e);
+  for (const el of [...root.querySelectorAll("*")]) {
+    if (drawn(el) && !keep.some((k) => k === el || k.contains(el))) el.remove();
+  }
+  return serialize(doc);
+}
+
+/**
+ * Adds a change (in board pixels) to the moves of the named parts. A part
+ * that is inside another named part rides along with it.
+ */
+export function addChange(design: Design, moves: Move[], ids: string[], change: Mat, working: string): Move[] {
+  const top = outermostIds(working, ids);
+  const index = openDesign(design.svg);
+  try {
+    const out = [...moves];
+    for (const id of top) {
+      const at = out.findIndex((m) => m.id === id);
+      if (at >= 0) {
+        out[at] = { ...out[at], m: mul(change, out[at].m) };
+        continue;
+      }
+      const h = index?.describe(id);
+      if (!h) continue;
+      const { x, y, w, h: ht } = design.rect;
+      out.push({
+        id,
+        tag: h.tag,
+        snippet: h.snippet,
+        box: { x: x + h.box.fx * w, y: y + h.box.fy * ht, w: h.box.fw * w, h: h.box.fh * ht },
+        m: change,
+      });
+    }
+    return out;
+  } finally {
+    index?.close();
+  }
 }

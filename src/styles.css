@@ -445,3 +445,4 @@ button:disabled { opacity: 0.4; cursor: default; }
 .sel-frame rect.handle { cursor: nwse-resize; }
 .sel-frame rect.handle:nth-of-type(even) { cursor: nesw-resize; }
 .marquee { position: absolute; border: 1px dashed var(--accent); background: var(--selected-soft); pointer-events: none; }
+.design-ghost { position: absolute; pointer-events: none; }

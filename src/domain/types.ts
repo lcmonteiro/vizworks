@@ -39,6 +39,23 @@ export interface Note {
   area?: Rect;
 }
 
+/**
+ * A change the person made with the select tool: an element of the design
+ * moved, scaled or turned. It is an intent, not an edit: the design itself is
+ * untouched until a commit, when the agent reads it, tidies it and works it in.
+ */
+export interface Move {
+  /** The element's id in the design. */
+  id: string;
+  tag: string;
+  /** The element's markup before the change, shortened. */
+  snippet: string;
+  /** Where the element sat on the board before the change. */
+  box: Rect;
+  /** The whole change so far, in board pixels: [a, b, c, d, e, f] (an SVG matrix). */
+  m: [number, number, number, number, number, number];
+}
+
 export interface Rect {
   x: number;
   y: number;
@@ -112,6 +129,8 @@ export interface Board {
   notes: Note[];
   /** Changes layer: removals from the design. */
   removals: Removal[];
+  /** Changes layer: parts of the design moved, scaled or turned with the select tool. */
+  moves?: Move[];
 }
 
 export type Tool = "pen" | "eraser" | "pan" | "text" | "select";
@@ -160,6 +179,19 @@ export interface DesignRequest {
     area?: Rect;
     /** For a hint on a design: the element under its pointed spot. */
     target?: HintTarget | null;
+  }[];
+  /** Parts of the previous design the person moved, scaled or turned (positions in image pixels). */
+  moves?: {
+    id: string;
+    tag: string;
+    snippet: string;
+    from: Rect;
+    to: Rect;
+    /** How far the centre travelled, the size factor and the turn in degrees (clockwise). */
+    dx: number;
+    dy: number;
+    scale: number;
+    turn: number;
   }[];
   /** Elements of the previous design the person erased: they must be gone from the new design. */
   removals: { id: string; tag: string; snippet: string }[];

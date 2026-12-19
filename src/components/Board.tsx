@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { zoomAround, type Camera } from "../domain/camera";
 import { eraseChanges, hitsChanges, removalAt } from "../domain/erase";
 import { strokePath, uid } from "../domain/geometry";
-import { openDesign, selectionQuad, transformElements, type DesignIndex } from "../domain/svgTools";
+import { addChange, fadeElements, keepElements, openDesign, selectionQuad, workingSvg, type DesignIndex } from "../domain/svgTools";
 import { centreOf, moveQuad, rotation, scaling, translation, type Mat, type Quad } from "../domain/transform";
-import type { Board as BoardData, EraserLayer, Note, Point, Rect, Stroke, TextStyle, Tool } from "../domain/types";
+import type { Board as BoardData, EraserLayer, Move, Note, Point, Rect, Stroke, TextStyle, Tool } from "../domain/types";
 import { useLongPress } from "../hooks/useLongPress";
 import { useSpaceHeld } from "../hooks/useSpaceHeld";
 import { useWheelCamera } from "../hooks/useWheelCamera";
@@ -36,8 +36,6 @@ interface Props {
   /** The design parts picked with the select tool, by element id. */
   designSel: string[];
   setDesignSel: (ids: string[]) => void;
-  /** Tells the app what was done to the picked parts ("moved", "scaled", "turned"), for the commit summary. */
-  onHandEdit: (verb: string) => void;
   showDesign: boolean;
   /** A past commit to show instead of the latest design: the design as of then, earlier work faded. */
   timeline: { svg: string; rect: Rect | null } | null;
@@ -59,7 +57,9 @@ type Gesture =
   | {
       kind: "xform";
       mode: "move" | "scale" | "rotate";
-      svg: string;
+      /** The design as the person sees it when the drag begins, and the moves then. */
+      working: string;
+      moves0: Move[];
       ids: string[];
       quad: Quad;
       start: Point;
@@ -85,9 +85,25 @@ export function Board(props: Props) {
   // While a transform is being dragged the frame follows the pointer; at rest it hugs the selected parts.
   const [liveQuad, setLiveQuad] = useState<Quad | null>(null);
   const [marquee, setMarquee] = useState<Rect | null>(null);
+  // The person's select edits are intents: the design underneath is untouched. The moved parts show
+  // twice: faded where they were (the shadow), and solid where the person put them (the ghost).
+  const moves = board.moves ?? [];
+  const view = useMemo(() => {
+    const d = board.design;
+    if (!d || moves.length === 0) return null;
+    try {
+      const ids = moves.map((m) => m.id);
+      const working = workingSvg(d.svg, moves, d.rect);
+      return { working, shadow: fadeElements(d.svg, ids), ghost: keepElements(working, ids) };
+    } catch {
+      return null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [board.design?.svg, board.design?.rect, board.moves]);
+  const workSvg = view?.working ?? board.design?.svg ?? "";
   const restQuad = useMemo(
-    () => (!liveQuad && props.tool === "select" && board.design ? selectionQuad(board.design, designSel) : null),
-    [liveQuad, props.tool, board.design, designSel],
+    () => (!liveQuad && props.tool === "select" && board.design ? selectionQuad({ ...board.design, svg: workSvg }, designSel) : null),
+    [liveQuad, props.tool, board.design, workSvg, designSel],
   );
   const frame = liveQuad ?? restQuad;
   const spaceHeld = useSpaceHeld();
@@ -177,9 +193,9 @@ export function Board(props: Props) {
   /** Starts dragging the selected design parts: `mode` says whether it moves, scales or turns them. */
   const beginTransform = (mode: "move" | "scale" | "rotate", start: Point, ids: string[], shift = false, anchor: Point = start) => {
     const design = board.design;
-    const quad = design && selectionQuad(design, ids);
+    const quad = design && selectionQuad({ ...design, svg: workSvg }, ids);
     if (!design || !quad) return;
-    gesture.current = { kind: "xform", mode, svg: design.svg, ids, quad, start, anchor, recorded: false, shift };
+    gesture.current = { kind: "xform", mode, working: workSvg, moves0: moves, ids, quad, start, anchor, recorded: false, shift };
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
@@ -209,7 +225,7 @@ export function Board(props: Props) {
       case "select": {
         const design = board.design;
         if (!design) break;
-        const index = openDesign(design.svg);
+        const index = openDesign(workSvg);
         let hit: string | null = null;
         try {
           const h = index?.hit((p[0] - design.rect.x) / design.rect.w, (p[1] - design.rect.y) / design.rect.h);
@@ -305,10 +321,9 @@ export function Board(props: Props) {
       if (!g.recorded) {
         checkpoint();
         g.recorded = true;
-        props.onHandEdit(g.mode === "move" ? "moved" : g.mode === "scale" ? "scaled" : "turned");
       }
-      const svg = transformElements(g.svg, g.ids, w, design.rect);
-      update((b) => (b.design ? { ...b, design: { ...b.design, svg } } : b), false);
+      const next = addChange(design, g.moves0, g.ids, w, g.working);
+      update((b) => ({ ...b, moves: next }), false);
       setLiveQuad(moveQuad(g.quad, w));
       return;
     }
@@ -376,7 +391,7 @@ export function Board(props: Props) {
       setMarquee(null);
       const design = board.design;
       if (m && design && m.w + m.h > 4 / camera.zoom) {
-        const index = openDesign(design.svg);
+        const index = openDesign(workSvg);
         try {
           const found = index?.within((m.x - design.rect.x) / design.rect.w, (m.y - design.rect.y) / design.rect.h, m.w / design.rect.w, m.h / design.rect.h) ?? [];
           const ids = found.map((h) => h.id);
@@ -472,19 +487,30 @@ export function Board(props: Props) {
           />
         ) : (
           design && props.showDesign && (
-            <img
-              className="design-layer"
-              alt="Agent design"
-              src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(design.svg)}`}
-              style={{
-                left: design.rect.x,
-                top: design.rect.y,
-                width: design.rect.w,
-                height: design.rect.h,
-                opacity: props.designOpacity,
-              }}
-              draggable={false}
-            />
+            <>
+              <img
+                className="design-layer"
+                alt="Agent design"
+                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(view?.shadow ?? design.svg)}`}
+                style={{
+                  left: design.rect.x,
+                  top: design.rect.y,
+                  width: design.rect.w,
+                  height: design.rect.h,
+                  opacity: props.designOpacity,
+                }}
+                draggable={false}
+              />
+              {view && (
+                <img
+                  className="design-ghost"
+                  alt="Parts you moved, where they would go"
+                  src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(view.ghost)}`}
+                  style={{ left: design.rect.x, top: design.rect.y, width: design.rect.w, height: design.rect.h }}
+                  draggable={false}
+                />
+              )}
+            </>
           )
         )}
         {board.removals.map((r) => (

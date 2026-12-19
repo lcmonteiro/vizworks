@@ -1,6 +1,7 @@
 import { DEFAULT_TEXT_STYLE, canvasFont, describeStyle } from "./textStyle";
 import { BUBBLE_LEFT, contentBounds, NOTE_WIDTH, noteHeight, noteRect, strokeBounds, TAIL, textLayout, union } from "./geometry";
-import { hitTarget } from "./svgTools";
+import { fadeElements, hitTarget, keepElements, workingSvg } from "./svgTools";
+import { apply, quadOf } from "./transform";
 import { SNAPSHOT, snapshotColor } from "../theme/palette";
 import type { Board, DesignRequest, Rect } from "./types";
 
@@ -76,8 +77,15 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
   ctx.setTransform(scale, 0, 0, scale, -rect.x * scale, -rect.y * scale);
 
   if (design) {
-    const img = await loadSvg(design.svg);
+    const moves = board.moves ?? [];
+    const ids = moves.map((m) => m.id);
+    // Parts the person moved stay faded where they were, with their new place drawn on top.
+    const img = await loadSvg(moves.length ? fadeElements(design.svg, ids) : design.svg);
     if (img) ctx.drawImage(img, design.rect.x, design.rect.y, design.rect.w, design.rect.h);
+    if (moves.length) {
+      const ghost = await loadSvg(keepElements(workingSvg(design.svg, moves, design.rect), ids));
+      if (ghost) ctx.drawImage(ghost, design.rect.x, design.rect.y, design.rect.w, design.rect.h);
+    }
     // Erased elements, marked in red, so the picture shows what is to go.
     for (const r of board.removals) {
       ctx.save();
@@ -197,6 +205,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
     !design ||
     !patchable ||
     board.strokes.length > 0 ||
+    (board.moves?.length ?? 0) > 0 ||
     board.notes.some((n) => n.intent === "text") ||
     notes.some((n) => n.intent === "hint" && !n.target);
 
@@ -208,8 +217,28 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
     w: Math.round(design.rect.w * scale),
     h: Math.round(design.rect.h * scale),
   };
+  const moves = (board.moves ?? []).map((mv) => {
+    const [a, b, c, d] = mv.m;
+    const corners = quadOf(mv.box).map((p) => apply(mv.m, p));
+    const xs = corners.map((p) => p[0]);
+    const ys = corners.map((p) => p[1]);
+    const to = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    const px = (r: Rect): Rect => ({ x: Math.round((r.x - rect.x) * scale), y: Math.round((r.y - rect.y) * scale), w: Math.round(r.w * scale), h: Math.round(r.h * scale) });
+    const [cx, cy] = apply(mv.m, [mv.box.x + mv.box.w / 2, mv.box.y + mv.box.h / 2]);
+    return {
+      id: mv.id,
+      tag: mv.tag,
+      snippet: mv.snippet,
+      from: px(mv.box),
+      to: px(to),
+      dx: Math.round((cx - (mv.box.x + mv.box.w / 2)) * scale),
+      dy: Math.round((cy - (mv.box.y + mv.box.h / 2)) * scale),
+      scale: Math.round(Math.sqrt(Math.abs(a * d - b * c)) * 100) / 100,
+      turn: Math.round((Math.atan2(b, a) * 180) / Math.PI),
+    };
+  });
   const removals = board.removals.map(({ id, tag, snippet }) => ({ id, tag, snippet }));
-  return { canvas, rect, fullImage: image, request: { image: needsImage ? image : null, width, height, notes, removals, previous, patchable } };
+  return { canvas, rect, fullImage: image, request: { image: needsImage ? image : null, width, height, notes, removals, moves, previous, patchable } };
 }
 
 export function download(filename: string, href: string) {
