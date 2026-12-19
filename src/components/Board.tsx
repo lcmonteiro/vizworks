@@ -55,7 +55,7 @@ type Gesture =
   | { kind: "tap-text"; world: Point; screen: Point }
   | { kind: "marquee"; origin: Point; add: boolean }
   /** A press on a part that is not picked yet: it is picked when the finger lifts, not before. */
-  | { kind: "pick"; id: string; add: boolean; screen: Point }
+  | { kind: "pick"; id: string; add: boolean; screen: Point; origin: Point }
   | {
       kind: "xform";
       mode: "move" | "scale" | "rotate";
@@ -237,18 +237,14 @@ export function Board(props: Props) {
           index?.close();
         }
         if (!hit) {
-          // Like leaving a hint in the eye mode: hold still on empty ground, then drag to box an area.
+          // Press on empty ground and drag: a box picks everything inside it.
+          gesture.current = { kind: "marquee", origin: p, add: e.shiftKey };
           if (!e.shiftKey) setDesignSel([]);
-          const add = e.shiftKey;
-          longPress.start(e, () => {
-            gesture.current = { kind: "marquee", origin: p, add };
-            setMarquee({ x: p[0], y: p[1], w: 0, h: 0 });
-          });
           break;
         }
         // A part that is already picked can be dragged at once; any other is picked by a whole click (down and up).
         if (designSel.includes(hit) && !e.shiftKey) beginTransform("move", p, designSel);
-        else gesture.current = { kind: "pick", id: hit, add: e.shiftKey, screen: [e.clientX, e.clientY] };
+        else gesture.current = { kind: "pick", id: hit, add: e.shiftKey, screen: [e.clientX, e.clientY], origin: p };
         break;
       }
       case "pen": {
@@ -334,7 +330,10 @@ export function Board(props: Props) {
       return;
     }
     if (g.kind === "pick") {
-      if (Math.hypot(e.clientX - g.screen[0], e.clientY - g.screen[1]) > TAP_SLOP) gesture.current = null;
+      // Dragging from a part that is not picked yet boxes an area instead of moving it.
+      if (Math.hypot(e.clientX - g.screen[0], e.clientY - g.screen[1]) > TAP_SLOP) gesture.current = { kind: "marquee", origin: g.origin, add: g.add };
+      else return;
+      onPointerMove(e);
       return;
     }
     if (g.kind === "tap-text") {
