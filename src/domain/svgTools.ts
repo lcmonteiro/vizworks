@@ -479,25 +479,47 @@ export function selectionRects(design: Design, ids: string[]): Rect[] {
   }
 }
 
-/** Moves the named elements within their parents: to the front or back, or one step forward or backward. */
+/** A shape that covers (nearly) the whole canvas: the page behind everything, which "back" must stay in front of. */
+function isBackdrop(el: Element, vw: number, vh: number): boolean {
+  if (el.localName !== "rect") return false;
+  const dim = (name: string, total: number) => {
+    const v = el.getAttribute(name)?.trim();
+    if (!v) return 0;
+    return v.endsWith("%") ? (parseFloat(v) / 100) * total : parseFloat(v);
+  };
+  return dim("width", vw) >= vw * 0.9 && dim("height", vh) >= vh * 0.9;
+}
+
+/**
+ * Moves the named elements to the front or the back. It works at every level
+ * from the element up to the design's top: the part goes to the end (or the
+ * start) of its group, and that group to the end (or the start) of its own
+ * parent, and so on, so the change shows even when the part sits alone in a
+ * group. At the back, a page-sized background stays behind everything.
+ * One step forward or backward moves just within the parent.
+ */
 export function reorder(svg: string, ids: string[], op: Restack["op"]): string {
   const doc = parse(svg);
   const root = doc.documentElement;
+  const size = viewBoxSize(svg) ?? { vw: 1e9, vh: 1e9 };
   let els = ids.map((id) => byId(root, id)).filter((e): e is Element => !!e && e !== root && !!e.parentElement);
   // Work in page order (or the reverse), so the picked parts keep their order among themselves.
   els.sort((x, y) => (x.compareDocumentPosition(y) & 4 ? -1 : 1));
   if (op === "back" || op === "forward") els.reverse();
-  for (const el of els) {
+  const place = (el: Element) => {
     const parent = el.parentElement!;
     if (op === "front") parent.appendChild(el);
-    else if (op === "back") parent.insertBefore(el, parent.firstElementChild);
-    else if (op === "forward") {
-      const next = el.nextElementSibling;
-      if (next) next.after(el);
-    } else {
-      const prev = el.previousElementSibling;
-      if (prev) prev.before(el);
-    }
+    else if (op === "back") {
+      // Behind the siblings, but in front of a page-sized background and of what is never drawn (defs, styles).
+      let first = parent.firstElementChild;
+      while (first && first !== el && (isBackdrop(first, size.vw, size.vh) || !NAMEABLE.has(first.localName))) first = first.nextElementSibling;
+      if (first && first !== el) parent.insertBefore(el, first);
+    } else if (op === "forward") el.nextElementSibling?.after(el);
+    else el.previousElementSibling?.before(el);
+  };
+  for (const el of els) {
+    place(el);
+    if (op === "front" || op === "back") for (let up = el.parentElement; up && up !== root; up = up.parentElement) place(up);
   }
   return serialize(doc);
 }
