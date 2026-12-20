@@ -172,8 +172,6 @@ export function Toolbar({
           <button title="Turn right (15°)" disabled={!selectedParts} onClick={() => turnParts(15)}><Icon name="rotate" /></button>
           <span className="sep" />
           <button title="Bring to front" disabled={!selectedParts} onClick={() => orderParts("front")}><Icon name="front" /></button>
-          <button title="Bring forward" disabled={!selectedParts} onClick={() => orderParts("forward")}><Icon name="up" /></button>
-          <button title="Send backward" disabled={!selectedParts} onClick={() => orderParts("backward")}><Icon name="down" /></button>
           <button title="Send to back" disabled={!selectedParts} onClick={() => orderParts("back")}><Icon name="back" /></button>
           <span className="sep" />
           <button title="Delete the picked parts (Delete)" disabled={!selectedParts} onClick={deleteParts}><Icon name="trash" /></button>

@@ -539,22 +539,22 @@ export function Board(props: Props) {
               <img
                 className="design-layer"
                 alt="Agent design"
-                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(view?.shadow ?? design.svg)}`}
+                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(view?.base ?? design.svg)}`}
                 style={{
-                  left: design.rect.x,
-                  top: design.rect.y,
-                  width: design.rect.w,
-                  height: design.rect.h,
+                  left: (view?.frame ?? design.rect).x,
+                  top: (view?.frame ?? design.rect).y,
+                  width: (view?.frame ?? design.rect).w,
+                  height: (view?.frame ?? design.rect).h,
                   opacity: props.designOpacity,
                 }}
                 draggable={false}
               />
-              {view?.ghost && (
+              {view?.shadow && (
                 <img
                   className="design-ghost"
-                  alt="Parts you moved, where they would go"
-                  src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(view.ghost)}`}
-                  style={{ left: view.frame.x, top: view.frame.y, width: view.frame.w, height: view.frame.h }}
+                  alt="Where the moved parts were"
+                  src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(view.shadow)}`}
+                  style={{ left: design.rect.x, top: design.rect.y, width: design.rect.w, height: design.rect.h }}
                   draggable={false}
                 />
               )}

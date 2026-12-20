@@ -502,7 +502,12 @@ export function reorder(svg: string, ids: string[], op: Restack["op"]): string {
   return serialize(doc);
 }
 
-/** The design with the person's select edits laid over it, in the layers the board shows and the snapshot draws. */
+/**
+ * The design with the person's select edits laid over it, in the layers the
+ * board shows and the snapshot draws: `base` is the whole design as it would
+ * be (parts moved, stacking changed, canvas grown to hold them); `shadow` is
+ * the moved parts faded where they were, drawn over it.
+ */
 export function composeIntent(design: Design, moves: Move[] | undefined, order: Restack[] | undefined) {
   const ids = (moves ?? []).map((m) => m.id);
   const ordered = (order ?? []).reduce((s, r) => reorder(s, r.ids, r.op), design.svg);
@@ -511,9 +516,7 @@ export function composeIntent(design: Design, moves: Move[] | undefined, order: 
   return {
     working,
     frame,
-    /** The design with the moved parts faded where they were (stacking changes applied). */
-    shadow: ids.length ? fadeElements(ordered, ids) : ordered,
-    /** The moved parts alone, where they now are, in a frame that holds them all. */
-    ghost: ids.length ? reframe(keepElements(working, ids), design.rect, frame) : null,
+    base: reframe(working, design.rect, frame),
+    shadow: ids.length ? fadeElements(keepElements(ordered, ids), ids) : null,
   };
 }

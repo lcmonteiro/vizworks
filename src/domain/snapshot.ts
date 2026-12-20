@@ -80,13 +80,13 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
   ctx.setTransform(scale, 0, 0, scale, -rect.x * scale, -rect.y * scale);
 
   if (design) {
-    // Parts the person moved stay faded where they were, with their new place drawn on top.
+    // The design as the person left it (moved, restacked), with the moved parts faded where they were drawn over it.
     const intent = composeIntent(design, board.moves, board.order);
-    const img = await loadSvg(intent.shadow);
-    if (img) ctx.drawImage(img, design.rect.x, design.rect.y, design.rect.w, design.rect.h);
-    if (intent.ghost) {
-      const ghost = await loadSvg(intent.ghost);
-      if (ghost) ctx.drawImage(ghost, intent.frame.x, intent.frame.y, intent.frame.w, intent.frame.h);
+    const img = await loadSvg(intent.base);
+    if (img) ctx.drawImage(img, intent.frame.x, intent.frame.y, intent.frame.w, intent.frame.h);
+    if (intent.shadow) {
+      const shadow = await loadSvg(intent.shadow);
+      if (shadow) ctx.drawImage(shadow, design.rect.x, design.rect.y, design.rect.w, design.rect.h);
     }
     // Erased elements, marked in red, so the picture shows what is to go.
     for (const r of board.removals) {
