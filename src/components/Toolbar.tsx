@@ -155,10 +155,14 @@ export function Toolbar({
       )}
       {tool === "select" && (
         <div className="bar-row options">
-          <span className="zoom" title="Parts of the design picked">
-            {!hasDesign ? "No design yet" : selectedParts === 0 ? "Tap a part, hold to add more, or drag a box around parts" : `${selectedParts} picked`}
-          </span>
-          <span className="sep" />
+          {(!hasDesign || selectedParts > 0) && (
+            <>
+              <span className="zoom" title="Parts of the design picked">
+                {!hasDesign ? "No design yet" : `${selectedParts} picked`}
+              </span>
+              <span className="sep" />
+            </>
+          )}
           <button title="Smaller (10%)" disabled={!selectedParts} onClick={() => scaleParts(1 / 1.1)}><Icon name="minus" /></button>
           <button title="Larger (10%)" disabled={!selectedParts} onClick={() => scaleParts(1.1)}><Icon name="plus" /></button>
           <button title="Turn left (15°)" disabled={!selectedParts} onClick={() => turnParts(-15)}>
