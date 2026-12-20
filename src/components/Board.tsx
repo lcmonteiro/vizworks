@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { zoomAround, type Camera } from "../domain/camera";
 import { eraseChanges, hitsChanges, removalAt } from "../domain/erase";
 import { strokePath, uid } from "../domain/geometry";
-import { addChange, fadeElements, frameFor, reframe, keepElements, openDesign, selectionQuad, selectionRects, workingSvg, type DesignIndex } from "../domain/svgTools";
+import { addChange, composeIntent, openDesign, selectionQuad, selectionRects, type DesignIndex } from "../domain/svgTools";
 import { centreOf, moveQuad, apply, rotation, scaling, translation, type Mat, type Quad } from "../domain/transform";
 import type { Board as BoardData, EraserLayer, Move, Note, Point, Rect, Stroke, TextStyle, Tool } from "../domain/types";
 import { useLongPress } from "../hooks/useLongPress";
@@ -98,17 +98,14 @@ export function Board(props: Props) {
   const moves = board.moves ?? [];
   const view = useMemo(() => {
     const d = board.design;
-    if (!d || moves.length === 0) return null;
+    if (!d || (moves.length === 0 && !board.order?.length)) return null;
     try {
-      const ids = moves.map((m) => m.id);
-      const working = workingSvg(d.svg, moves, d.rect);
-      const frame = frameFor(d.rect, moves);
-      return { working, frame, shadow: fadeElements(d.svg, ids), ghost: reframe(keepElements(working, ids), d.rect, frame) };
+      return composeIntent(d, moves, board.order);
     } catch {
       return null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [board.design?.svg, board.design?.rect, board.moves]);
+  }, [board.design?.svg, board.design?.rect, board.moves, board.order]);
   const workSvg = view?.working ?? board.design?.svg ?? "";
   const restQuad = useMemo(
     () => (!liveQuad && props.tool === "select" && board.design ? selectionQuad({ ...board.design, svg: workSvg }, designSel) : null),
@@ -552,7 +549,7 @@ export function Board(props: Props) {
                 }}
                 draggable={false}
               />
-              {view && (
+              {view?.ghost && (
                 <img
                   className="design-ghost"
                   alt="Parts you moved, where they would go"

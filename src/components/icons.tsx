@@ -15,6 +15,20 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M5 11l9 9" />
     </>
   ),
+  front: (
+    <>
+      <rect x="3" y="3" width="11" height="11" rx="1.5" fill="currentColor" fillOpacity="0.25" />
+      <rect x="10" y="10" width="11" height="11" rx="1.5" fill="var(--surface, #fff)" />
+    </>
+  ),
+  back: (
+    <>
+      <rect x="10" y="10" width="11" height="11" rx="1.5" fill="currentColor" fillOpacity="0.25" />
+      <rect x="3" y="3" width="11" height="11" rx="1.5" fill="var(--surface, #fff)" />
+    </>
+  ),
+  up: <path d="M6 14l6-6 6 6" />,
+  down: <path d="M6 10l6 6 6-6" />,
   pointer: <path d="M5 3l14 7-6 2-2 6L5 3z" />,
   rotate: (
     <>

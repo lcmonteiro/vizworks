@@ -56,6 +56,12 @@ export interface Move {
   m: [number, number, number, number, number, number];
 }
 
+/** A change of stacking order made with the select tool: parts brought forward or sent back among their neighbours. */
+export interface Restack {
+  ids: string[];
+  op: "front" | "back" | "forward" | "backward";
+}
+
 export interface Rect {
   x: number;
   y: number;
@@ -131,6 +137,8 @@ export interface Board {
   removals: Removal[];
   /** Changes layer: parts of the design moved, scaled or turned with the select tool. */
   moves?: Move[];
+  /** Changes layer: stacking-order changes made with the select tool, in the order they were made. */
+  order?: Restack[];
 }
 
 export type Tool = "pen" | "eraser" | "pan" | "text" | "select";
@@ -193,6 +201,8 @@ export interface DesignRequest {
     scale: number;
     turn: number;
   }[];
+  /** Parts of the previous design whose stacking order the person changed, in the order they did it. */
+  order?: { op: Restack["op"]; ids: string[] }[];
   /** Elements of the previous design the person erased: they must be gone from the new design. */
   removals: { id: string; tag: string; snippet: string }[];
   /** The board's general context text. */

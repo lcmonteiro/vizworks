@@ -11,10 +11,10 @@ import { Toolbar } from "./components/Toolbar";
 import { COLORS, ERASER_SIZES, TOOLS, WIDTHS } from "./components/toolbarConfig";
 import { contentBounds, union } from "./domain/geometry";
 import { designAt, removeCommit, timelineAt } from "./domain/designDelta";
-import { addChange, openDesign, selectionQuad, workingSvg } from "./domain/svgTools";
+import { addChange, composeIntent, openDesign, selectionQuad } from "./domain/svgTools";
 import { centreOf, rotation, scaling, type Mat } from "./domain/transform";
 import { DEFAULT_TEXT_STYLE } from "./domain/textStyle";
-import type { EraserLayer, TextStyle, Tool } from "./domain/types";
+import type { EraserLayer, Restack, TextStyle, Tool } from "./domain/types";
 import { useCamera } from "./hooks/useCamera";
 import { useClipboard } from "./hooks/useClipboard";
 import { useGenerate } from "./hooks/useGenerate";
@@ -85,11 +85,14 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
   const changeParts = (make: (centre: [number, number]) => Mat) => {
     const d = board.design;
     if (!d) return;
-    const working = workingSvg(d.svg, board.moves, d.rect);
+    const working = composeIntent(d, board.moves, board.order).working;
     const quad = selectionQuad({ ...d, svg: working }, designSel);
     if (!quad) return;
     const moves = addChange(d, board.moves ?? [], designSel, make(centreOf(quad)), working);
     update((b) => ({ ...b, moves }));
+  };
+  const orderParts = (op: Restack["op"]) => {
+    if (designSel.length > 0) update((b) => ({ ...b, order: [...(b.order ?? []), { ids: designSel, op }] }));
   };
   const turnParts = (deg: number) => changeParts((c) => rotation((deg * Math.PI) / 180, c[0], c[1]));
   const scaleParts = (k: number) => changeParts((c) => scaling(k, c[0], c[1]));
@@ -140,7 +143,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
   useKeyboardShortcuts({ undo, redo, deleteSelected, clearSelection, chooseTool, toolForKey, fit: navFit, zoomBy: navZoomBy });
 
   const empty = board.strokes.length === 0 && board.notes.length === 0 && !board.design;
-  const hasContent = board.strokes.length > 0 || board.notes.length > 0 || board.removals.length > 0 || (board.moves?.length ?? 0) > 0;
+  const hasContent = board.strokes.length > 0 || board.notes.length > 0 || board.removals.length > 0 || (board.moves?.length ?? 0) > 0 || (board.order?.length ?? 0) > 0;
 
   // A commit picked in the change log: the board shows its design as of then, that commit's changes
   // at full strength over everything before it, faded.
@@ -179,6 +182,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
         design: { svg: designAt(h, k), summary: c.summary, answers: c.answers, createdAt: c.createdAt, rect: c.rect ?? b.design?.rect ?? { x: 0, y: 0, w: 1, h: 1 } },
         removals: [],
         moves: [],
+        order: [],
       };
     });
     setViewing(null);
@@ -197,6 +201,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           : null,
         removals: [],
         moves: [],
+        order: [],
       };
     });
     setViewing(null);
@@ -237,7 +242,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           onResetHead={resetHead}
           onRemove={removeOne}
           empty={empty}
-          onClear={() => update((b) => ({ ...b, strokes: [], notes: [], removals: [], moves: [], design: null, history: [] }))}
+          onClear={() => update((b) => ({ ...b, strokes: [], notes: [], removals: [], moves: [], order: [], design: null, history: [] }))}
         />
       )}
       <div className="stage">
@@ -289,6 +294,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           selectedParts={designSel.length}
           turnParts={turnParts}
           scaleParts={scaleParts}
+          orderParts={orderParts}
           deleteParts={deleteSelected}
         />
 

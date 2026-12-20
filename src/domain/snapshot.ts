@@ -1,6 +1,6 @@
 import { DEFAULT_TEXT_STYLE, canvasFont, describeStyle } from "./textStyle";
 import { BUBBLE_LEFT, contentBounds, NOTE_WIDTH, noteHeight, noteRect, strokeBounds, TAIL, textLayout, union } from "./geometry";
-import { fadeElements, frameFor, hitTarget, keepElements, movedBox, reframe, workingSvg } from "./svgTools";
+import { composeIntent, frameFor, hitTarget, movedBox } from "./svgTools";
 import { apply, quadOf } from "./transform";
 import { SNAPSHOT, snapshotColor } from "../theme/palette";
 import type { Board, DesignRequest, Rect } from "./types";
@@ -80,15 +80,13 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
   ctx.setTransform(scale, 0, 0, scale, -rect.x * scale, -rect.y * scale);
 
   if (design) {
-    const moves = board.moves ?? [];
-    const ids = moves.map((m) => m.id);
     // Parts the person moved stay faded where they were, with their new place drawn on top.
-    const img = await loadSvg(moves.length ? fadeElements(design.svg, ids) : design.svg);
+    const intent = composeIntent(design, board.moves, board.order);
+    const img = await loadSvg(intent.shadow);
     if (img) ctx.drawImage(img, design.rect.x, design.rect.y, design.rect.w, design.rect.h);
-    if (moves.length) {
-      const frame = frameFor(design.rect, moves);
-      const ghost = await loadSvg(reframe(keepElements(workingSvg(design.svg, moves, design.rect), ids), design.rect, frame));
-      if (ghost) ctx.drawImage(ghost, frame.x, frame.y, frame.w, frame.h);
+    if (intent.ghost) {
+      const ghost = await loadSvg(intent.ghost);
+      if (ghost) ctx.drawImage(ghost, intent.frame.x, intent.frame.y, intent.frame.w, intent.frame.h);
     }
     // Erased elements, marked in red, so the picture shows what is to go.
     for (const r of board.removals) {
@@ -210,6 +208,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
     !patchable ||
     board.strokes.length > 0 ||
     (board.moves?.length ?? 0) > 0 ||
+    (board.order?.length ?? 0) > 0 ||
     board.notes.some((n) => n.intent === "text") ||
     notes.some((n) => n.intent === "hint" && !n.target);
 
@@ -242,7 +241,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
     };
   });
   const removals = board.removals.map(({ id, tag, snippet }) => ({ id, tag, snippet }));
-  return { canvas, rect, fullImage: image, request: { image: needsImage ? image : null, width, height, notes, removals, moves, previous, patchable } };
+  return { canvas, rect, fullImage: image, request: { image: needsImage ? image : null, width, height, notes, removals, moves, order: board.order, previous, patchable } };
 }
 
 export function download(filename: string, href: string) {

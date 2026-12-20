@@ -1,5 +1,5 @@
 import { apply, inDesign, inv, mul, toAttr, type Mat, type Quad, quadOf } from "./transform";
-import type { Design, HintTarget, Move, PatchOp, Rect } from "./types";
+import type { Design, HintTarget, Move, PatchOp, Rect, Restack } from "./types";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const XLINK_NS = "http://www.w3.org/1999/xlink";
@@ -477,4 +477,43 @@ export function selectionRects(design: Design, ids: string[]): Rect[] {
   } finally {
     index?.close();
   }
+}
+
+/** Moves the named elements within their parents: to the front or back, or one step forward or backward. */
+export function reorder(svg: string, ids: string[], op: Restack["op"]): string {
+  const doc = parse(svg);
+  const root = doc.documentElement;
+  let els = ids.map((id) => byId(root, id)).filter((e): e is Element => !!e && e !== root && !!e.parentElement);
+  // Work in page order (or the reverse), so the picked parts keep their order among themselves.
+  els.sort((x, y) => (x.compareDocumentPosition(y) & 4 ? -1 : 1));
+  if (op === "back" || op === "forward") els.reverse();
+  for (const el of els) {
+    const parent = el.parentElement!;
+    if (op === "front") parent.appendChild(el);
+    else if (op === "back") parent.insertBefore(el, parent.firstElementChild);
+    else if (op === "forward") {
+      const next = el.nextElementSibling;
+      if (next) next.after(el);
+    } else {
+      const prev = el.previousElementSibling;
+      if (prev) prev.before(el);
+    }
+  }
+  return serialize(doc);
+}
+
+/** The design with the person's select edits laid over it, in the layers the board shows and the snapshot draws. */
+export function composeIntent(design: Design, moves: Move[] | undefined, order: Restack[] | undefined) {
+  const ids = (moves ?? []).map((m) => m.id);
+  const ordered = (order ?? []).reduce((s, r) => reorder(s, r.ids, r.op), design.svg);
+  const working = workingSvg(ordered, moves, design.rect);
+  const frame = frameFor(design.rect, moves);
+  return {
+    working,
+    frame,
+    /** The design with the moved parts faded where they were (stacking changes applied). */
+    shadow: ids.length ? fadeElements(ordered, ids) : ordered,
+    /** The moved parts alone, where they now are, in a frame that holds them all. */
+    ghost: ids.length ? reframe(keepElements(working, ids), design.rect, frame) : null,
+  };
 }

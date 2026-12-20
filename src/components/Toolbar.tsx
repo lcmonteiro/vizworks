@@ -31,12 +31,13 @@ interface Props {
   selectedParts: number;
   turnParts: (deg: number) => void;
   scaleParts: (factor: number) => void;
+  orderParts: (op: "front" | "back" | "forward" | "backward") => void;
   deleteParts: () => void;
 }
 
 export function Toolbar({
   tool, chooseTool, canUndo, canRedo, undo, redo, hasDesign, color, setColor, width, setWidth, eraserSize, setEraserSize, eraserLayer,
-  setEraserLayer, shownStyle, changeStyle, camera, zoomBy, fit, selectedParts, turnParts, scaleParts, deleteParts,
+  setEraserLayer, shownStyle, changeStyle, camera, zoomBy, fit, selectedParts, turnParts, scaleParts, orderParts, deleteParts,
 }: Props) {
   return (
     <div className="toolbar">
@@ -169,6 +170,11 @@ export function Toolbar({
             <span style={{ display: "inline-flex", transform: "scaleX(-1)" }}><Icon name="rotate" /></span>
           </button>
           <button title="Turn right (15°)" disabled={!selectedParts} onClick={() => turnParts(15)}><Icon name="rotate" /></button>
+          <span className="sep" />
+          <button title="Bring to front" disabled={!selectedParts} onClick={() => orderParts("front")}><Icon name="front" /></button>
+          <button title="Bring forward" disabled={!selectedParts} onClick={() => orderParts("forward")}><Icon name="up" /></button>
+          <button title="Send backward" disabled={!selectedParts} onClick={() => orderParts("backward")}><Icon name="down" /></button>
+          <button title="Send to back" disabled={!selectedParts} onClick={() => orderParts("back")}><Icon name="back" /></button>
           <span className="sep" />
           <button title="Delete the picked parts (Delete)" disabled={!selectedParts} onClick={deleteParts}><Icon name="trash" /></button>
         </div>
