@@ -236,7 +236,8 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
       to: px(to),
       dx: Math.round((cx - (mv.box.x + mv.box.w / 2)) * scale),
       dy: Math.round((cy - (mv.box.y + mv.box.h / 2)) * scale),
-      scale: Math.round(Math.sqrt(Math.abs(a * d - b * c)) * 100) / 100,
+      scale: Math.round(Math.hypot(a, b) * 100) / 100,
+      ...(Math.abs(Math.hypot(c, d) - Math.hypot(a, b)) > 0.01 ? { scaleY: Math.round(Math.hypot(c, d) * 100) / 100 } : {}),
       turn: Math.round((Math.atan2(b, a) * 180) / Math.PI),
     };
   });

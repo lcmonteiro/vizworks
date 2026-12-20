@@ -450,3 +450,5 @@ button:disabled { opacity: 0.4; cursor: default; }
 /* The canvas grown to hold parts moved past the design edge, drawn under the design. */
 .design-grown { position: absolute; background: var(--surface); box-shadow: 0 0 0 1px var(--shadow-hair); pointer-events: none; }
 .sel-frame rect.part { fill: color-mix(in srgb, var(--accent) 12%, transparent); stroke: var(--accent); }
+.sel-frame .hit.edge-x { cursor: ew-resize; }
+.sel-frame .hit.edge-y { cursor: ns-resize; }

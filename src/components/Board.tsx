@@ -58,7 +58,9 @@ type Gesture =
   | { kind: "pick"; id: string; add: boolean; screen: Point; origin: Point }
   | {
       kind: "xform";
-      mode: "move" | "scale" | "rotate";
+      mode: "move" | "scale" | "rotate" | "edge";
+      /** For "edge": the axis being stretched on its own. */
+      axis?: "x" | "y";
       /** The design as the person sees it when the drag begins, and the moves then. */
       working: string;
       moves0: Move[];
@@ -204,11 +206,11 @@ export function Board(props: Props) {
   };
 
   /** Starts dragging the selected design parts: `mode` says whether it moves, scales or turns them. */
-  const beginTransform = (mode: "move" | "scale" | "rotate", start: Point, ids: string[], shift = false, anchor: Point = start) => {
+  const beginTransform = (mode: "move" | "scale" | "rotate" | "edge", start: Point, ids: string[], shift = false, anchor: Point = start, axis?: "x" | "y") => {
     const design = board.design;
     const quad = design && selectionQuad({ ...design, svg: workSvg }, ids);
     if (!design || !quad) return;
-    gesture.current = { kind: "xform", mode, working: workSvg, moves0: moves, ids, quad, rects: ids.length > 1 ? selectionRects({ ...design, svg: workSvg }, ids) : [], start, anchor, recorded: false, shift };
+    gesture.current = { kind: "xform", mode, working: workSvg, moves0: moves, ids, quad, rects: ids.length > 1 ? selectionRects({ ...design, svg: workSvg }, ids) : [], start, anchor, axis, recorded: false, shift };
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
@@ -331,6 +333,11 @@ export function Board(props: Props) {
       if (g.mode === "move") {
         if (!g.recorded && Math.hypot(p[0] - g.start[0], p[1] - g.start[1]) < 3 / camera.zoom) return;
         w = translation(p[0] - g.start[0], p[1] - g.start[1]);
+      } else if (g.mode === "edge") {
+        // One side only: the opposite side stays put and just the width (or the height) changes.
+        const i = g.axis === "x" ? 0 : 1;
+        const k = Math.max(0.05, (p[i] - g.anchor[i]) / (g.start[i] - g.anchor[i] || 1));
+        w = i === 0 ? [k, 0, 0, 1, g.anchor[0] * (1 - k), 0] : [1, 0, 0, k, 0, g.anchor[1] * (1 - k)];
       } else if (g.mode === "scale") {
         const k = Math.max(0.05, Math.hypot(p[0] - g.anchor[0], p[1] - g.anchor[1]) / (Math.hypot(g.start[0] - g.anchor[0], g.start[1] - g.anchor[1]) || 1));
         w = scaling(k, g.anchor[0], g.anchor[1]);
@@ -585,12 +592,12 @@ export function Board(props: Props) {
             ))}
           </svg>
         )}
-        {tool === "select" && frame && <SelectionFrame quad={frame} zoom={camera.zoom} begin={(mode, e, anchor) => {
+        {tool === "select" && frame && <SelectionFrame quad={frame} zoom={camera.zoom} begin={(mode, e, anchor, axis) => {
           e.stopPropagation();
           e.preventDefault();
           viewport.current!.setPointerCapture(e.pointerId);
           pointers.current.set(e.pointerId, [e.clientX, e.clientY]);
-          beginTransform(mode, toWorld(e.clientX, e.clientY), designSel, false, anchor);
+          beginTransform(mode, toWorld(e.clientX, e.clientY), designSel, false, anchor, axis);
         }} />}
         {board.notes.map((note) => (
           <NoteCard
@@ -619,7 +626,7 @@ export function Board(props: Props) {
 }
 
 /** The frame around the selected design parts: corner handles scale, the round one turns. */
-function SelectionFrame({ quad, zoom, begin }: { quad: Quad; zoom: number; begin: (mode: "scale" | "rotate", e: React.PointerEvent, anchor: Point) => void }) {
+function SelectionFrame({ quad, zoom, begin }: { quad: Quad; zoom: number; begin: (mode: "scale" | "rotate" | "edge", e: React.PointerEvent, anchor: Point, axis?: "x" | "y") => void }) {
   const [tl, tr] = quad;
   const mid: Point = [(tl[0] + tr[0]) / 2, (tl[1] + tr[1]) / 2];
   const len = Math.hypot(tr[0] - tl[0], tr[1] - tl[1]) || 1;
@@ -637,6 +644,28 @@ function SelectionFrame({ quad, zoom, begin }: { quad: Quad; zoom: number; begin
     <svg className="sel-frame" width="1" height="1">
       <polygon points={quad.map((q) => q.join(",")).join(" ")} style={{ strokeWidth: 1.5 * u, strokeDasharray: `${5 * u} ${4 * u}` }} />
       <line x1={mid[0]} y1={mid[1]} x2={knob[0]} y2={knob[1]} style={{ strokeWidth: 1.5 * u }} />
+      {/* Side handles: stretch one dimension only (width from the left and right, height from the top and bottom). */}
+      {quad.map((q, i) => {
+        const n = quad[(i + 1) % 4];
+        const c: Point = [(q[0] + n[0]) / 2, (q[1] + n[1]) / 2];
+        const o = quad[(i + 2) % 4], o2 = quad[(i + 3) % 4];
+        const opposite: Point = [(o[0] + o2[0]) / 2, (o[1] + o2[1]) / 2];
+        const horizontal = i % 2 === 0; // top and bottom sides: they stretch the height
+        const w = (horizontal ? 22 : 9) * u, h = (horizontal ? 9 : 22) * u;
+        return (
+          <g key={`e${i}`}>
+            <rect className="handle edge" x={c[0] - w / 2} y={c[1] - h / 2} width={w} height={h} rx={3 * u} style={{ pointerEvents: "none" }} />
+            <circle
+              className={`hit ${horizontal ? "edge-y" : "edge-x"}`}
+              data-handle={`edge-${i}`}
+              cx={c[0]}
+              cy={c[1]}
+              r={hit}
+              onPointerDown={(e) => begin("edge", e, opposite, horizontal ? "y" : "x")}
+            />
+          </g>
+        );
+      })}
       {/* Finger-sized, invisible touch targets (about 52 screen px) with the visible handles drawn small inside. */}
       <circle className="handle turn" cx={knob[0]} cy={knob[1]} r={size * 0.7} style={{ pointerEvents: "none" }} />
       <circle

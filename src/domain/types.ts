@@ -199,6 +199,8 @@ export interface DesignRequest {
     dx: number;
     dy: number;
     scale: number;
+    /** Set when the part was stretched in one dimension more than the other: the factor along its own height (scale is along its width). */
+    scaleY?: number;
     turn: number;
   }[];
   /** Parts of the previous design whose stacking order the person changed, in the order they did it. */
