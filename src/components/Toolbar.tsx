@@ -157,11 +157,9 @@ export function Toolbar({
       )}
       {tool === "select" && (
         <div className="bar-row options">
-          {(!hasDesign || selectedParts > 0) && (
+          {!hasDesign && (
             <>
-              <span className="zoom" title="Parts of the design picked">
-                {!hasDesign ? "No design yet" : `${selectedParts} picked`}
-              </span>
+              <span className="zoom">No design yet</span>
               <span className="sep" />
             </>
           )}
