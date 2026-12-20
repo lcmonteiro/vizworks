@@ -15,7 +15,7 @@ Every commit is kept in the **Change log**, where you can view, reset to, or rem
 | Key | Action |
 |---|---|
 | E / P / T / S / V | Eraser / pencil / text / select / eye (pan and zoom) |
-| S, then tap a part (hold on more to group them), or drag a box, | Move, scale (corner handles or ±), turn (round handle, Shift snaps 15°) and delete (Del) parts of the design. These are intents: the original stays as a faded shadow, and Commit sends them to the agent to align and work into the design |
+| S, then tap a part (hold on more to group them), or drag a box, | Move, scale (corner handles or ±), stretch one side (side handles; drag past the other side to mirror), turn (round handle, Shift snaps 15°) and delete (Del) parts of the design. These are intents: the original stays as a faded shadow, and Commit sends them to the agent to align and work into the design |
 | Long press (eye) | Hint for Claude |
 | Scroll wheel (eye) | Zoom in and out around the cursor, in small steps (trackpad pinch also zooms; Shift + wheel pans) |
 | + / - (eye) | Zoom in and out in small steps |
