@@ -56,6 +56,18 @@ export interface Move {
   m: [number, number, number, number, number, number];
 }
 
+/**
+ * A copy of a part of the design, made with the select tool's duplicate: a new element,
+ * added to the design on the next commit. Where it sits is its entry in
+ * `moves` (under the copy's own id).
+ */
+export interface Copy {
+  /** The new element's id (unique in the design). */
+  id: string;
+  /** The part of the design it was copied from. */
+  srcId: string;
+}
+
 /** A change of stacking order made with the select tool: parts brought forward or sent back among their neighbours. */
 export interface Restack {
   ids: string[];
@@ -139,6 +151,8 @@ export interface Board {
   moves?: Move[];
   /** Changes layer: stacking-order changes made with the select tool, in the order they were made. */
   order?: Restack[];
+  /** Changes layer: parts duplicated with the select tool, to be added to the design. */
+  copies?: Copy[];
 }
 
 export type Tool = "pen" | "eraser" | "pan" | "text" | "select";
@@ -205,6 +219,8 @@ export interface DesignRequest {
     flip?: "horizontal" | "vertical";
     turn: number;
   }[];
+  /** Copies of parts the person duplicated: new elements to add to the design (positions in image pixels). */
+  additions?: { id: string; copyOf: string; tag: string; snippet: string; at: Rect }[];
   /** Parts of the previous design whose stacking order the person changed, in the order they did it. */
   order?: { op: Restack["op"]; ids: string[] }[];
   /** Elements of the previous design the person erased: they must be gone from the new design. */

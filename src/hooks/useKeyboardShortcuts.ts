@@ -12,11 +12,13 @@ interface Shortcuts {
   toolForKey: (key: string) => Tool | undefined;
   fit: () => void;
   zoomBy: (factor: number) => void;
+  /** Duplicate the picked parts (only given while the select tool is on). */
+  duplicate?: () => void;
 }
 
 /** Window-level keyboard shortcuts; they stay out of the way while typing. */
 export function useKeyboardShortcuts(s: Shortcuts) {
-  const { undo, redo, deleteSelected, clearSelection, chooseTool, toolForKey, fit, zoomBy } = s;
+  const { undo, redo, deleteSelected, clearSelection, chooseTool, toolForKey, fit, zoomBy, duplicate } = s;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
@@ -29,6 +31,9 @@ export function useKeyboardShortcuts(s: Shortcuts) {
       } else if (mod && e.key.toLowerCase() === "y") {
         e.preventDefault();
         redo();
+      } else if (mod && e.key.toLowerCase() === "d" && duplicate) {
+        e.preventDefault();
+        duplicate();
       } else if (e.key === "Delete" || e.key === "Backspace") {
         deleteSelected();
       } else if (e.key === "Escape") {
@@ -43,5 +48,5 @@ export function useKeyboardShortcuts(s: Shortcuts) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [undo, redo, deleteSelected, clearSelection, chooseTool, toolForKey, fit, zoomBy]);
+  }, [undo, redo, deleteSelected, clearSelection, chooseTool, toolForKey, fit, zoomBy, duplicate]);
 }

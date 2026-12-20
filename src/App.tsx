@@ -11,10 +11,10 @@ import { Toolbar } from "./components/Toolbar";
 import { COLORS, ERASER_SIZES, TOOLS, WIDTHS } from "./components/toolbarConfig";
 import { contentBounds, union } from "./domain/geometry";
 import { designAt, removeCommit, timelineAt } from "./domain/designDelta";
-import { addChange, composeIntent, openDesign, selectionQuad } from "./domain/svgTools";
-import { centreOf, rotation, scaling, type Mat } from "./domain/transform";
+import { addChange, composeIntent, insertCopies, openDesign, selectionQuad } from "./domain/svgTools";
+import { centreOf, IDENTITY, mul, rotation, scaling, translation, type Mat } from "./domain/transform";
 import { DEFAULT_TEXT_STYLE } from "./domain/textStyle";
-import type { EraserLayer, Restack, TextStyle, Tool } from "./domain/types";
+import type { Copy, EraserLayer, Restack, TextStyle, Tool } from "./domain/types";
 import { useCamera } from "./hooks/useCamera";
 import { useClipboard } from "./hooks/useClipboard";
 import { useGenerate } from "./hooks/useGenerate";
@@ -85,10 +85,10 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
   const changeParts = (make: (centre: [number, number]) => Mat) => {
     const d = board.design;
     if (!d) return;
-    const working = composeIntent(d, board.moves, board.order).working;
-    const quad = selectionQuad({ ...d, svg: working }, designSel);
+    const intent = composeIntent(d, board.moves, board.order, board.copies);
+    const quad = selectionQuad({ ...d, svg: intent.working }, designSel);
     if (!quad) return;
-    const moves = addChange(d, board.moves ?? [], designSel, make(centreOf(quad)), working);
+    const moves = addChange({ ...d, svg: intent.basis }, board.moves ?? [], designSel, make(centreOf(quad)), intent.working);
     update((b) => ({ ...b, moves }));
   };
   const orderParts = (op: Restack["op"]) => {
@@ -97,12 +97,50 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
   const turnParts = (deg: number) => changeParts((c) => rotation((deg * Math.PI) / 180, c[0], c[1]));
   const scaleParts = (k: number) => changeParts((c) => scaling(k, c[0], c[1]));
 
+  /**
+   * Duplicates the picked parts: each copy is a new part, a little way off its source and selected, and is
+   * added to the design when you commit. (A copy of a copy is a copy of the same part.)
+   */
+  const duplicateParts = useCallback(() => {
+    const d = board.design;
+    if (!d || designSel.length === 0) return;
+    const made: Copy[] = [];
+    const tag = Date.now().toString(36);
+    const copies = [...(board.copies ?? [])];
+    let moves = [...(board.moves ?? [])];
+    designSel.forEach((id, i) => {
+      const copyOf = copies.find((c) => c.id === id);
+      const copy: Copy = { id: `${copyOf?.srcId ?? id}-copy-${tag}-${i}`, srcId: copyOf?.srcId ?? id };
+      copies.push(copy);
+      made.push(copy);
+      // It starts where its source is now (moved or not), nudged down and right.
+      const here = moves.find((m) => m.id === id)?.m ?? IDENTITY;
+      const basis = insertCopies(d.svg, copies);
+      moves = addChange({ ...d, svg: basis }, moves, [copy.id], mul(translation(24, 24), here), basis);
+    });
+    update((b) => ({ ...b, copies, moves }));
+    setDesignSel(made.map((c) => c.id));
+  }, [board.design, board.copies, board.moves, designSel, update]);
+
   const deleteSelected = useCallback(() => {
     const d = board.design;
-    if (designSel.length > 0 && d) {
+    const copyIds = new Set((board.copies ?? []).map((c) => c.id));
+    const picked = designSel.filter((id) => copyIds.has(id));
+    if (picked.length > 0 && d) {
+      // A duplicate that is deleted is simply gone: it never reached the design.
+      update((b) => ({
+        ...b,
+        copies: (b.copies ?? []).filter((c) => !picked.includes(c.id)),
+        moves: (b.moves ?? []).filter((m) => !picked.includes(m.id)),
+        order: (b.order ?? []).map((r) => ({ ...r, ids: r.ids.filter((i) => !picked.includes(i)) })).filter((r) => r.ids.length),
+      }));
+      setDesignSel(designSel.filter((id) => !copyIds.has(id)));
+      if (picked.length === designSel.length) return;
+    }
+    if (designSel.length > picked.length && d) {
       // Deleting a part of the design is an intent too: it is marked for removal until the commit.
       const index = openDesign(d.svg);
-      const marks = designSel.flatMap((id) => {
+      const marks = designSel.filter((id) => !copyIds.has(id)).flatMap((id) => {
         const h = index?.describe(id);
         if (!h || d.rect.w === 0) return [];
         const box = { x: d.rect.x + h.box.fx * d.rect.w, y: d.rect.y + h.box.fy * d.rect.h, w: h.box.fw * d.rect.w, h: h.box.fh * d.rect.h };
@@ -124,7 +162,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
       notes: b.notes.filter((n) => n.id !== selectedId),
     }));
     setSelectedId(null);
-  }, [selectedId, designSel, board.design, update]);
+  }, [selectedId, designSel, board.design, board.copies, update]);
 
   const clearSelection = useCallback(() => {
     setSelectedId(null);
@@ -140,10 +178,10 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
   const navigating = tool === "pan";
   const navFit = useCallback(() => navigating && fit(), [navigating, fit]);
   const navZoomBy = useCallback((f: number) => navigating && zoomBy(f), [navigating, zoomBy]);
-  useKeyboardShortcuts({ undo, redo, deleteSelected, clearSelection, chooseTool, toolForKey, fit: navFit, zoomBy: navZoomBy });
+  useKeyboardShortcuts({ undo, redo, deleteSelected, clearSelection, chooseTool, toolForKey, fit: navFit, zoomBy: navZoomBy, duplicate: tool === "select" ? duplicateParts : undefined });
 
   const empty = board.strokes.length === 0 && board.notes.length === 0 && !board.design;
-  const hasContent = board.strokes.length > 0 || board.notes.length > 0 || board.removals.length > 0 || (board.moves?.length ?? 0) > 0 || (board.order?.length ?? 0) > 0;
+  const hasContent = board.strokes.length > 0 || board.notes.length > 0 || board.removals.length > 0 || (board.moves?.length ?? 0) > 0 || (board.order?.length ?? 0) > 0 || (board.copies?.length ?? 0) > 0;
 
   // A commit picked in the change log: the board shows its design as of then, that commit's changes
   // at full strength over everything before it, faded.
@@ -183,6 +221,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
         removals: [],
         moves: [],
         order: [],
+        copies: [],
       };
     });
     setViewing(null);
@@ -202,6 +241,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
         removals: [],
         moves: [],
         order: [],
+        copies: [],
       };
     });
     setViewing(null);
@@ -242,7 +282,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           onResetHead={resetHead}
           onRemove={removeOne}
           empty={empty}
-          onClear={() => update((b) => ({ ...b, strokes: [], notes: [], removals: [], moves: [], order: [], design: null, history: [] }))}
+          onClear={() => update((b) => ({ ...b, strokes: [], notes: [], removals: [], moves: [], order: [], copies: [], design: null, history: [] }))}
         />
       )}
       <div className="stage">
@@ -295,6 +335,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           turnParts={turnParts}
           scaleParts={scaleParts}
           orderParts={orderParts}
+          duplicateParts={duplicateParts}
           deleteParts={deleteSelected}
         />
 

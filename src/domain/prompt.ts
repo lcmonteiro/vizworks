@@ -16,6 +16,7 @@ How to read the board:
 - The board has two layers. The previous design is the persistent layer: your own earlier work, which you keep. Everything else on the board is the changes layer: additions (strokes, text boxes, hints) and removals. Apply the changes to the design; the result becomes the new persistent layer.
 - REMOVE: elements of the previous design the person erased (listed with their ids). They must not be in the new design. Remove them and leave everything else as it was, unless a hint asks for more.
 - MOVED: parts of the previous design the person moved, scaled or turned with the select tool. This is an intent, not final geometry: the image shows each part faded where it was and solid where the person put it. Read the intent (for example "this goes to the right", "make it bigger", "tilt it"), then integrate it into the design: keep the part's look, but align it with the rest, snap it to sensible spacing, round off the angle and size, and adjust neighbours slightly when needed so the whole still works. Do not leave a faded copy behind: the part exists once, at its new place.
+- ADDED: copies the person duplicated of parts of the previous design (they are marked in green dashes in the image). Each is a NEW element to add to the design, at the place it sits in the image, with the look of the part it was copied from. Give it its own meaningful id, keep the original where it is, and integrate the copy with the rest: align it, space it, and adjust it slightly so the pair reads as a deliberate repeat (and rewrite its text only if a hint asks).
 - ORDER: the person changed the stacking order of parts of the previous design (brought them to the front or sent them to the back). The image already shows the new order. Keep it in the new design, and fix any overlap that looks accidental.
 - When a previous design is given, it is already drawn into the image underneath the sketch, at the region stated. The person is iterating: keep what they did not ask to change, and apply the new sketch marks and notes on top of it. Your new SVG still covers the whole image (viewBox 0 0 W H).
 
@@ -71,6 +72,14 @@ function describeMoves(req: Omit<DesignRequest, "image">): string {
     .join("\n")}`;
 }
 
+function describeAdditions(req: Omit<DesignRequest, "image">): string {
+  if (!req.additions?.length) return "";
+  const box = (r: { x: number; y: number; w: number; h: number }) => `x ${r.x}..${r.x + r.w}, y ${r.y}..${r.y + r.h}`;
+  return `Copies the person duplicated (ADDED: new elements, positions in image pixels):\n${req.additions
+    .map((a) => `- a copy of id="${a.copyOf}" (<${a.tag}>) now covers ${box(a.at)}. Its markup: ${a.snippet}`)
+    .join("\n")}`;
+}
+
 function describeOrder(req: Omit<DesignRequest, "image">): string {
   if (!req.order?.length) return "";
   const words = { front: "brought to the front", back: "sent to the back", forward: "brought one step forward", backward: "sent one step backward" };
@@ -83,6 +92,7 @@ export function describeBoard(req: Omit<DesignRequest, "image"> & { image: unkno
     req.brief.trim() ? `Instructions for this board (standing context and expectations; apply them to every change): ${req.brief.trim()}` : "",
     describeRemovals(req),
     describeMoves(req),
+    describeAdditions(req),
     describeOrder(req),
     `Items on the board (positions in image pixels: top-left of a TEXT box, the pointed spot of a HINT):\n${describeNotes(req)}`,
     req.image ? "" : "No image is attached: the previous design's SVG below and the elements the hints point at are the whole picture.",

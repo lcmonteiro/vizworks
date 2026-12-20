@@ -33,11 +33,12 @@ interface Props {
   scaleParts: (factor: number) => void;
   orderParts: (op: "front" | "back" | "forward" | "backward") => void;
   deleteParts: () => void;
+  duplicateParts: () => void;
 }
 
 export function Toolbar({
   tool, chooseTool, canUndo, canRedo, undo, redo, hasDesign, color, setColor, width, setWidth, eraserSize, setEraserSize, eraserLayer,
-  setEraserLayer, shownStyle, changeStyle, camera, zoomBy, fit, selectedParts, turnParts, scaleParts, orderParts, deleteParts,
+  setEraserLayer, shownStyle, changeStyle, camera, zoomBy, fit, selectedParts, turnParts, scaleParts, orderParts, deleteParts, duplicateParts,
 }: Props) {
   return (
     <div className="toolbar">
@@ -156,11 +157,9 @@ export function Toolbar({
       )}
       {tool === "select" && (
         <div className="bar-row options">
-          {(!hasDesign || selectedParts > 0) && (
+          {!hasDesign && (
             <>
-              <span className="zoom" title="Parts of the design picked">
-                {!hasDesign ? "No design yet" : `${selectedParts} picked`}
-              </span>
+              <span className="zoom">No design yet</span>
               <span className="sep" />
             </>
           )}
@@ -173,6 +172,8 @@ export function Toolbar({
           <span className="sep" />
           <button title="Bring to front" disabled={!selectedParts} onClick={() => orderParts("front")}><Icon name="front" /></button>
           <button title="Send to back" disabled={!selectedParts} onClick={() => orderParts("back")}><Icon name="back" /></button>
+          <span className="sep" />
+          <button title="Duplicate the picked parts: the copies are added to the design when you commit (Ctrl+D)" disabled={!selectedParts} onClick={duplicateParts}><Icon name="copy" /></button>
           <span className="sep" />
           <button title="Delete the picked parts (Delete)" disabled={!selectedParts} onClick={deleteParts}><Icon name="trash" /></button>
         </div>

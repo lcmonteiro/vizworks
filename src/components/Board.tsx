@@ -103,15 +103,20 @@ export function Board(props: Props) {
   const moves = board.moves ?? [];
   const view = useMemo(() => {
     const d = board.design;
-    if (!d || (moves.length === 0 && !board.order?.length)) return null;
+    if (!d || (moves.length === 0 && !board.order?.length && !board.copies?.length)) return null;
     try {
-      return composeIntent(d, moves, board.order);
+      return composeIntent(d, moves, board.order, board.copies);
     } catch {
       return null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [board.design?.svg, board.design?.rect, board.moves, board.order]);
+  }, [board.design?.svg, board.design?.rect, board.moves, board.order, board.copies]);
   const workSvg = view?.working ?? board.design?.svg ?? "";
+  // Pasted copies are new parts of the design: each is marked as an addition until the commit.
+  const newMarks = useMemo(
+    () => (board.design && board.copies?.length ? selectionRects({ ...board.design, svg: workSvg }, board.copies.map((c) => c.id)) : []),
+    [board.design, board.copies, workSvg],
+  );
   const restQuad = useMemo(
     () => (!liveQuad && props.tool === "select" && board.design ? selectionQuad({ ...board.design, svg: workSvg }, designSel) : null),
     [liveQuad, props.tool, board.design, workSvg, designSel],
@@ -358,7 +363,7 @@ export function Board(props: Props) {
         checkpoint();
         g.recorded = true;
       }
-      const next = addChange(design, g.moves0, g.ids, w, g.working);
+      const next = addChange({ ...design, svg: view?.basis ?? design.svg }, g.moves0, g.ids, w, g.working);
       update((b) => ({ ...b, moves: next }), false);
       setLiveQuad(moveQuad(g.quad, w));
       if (g.rects.length) {
@@ -576,6 +581,14 @@ export function Board(props: Props) {
             </>
           )
         )}
+        {newMarks.map((r, i) => (
+          <span
+            key={board.copies![i].id}
+            className="new-mark"
+            title="New: a copy that will be added to the design when you commit."
+            style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
+          />
+        ))}
         {board.removals.map((r) => (
           <span
             key={r.id}
