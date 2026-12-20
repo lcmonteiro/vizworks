@@ -97,44 +97,37 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
   const turnParts = (deg: number) => changeParts((c) => rotation((deg * Math.PI) / 180, c[0], c[1]));
   const scaleParts = (k: number) => changeParts((c) => scaling(k, c[0], c[1]));
 
-  // Copy and paste of design parts: the clipboard holds the ids that were copied.
-  const clipboard = useRef<string[]>([]);
-  const pastes = useRef(0);
-  const copyParts = useCallback(() => {
-    if (designSel.length === 0) return;
-    clipboard.current = designSel;
-    pastes.current = 0;
-  }, [designSel]);
-  /** Pastes the copied parts a little way off the ones they were copied from; the copies are new parts, added on commit. */
-  const pasteParts = useCallback(() => {
+  /**
+   * Duplicates the picked parts: each copy is a new part, a little way off its source and selected, and is
+   * added to the design when you commit. (A copy of a copy is a copy of the same part.)
+   */
+  const duplicateParts = useCallback(() => {
     const d = board.design;
-    if (!d || clipboard.current.length === 0) return;
-    pastes.current += 1;
-    const offset = 24 * pastes.current;
+    if (!d || designSel.length === 0) return;
     const made: Copy[] = [];
     const tag = Date.now().toString(36);
     const copies = [...(board.copies ?? [])];
     let moves = [...(board.moves ?? [])];
-    // A copy of a copy is a copy of the same part, starting where that copy is.
-    clipboard.current.forEach((id, i) => {
+    designSel.forEach((id, i) => {
       const copyOf = copies.find((c) => c.id === id);
       const copy: Copy = { id: `${copyOf?.srcId ?? id}-copy-${tag}-${i}`, srcId: copyOf?.srcId ?? id };
       copies.push(copy);
       made.push(copy);
+      // It starts where its source is now (moved or not), nudged down and right.
       const here = moves.find((m) => m.id === id)?.m ?? IDENTITY;
       const basis = insertCopies(d.svg, copies);
-      moves = addChange({ ...d, svg: basis }, moves, [copy.id], mul(translation(offset, offset), here), basis);
+      moves = addChange({ ...d, svg: basis }, moves, [copy.id], mul(translation(24, 24), here), basis);
     });
     update((b) => ({ ...b, copies, moves }));
     setDesignSel(made.map((c) => c.id));
-  }, [board.design, board.copies, board.moves, update]);
+  }, [board.design, board.copies, board.moves, designSel, update]);
 
   const deleteSelected = useCallback(() => {
     const d = board.design;
     const copyIds = new Set((board.copies ?? []).map((c) => c.id));
     const picked = designSel.filter((id) => copyIds.has(id));
     if (picked.length > 0 && d) {
-      // A pasted copy that is deleted is simply gone: it never reached the design.
+      // A duplicate that is deleted is simply gone: it never reached the design.
       update((b) => ({
         ...b,
         copies: (b.copies ?? []).filter((c) => !picked.includes(c.id)),
@@ -185,7 +178,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
   const navigating = tool === "pan";
   const navFit = useCallback(() => navigating && fit(), [navigating, fit]);
   const navZoomBy = useCallback((f: number) => navigating && zoomBy(f), [navigating, zoomBy]);
-  useKeyboardShortcuts({ undo, redo, deleteSelected, clearSelection, chooseTool, toolForKey, fit: navFit, zoomBy: navZoomBy, copy: tool === "select" ? copyParts : undefined, paste: tool === "select" ? pasteParts : undefined });
+  useKeyboardShortcuts({ undo, redo, deleteSelected, clearSelection, chooseTool, toolForKey, fit: navFit, zoomBy: navZoomBy, duplicate: tool === "select" ? duplicateParts : undefined });
 
   const empty = board.strokes.length === 0 && board.notes.length === 0 && !board.design;
   const hasContent = board.strokes.length > 0 || board.notes.length > 0 || board.removals.length > 0 || (board.moves?.length ?? 0) > 0 || (board.order?.length ?? 0) > 0 || (board.copies?.length ?? 0) > 0;
@@ -342,9 +335,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           turnParts={turnParts}
           scaleParts={scaleParts}
           orderParts={orderParts}
-          copyParts={copyParts}
-          pasteParts={pasteParts}
-          canPaste={clipboard.current.length > 0}
+          duplicateParts={duplicateParts}
           deleteParts={deleteSelected}
         />
 

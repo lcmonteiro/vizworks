@@ -57,7 +57,7 @@ export interface Move {
 }
 
 /**
- * A copy of a part of the design, pasted with the select tool: a new element,
+ * A copy of a part of the design, made with the select tool's duplicate: a new element,
  * added to the design on the next commit. Where it sits is its entry in
  * `moves` (under the copy's own id).
  */
@@ -151,7 +151,7 @@ export interface Board {
   moves?: Move[];
   /** Changes layer: stacking-order changes made with the select tool, in the order they were made. */
   order?: Restack[];
-  /** Changes layer: parts pasted with the select tool, to be added to the design. */
+  /** Changes layer: parts duplicated with the select tool, to be added to the design. */
   copies?: Copy[];
 }
 
@@ -219,7 +219,7 @@ export interface DesignRequest {
     flip?: "horizontal" | "vertical";
     turn: number;
   }[];
-  /** Copies of parts the person pasted: new elements to add to the design (positions in image pixels). */
+  /** Copies of parts the person duplicated: new elements to add to the design (positions in image pixels). */
   additions?: { id: string; copyOf: string; tag: string; snippet: string; at: Rect }[];
   /** Parts of the previous design whose stacking order the person changed, in the order they did it. */
   order?: { op: Restack["op"]; ids: string[] }[];

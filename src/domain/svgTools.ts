@@ -524,7 +524,7 @@ export function reorder(svg: string, ids: string[], op: Restack["op"]): string {
   return serialize(doc);
 }
 
-/** The design with the pasted copies in it: each is a clone of its source, put right after it (so it stacks just above). */
+/** The design with the duplicates in it: each is a clone of its source, put right after it (so it stacks just above). */
 export function insertCopies(svg: string, copies: Copy[] | undefined): string {
   if (!copies?.length) return svg;
   const doc = parse(svg);
@@ -556,14 +556,14 @@ export function insertCopies(svg: string, copies: Copy[] | undefined): string {
 
 /**
  * The design with the person's select edits laid over it, in the layers the
- * board shows and the snapshot draws: `basis` is the design with the pasted
+ * board shows and the snapshot draws: `basis` is the design with the duplicated
  * copies in it; `base` is the whole design as it would be (parts moved,
  * stacking changed, canvas grown to hold them); `shadow` is the moved parts
  * faded where they were, drawn over it.
  */
 export function composeIntent(design: Design, moves: Move[] | undefined, order: Restack[] | undefined, copies?: Copy[]) {
   const copyIds = new Set((copies ?? []).map((c) => c.id));
-  // A pasted copy was never anywhere else, so it leaves no shadow.
+  // A duplicate was never anywhere else, so it leaves no shadow.
   const ids = (moves ?? []).map((m) => m.id).filter((id) => !copyIds.has(id));
   const basis = insertCopies(design.svg, copies);
   const ordered = (order ?? []).reduce((s, r) => reorder(s, r.ids, r.op), basis);

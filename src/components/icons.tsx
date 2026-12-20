@@ -21,13 +21,6 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M5 15V6a2 2 0 0 1 2-2h8" />
     </>
   ),
-  paste: (
-    <>
-      <rect x="5" y="5" width="14" height="16" rx="2" />
-      <path d="M9 5V3.5h6V5" />
-      <path d="M12 10v6M9 13h6" />
-    </>
-  ),
   front: (
     <>
       <rect x="3" y="3" width="11" height="11" rx="1.5" fill="currentColor" fillOpacity="0.25" />
