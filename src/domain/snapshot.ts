@@ -222,6 +222,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
   };
   const moves = (board.moves ?? []).map((mv) => {
     const [a, b, c, d] = mv.m;
+    const mirrored = a * d - b * c < 0;
     const corners = quadOf(mv.box).map((p) => apply(mv.m, p));
     const xs = corners.map((p) => p[0]);
     const ys = corners.map((p) => p[1]);
@@ -238,7 +239,9 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
       dy: Math.round((cy - (mv.box.y + mv.box.h / 2)) * scale),
       scale: Math.round(Math.hypot(a, b) * 100) / 100,
       ...(Math.abs(Math.hypot(c, d) - Math.hypot(a, b)) > 0.01 ? { scaleY: Math.round(Math.hypot(c, d) * 100) / 100 } : {}),
-      turn: Math.round((Math.atan2(b, a) * 180) / Math.PI),
+      // A mirror is said as a flip plus the turn that is left once the flip is taken out.
+      ...(mirrored ? { flip: a < 0 ? ("horizontal" as const) : ("vertical" as const) } : {}),
+      turn: Math.round((Math.atan2(mirrored && a < 0 ? -b : b, mirrored && a < 0 ? -a : a) * 180) / Math.PI),
     };
   });
   const removals = board.removals.map(({ id, tag, snippet }) => ({ id, tag, snippet }));

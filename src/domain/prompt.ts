@@ -62,6 +62,7 @@ function describeMoves(req: Omit<DesignRequest, "image">): string {
         m.scaleY !== undefined
           ? `stretched to ${Math.round(m.scale * 100)}% wide and ${Math.round(m.scaleY * 100)}% tall`
           : Math.abs(m.scale - 1) >= 0.01 ? `scaled to ${Math.round(m.scale * 100)}%` : "",
+        m.flip ? (m.flip === "horizontal" ? "mirrored left-right" : "mirrored up-down") : "",
         m.turn ? `turned ${m.turn}° clockwise` : "",
       ].filter(Boolean).join(", ");
       const box = (r: { x: number; y: number; w: number; h: number }) => `x ${r.x}..${r.x + r.w}, y ${r.y}..${r.y + r.h}`;

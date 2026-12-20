@@ -201,6 +201,8 @@ export interface DesignRequest {
     scale: number;
     /** Set when the part was stretched in one dimension more than the other: the factor along its own height (scale is along its width). */
     scaleY?: number;
+    /** Set when the part was mirrored: across the vertical axis (left-right) or the horizontal one (up-down). */
+    flip?: "horizontal" | "vertical";
     turn: number;
   }[];
   /** Parts of the previous design whose stacking order the person changed, in the order they did it. */

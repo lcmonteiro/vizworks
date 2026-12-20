@@ -3,7 +3,7 @@ import { zoomAround, type Camera } from "../domain/camera";
 import { eraseChanges, hitsChanges, removalAt } from "../domain/erase";
 import { strokePath, uid } from "../domain/geometry";
 import { addChange, composeIntent, openDesign, selectionQuad, selectionRects, type DesignIndex } from "../domain/svgTools";
-import { centreOf, moveQuad, apply, rotation, scaling, translation, type Mat, type Quad } from "../domain/transform";
+import { centreOf, moveQuad, apply, rotation, translation, type Mat, type Quad } from "../domain/transform";
 import type { Board as BoardData, EraserLayer, Move, Note, Point, Rect, Stroke, TextStyle, Tool } from "../domain/types";
 import { useLongPress } from "../hooks/useLongPress";
 import { useSpaceHeld } from "../hooks/useSpaceHeld";
@@ -78,6 +78,9 @@ type Gesture =
     };
 
 /** How far (screen px) the turn handle stands off the top edge of the selection. */
+/** A scale factor that may be negative (a mirror), but never closer to zero than 5%. */
+const signedFactor = (k: number) => (Math.abs(k) < 0.05 ? (k < 0 ? -0.05 : 0.05) : k);
+
 const TURN_OFFSET = 40;
 /** Radius (screen px) of the invisible touch target around each handle. */
 const HIT_RADIUS = 26;
@@ -336,11 +339,16 @@ export function Board(props: Props) {
       } else if (g.mode === "edge") {
         // One side only: the opposite side stays put and just the width (or the height) changes.
         const i = g.axis === "x" ? 0 : 1;
-        const k = Math.max(0.05, (p[i] - g.anchor[i]) / (g.start[i] - g.anchor[i] || 1));
+        // Past the opposite side the factor turns negative: the selection is mirrored.
+        const k = signedFactor((p[i] - g.anchor[i]) / (g.start[i] - g.anchor[i] || 1));
         w = i === 0 ? [k, 0, 0, 1, g.anchor[0] * (1 - k), 0] : [1, 0, 0, k, 0, g.anchor[1] * (1 - k)];
       } else if (g.mode === "scale") {
-        const k = Math.max(0.05, Math.hypot(p[0] - g.anchor[0], p[1] - g.anchor[1]) / (Math.hypot(g.start[0] - g.anchor[0], g.start[1] - g.anchor[1]) || 1));
-        w = scaling(k, g.anchor[0], g.anchor[1]);
+        // The size follows the distance to the opposite corner; crossing it on either axis mirrors that axis.
+        const m = Math.max(0.05, Math.hypot(p[0] - g.anchor[0], p[1] - g.anchor[1]) / (Math.hypot(g.start[0] - g.anchor[0], g.start[1] - g.anchor[1]) || 1));
+        const sign = (v: number, s: number) => (v === 0 || Math.sign(v) === Math.sign(s) ? 1 : -1);
+        const kx = m * sign(p[0] - g.anchor[0], g.start[0] - g.anchor[0]);
+        const ky = m * sign(p[1] - g.anchor[1], g.start[1] - g.anchor[1]);
+        w = [kx, 0, 0, ky, g.anchor[0] * (1 - kx), g.anchor[1] * (1 - ky)];
       } else {
         let a = Math.atan2(p[1] - centre[1], p[0] - centre[0]) - Math.atan2(g.start[1] - centre[1], g.start[0] - centre[0]);
         if (e.shiftKey) a = Math.round(a / (Math.PI / 12)) * (Math.PI / 12); // Shift: steps of 15 degrees
