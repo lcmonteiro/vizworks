@@ -33,11 +33,14 @@ interface Props {
   scaleParts: (factor: number) => void;
   orderParts: (op: "front" | "back" | "forward" | "backward") => void;
   deleteParts: () => void;
+  copyParts: () => void;
+  pasteParts: () => void;
+  canPaste: boolean;
 }
 
 export function Toolbar({
   tool, chooseTool, canUndo, canRedo, undo, redo, hasDesign, color, setColor, width, setWidth, eraserSize, setEraserSize, eraserLayer,
-  setEraserLayer, shownStyle, changeStyle, camera, zoomBy, fit, selectedParts, turnParts, scaleParts, orderParts, deleteParts,
+  setEraserLayer, shownStyle, changeStyle, camera, zoomBy, fit, selectedParts, turnParts, scaleParts, orderParts, deleteParts, copyParts, pasteParts, canPaste,
 }: Props) {
   return (
     <div className="toolbar">
@@ -173,6 +176,9 @@ export function Toolbar({
           <span className="sep" />
           <button title="Bring to front" disabled={!selectedParts} onClick={() => orderParts("front")}><Icon name="front" /></button>
           <button title="Send to back" disabled={!selectedParts} onClick={() => orderParts("back")}><Icon name="back" /></button>
+          <span className="sep" />
+          <button title="Copy the picked parts (Ctrl+C)" disabled={!selectedParts} onClick={copyParts}><Icon name="copy" /></button>
+          <button title="Paste: a copy is added to the design when you commit (Ctrl+V)" disabled={!canPaste} onClick={pasteParts}><Icon name="paste" /></button>
           <span className="sep" />
           <button title="Delete the picked parts (Delete)" disabled={!selectedParts} onClick={deleteParts}><Icon name="trash" /></button>
         </div>

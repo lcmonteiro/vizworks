@@ -1,5 +1,5 @@
 import { apply, inDesign, inv, mul, toAttr, type Mat, type Quad, quadOf } from "./transform";
-import type { Design, HintTarget, Move, PatchOp, Rect, Restack } from "./types";
+import type { Copy, Design, HintTarget, Move, PatchOp, Rect, Restack } from "./types";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const XLINK_NS = "http://www.w3.org/1999/xlink";
@@ -524,18 +524,53 @@ export function reorder(svg: string, ids: string[], op: Restack["op"]): string {
   return serialize(doc);
 }
 
+/** The design with the pasted copies in it: each is a clone of its source, put right after it (so it stacks just above). */
+export function insertCopies(svg: string, copies: Copy[] | undefined): string {
+  if (!copies?.length) return svg;
+  const doc = parse(svg);
+  const root = doc.documentElement;
+  for (const c of copies) {
+    const src = byId(root, c.srcId);
+    if (!src || src === root) continue;
+    const clone = src.cloneNode(true) as Element;
+    // Inner ids are renamed too, and what points at them (url(#x), href="#x") follows.
+    const renames = new Map<string, string>();
+    for (const el of [clone, ...clone.querySelectorAll("[id]")]) {
+      const old = el.id;
+      if (!old) continue;
+      const next = el === clone ? c.id : `${c.id}__${old}`;
+      renames.set(old, next);
+      el.setAttribute("id", next);
+    }
+    for (const el of [clone, ...clone.querySelectorAll("*")]) {
+      for (const at of [...el.attributes]) {
+        let v = at.value;
+        for (const [old, next] of renames) v = v.replace(new RegExp(`#${old.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`, "g"), `#${next}`);
+        if (v !== at.value) el.setAttribute(at.name, v);
+      }
+    }
+    src.after(clone);
+  }
+  return serialize(doc);
+}
+
 /**
  * The design with the person's select edits laid over it, in the layers the
- * board shows and the snapshot draws: `base` is the whole design as it would
- * be (parts moved, stacking changed, canvas grown to hold them); `shadow` is
- * the moved parts faded where they were, drawn over it.
+ * board shows and the snapshot draws: `basis` is the design with the pasted
+ * copies in it; `base` is the whole design as it would be (parts moved,
+ * stacking changed, canvas grown to hold them); `shadow` is the moved parts
+ * faded where they were, drawn over it.
  */
-export function composeIntent(design: Design, moves: Move[] | undefined, order: Restack[] | undefined) {
-  const ids = (moves ?? []).map((m) => m.id);
-  const ordered = (order ?? []).reduce((s, r) => reorder(s, r.ids, r.op), design.svg);
+export function composeIntent(design: Design, moves: Move[] | undefined, order: Restack[] | undefined, copies?: Copy[]) {
+  const copyIds = new Set((copies ?? []).map((c) => c.id));
+  // A pasted copy was never anywhere else, so it leaves no shadow.
+  const ids = (moves ?? []).map((m) => m.id).filter((id) => !copyIds.has(id));
+  const basis = insertCopies(design.svg, copies);
+  const ordered = (order ?? []).reduce((s, r) => reorder(s, r.ids, r.op), basis);
   const working = workingSvg(ordered, moves, design.rect);
   const frame = frameFor(design.rect, moves);
   return {
+    basis,
     working,
     frame,
     base: reframe(working, design.rect, frame),

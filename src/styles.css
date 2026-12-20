@@ -452,3 +452,12 @@ button:disabled { opacity: 0.4; cursor: default; }
 .sel-frame rect.part { fill: color-mix(in srgb, var(--accent) 12%, transparent); stroke: var(--accent); }
 .sel-frame .hit.edge-x { cursor: ew-resize; }
 .sel-frame .hit.edge-y { cursor: ns-resize; }
+/* A pasted copy: a new part of the design, marked in green until it is committed (the counterpart of .removal-mark). */
+.new-mark {
+  position: absolute; pointer-events: none; box-sizing: border-box;
+  border: 2px dashed var(--add, #2f9e5b); background: var(--add-fill, rgba(47, 158, 91, 0.14)); border-radius: 3px;
+}
+.new-mark::after {
+  content: "NEW"; position: absolute; left: -2px; top: -16px; padding: 0 4px; font: 700 9px/14px system-ui, sans-serif;
+  letter-spacing: 0.04em; color: #fff; background: var(--add, #2f9e5b); border-radius: 3px 3px 0 0;
+}

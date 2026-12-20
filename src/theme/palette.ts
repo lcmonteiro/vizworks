@@ -6,6 +6,8 @@ export const SNAPSHOT = {
   paper: "#ffffff",
   erase: "#e5484d",
   eraseFill: "rgba(229, 72, 77, 0.18)",
+  add: "#2f9e5b",
+  addFill: "rgba(47, 158, 91, 0.18)",
   label: "#8a8a85",
   text: "#222",
   hint: "#e0569b",

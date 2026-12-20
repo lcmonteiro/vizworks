@@ -51,6 +51,7 @@ export function useGenerate(
         removals: [],
         moves: [],
         order: [],
+        copies: [],
       }));
       onDone(answers.length);
       recordCommitTime((Date.now() - t0) / 1000);

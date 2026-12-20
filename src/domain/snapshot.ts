@@ -81,7 +81,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
 
   if (design) {
     // The design as the person left it (moved, restacked), with the moved parts faded where they were drawn over it.
-    const intent = composeIntent(design, board.moves, board.order);
+    const intent = composeIntent(design, board.moves, board.order, board.copies);
     const img = await loadSvg(intent.base);
     if (img) ctx.drawImage(img, intent.frame.x, intent.frame.y, intent.frame.w, intent.frame.h);
     if (intent.shadow) {
@@ -97,6 +97,20 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
       ctx.setLineDash([6, 4]);
       ctx.fillRect(r.box.x, r.box.y, r.box.w, r.box.h);
       ctx.strokeRect(r.box.x, r.box.y, r.box.w, r.box.h);
+      ctx.restore();
+    }
+    // Pasted copies, marked in green: new parts to add to the design.
+    for (const c of board.copies ?? []) {
+      const mv = (board.moves ?? []).find((m) => m.id === c.id);
+      if (!mv) continue;
+      const r = movedBox(mv);
+      ctx.save();
+      ctx.fillStyle = SNAPSHOT.addFill;
+      ctx.strokeStyle = SNAPSHOT.add;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
       ctx.restore();
     }
   }
@@ -209,6 +223,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
     board.strokes.length > 0 ||
     (board.moves?.length ?? 0) > 0 ||
     (board.order?.length ?? 0) > 0 ||
+    (board.copies?.length ?? 0) > 0 ||
     board.notes.some((n) => n.intent === "text") ||
     notes.some((n) => n.intent === "hint" && !n.target);
 
@@ -220,14 +235,19 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
     w: Math.round(design.rect.w * scale),
     h: Math.round(design.rect.h * scale),
   };
-  const moves = (board.moves ?? []).map((mv) => {
+  const copyIds = new Set((board.copies ?? []).map((c) => c.id));
+  const px = (r: Rect): Rect => ({ x: Math.round((r.x - rect.x) * scale), y: Math.round((r.y - rect.y) * scale), w: Math.round(r.w * scale), h: Math.round(r.h * scale) });
+  const additions = (board.copies ?? []).flatMap((c) => {
+    const mv = (board.moves ?? []).find((m) => m.id === c.id);
+    return mv ? [{ id: c.id, copyOf: c.srcId, tag: mv.tag, snippet: mv.snippet, at: px(movedBox(mv)) }] : [];
+  });
+  const moves = (board.moves ?? []).filter((mv) => !copyIds.has(mv.id)).map((mv) => {
     const [a, b, c, d] = mv.m;
     const mirrored = a * d - b * c < 0;
     const corners = quadOf(mv.box).map((p) => apply(mv.m, p));
     const xs = corners.map((p) => p[0]);
     const ys = corners.map((p) => p[1]);
     const to = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
-    const px = (r: Rect): Rect => ({ x: Math.round((r.x - rect.x) * scale), y: Math.round((r.y - rect.y) * scale), w: Math.round(r.w * scale), h: Math.round(r.h * scale) });
     const [cx, cy] = apply(mv.m, [mv.box.x + mv.box.w / 2, mv.box.y + mv.box.h / 2]);
     return {
       id: mv.id,
@@ -245,7 +265,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
     };
   });
   const removals = board.removals.map(({ id, tag, snippet }) => ({ id, tag, snippet }));
-  return { canvas, rect, fullImage: image, request: { image: needsImage ? image : null, width, height, notes, removals, moves, order: board.order, previous, patchable } };
+  return { canvas, rect, fullImage: image, request: { image: needsImage ? image : null, width, height, notes, removals, moves, additions, order: board.order, previous, patchable } };
 }
 
 export function download(filename: string, href: string) {
