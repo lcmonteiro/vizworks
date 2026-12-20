@@ -61,7 +61,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
   // The drawing tool to return to when double-click leaves the eye.
   const drawTool = useRef<Tool>("pen");
   const chooseTool = useCallback((t: Tool) => {
-    if (t === "pen" || t === "eraser" || t === "text") drawTool.current = t;
+    if (t === "pen" || t === "eraser" || t === "text" || t === "select") drawTool.current = t;
     setTool(t);
   }, []);
   const toggleMode = useCallback(() => setTool((t) => (t === "pan" ? drawTool.current : "pan")), []);
