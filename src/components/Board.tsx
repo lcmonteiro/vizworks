@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { zoomAround, type Camera } from "../domain/camera";
 import { eraseChanges, hitsChanges, removalAt } from "../domain/erase";
 import { strokePath, uid } from "../domain/geometry";
-import { openDesign, type DesignIndex } from "../domain/svgTools";
-import type { Board as BoardData, EraserLayer, Note, Point, Rect, Stroke, TextStyle, Tool } from "../domain/types";
+import { addChange, composeIntent, openDesign, selectionQuad, selectionRects, type DesignIndex } from "../domain/svgTools";
+import { centreOf, moveQuad, apply, rotation, scaling, translation, type Mat, type Quad } from "../domain/transform";
+import type { Board as BoardData, EraserLayer, Move, Note, Point, Rect, Stroke, TextStyle, Tool } from "../domain/types";
 import { useLongPress } from "../hooks/useLongPress";
 import { useSpaceHeld } from "../hooks/useSpaceHeld";
 import { useWheelCamera } from "../hooks/useWheelCamera";
@@ -32,6 +33,9 @@ interface Props {
   setCamera: (fn: (c: Camera) => Camera) => void;
   selectedId: string | null;
   setSelectedId: (id: string | null) => void;
+  /** The design parts picked with the select tool, by element id. */
+  designSel: string[];
+  setDesignSel: (ids: string[]) => void;
   showDesign: boolean;
   /** A past commit to show instead of the latest design: the design as of then, earlier work faded. */
   timeline: { svg: string; rect: Rect | null } | null;
@@ -48,7 +52,33 @@ type Gesture =
   | { kind: "pinch"; cx: number; cy: number; dist: number }
   | { kind: "move-note"; id: string; last: Point; recorded: boolean }
   | { kind: "area"; id: string; origin: Point }
-  | { kind: "tap-text"; world: Point; screen: Point };
+  | { kind: "tap-text"; world: Point; screen: Point }
+  | { kind: "marquee"; origin: Point; add: boolean }
+  /** A press on a part that is not picked yet: it is picked when the finger lifts, not before. */
+  | { kind: "pick"; id: string; add: boolean; screen: Point; origin: Point }
+  | {
+      kind: "xform";
+      mode: "move" | "scale" | "rotate";
+      /** The design as the person sees it when the drag begins, and the moves then. */
+      working: string;
+      moves0: Move[];
+      ids: string[];
+      quad: Quad;
+      start: Point;
+      /** The corner opposite the one being dragged (scale). */
+      anchor: Point;
+      recorded: boolean;
+      shift: boolean;
+      /** The picked parts' boxes when the drag began. */
+      rects: Rect[];
+      /** The part pressed, when the press may turn out to be a plain tap (which then picks just that part). */
+      tap?: string;
+    };
+
+/** How far (screen px) the turn handle stands off the top edge of the selection. */
+const TURN_OFFSET = 40;
+/** Radius (screen px) of the invisible touch target around each handle. */
+const HIT_RADIUS = 26;
 
 /** A stroke's drawn width: its own, but never thinner than the theme's minimum. */
 const lineWidth = (w: number) => `max(${w}px, var(--min-stroke, 0px))`;
@@ -59,6 +89,36 @@ export function Board(props: Props) {
   const gesture = useRef<Gesture | null>(null);
   const pointers = useRef(new Map<number, Point>());
   const [draft, setDraft] = useState<Stroke | null>(null);
+  const { designSel, setDesignSel } = props;
+  // While a transform is being dragged the frame follows the pointer; at rest it hugs the selected parts.
+  const [liveQuad, setLiveQuad] = useState<Quad | null>(null);
+  const [marquee, setMarquee] = useState<Rect | null>(null);
+  // The person's select edits are intents: the design underneath is untouched. The moved parts show
+  // twice: faded where they were (the shadow), and solid where the person put them (the ghost).
+  const moves = board.moves ?? [];
+  const view = useMemo(() => {
+    const d = board.design;
+    if (!d || (moves.length === 0 && !board.order?.length)) return null;
+    try {
+      return composeIntent(d, moves, board.order);
+    } catch {
+      return null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [board.design?.svg, board.design?.rect, board.moves, board.order]);
+  const workSvg = view?.working ?? board.design?.svg ?? "";
+  const restQuad = useMemo(
+    () => (!liveQuad && props.tool === "select" && board.design ? selectionQuad({ ...board.design, svg: workSvg }, designSel) : null),
+    [liveQuad, props.tool, board.design, workSvg, designSel],
+  );
+  const frame = liveQuad ?? restQuad;
+  // Each picked part is outlined on its own, so a crowded box still shows which parts are in it.
+  const [liveRects, setLiveRects] = useState<Rect[] | null>(null);
+  const restRects = useMemo(
+    () => (!liveRects && props.tool === "select" && board.design && designSel.length > 1 ? selectionRects({ ...board.design, svg: workSvg }, designSel) : []),
+    [liveRects, props.tool, board.design, workSvg, designSel],
+  );
+  const partRects = liveRects ?? restRects;
   const spaceHeld = useSpaceHeld();
   const longPress = useLongPress(viewport);
   // A tap with the pencil becomes a dot once the double-click window passes without a second tap.
@@ -143,6 +203,14 @@ export function Board(props: Props) {
     };
   };
 
+  /** Starts dragging the selected design parts: `mode` says whether it moves, scales or turns them. */
+  const beginTransform = (mode: "move" | "scale" | "rotate", start: Point, ids: string[], shift = false, anchor: Point = start) => {
+    const design = board.design;
+    const quad = design && selectionQuad({ ...design, svg: workSvg }, ids);
+    if (!design || !quad) return;
+    gesture.current = { kind: "xform", mode, working: workSvg, moves0: moves, ids, quad, rects: ids.length > 1 ? selectionRects({ ...design, svg: workSvg }, ids) : [], start, anchor, recorded: false, shift };
+  };
+
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button === 2) return;
     // Keep focus where it is (a new text box must keep it) and avoid text selection.
@@ -167,6 +235,37 @@ export function Board(props: Props) {
       return;
     }
     switch (tool) {
+      case "select": {
+        const design = board.design;
+        if (!design) break;
+        const index = openDesign(workSvg);
+        let hit: string | null = null;
+        try {
+          const h = index?.hit((p[0] - design.rect.x) / design.rect.w, (p[1] - design.rect.y) / design.rect.h, true);
+          if (h && h.box.fw * h.box.fh <= 0.85) hit = h.id;
+        } finally {
+          index?.close();
+        }
+        if (!hit) {
+          // Press on empty ground and drag: a box picks everything inside it.
+          gesture.current = { kind: "marquee", origin: p, add: e.shiftKey };
+          if (!e.shiftKey) setDesignSel([]);
+          break;
+        }
+        // A part that is already picked can be dragged at once; any other is picked by a whole click (down and up).
+        if (designSel.includes(hit) && !e.shiftKey) {
+          beginTransform("move", p, designSel);
+          if (gesture.current?.kind === "xform") gesture.current.tap = hit;
+        }
+        else gesture.current = { kind: "pick", id: hit, add: e.shiftKey, screen: [e.clientX, e.clientY], origin: p };
+        // A long press adds the part to the picked ones (or takes it out), so they move as a group.
+        const sel = designSel;
+        longPress.start(e, () => {
+          gesture.current = null;
+          setDesignSel(sel.includes(hit) ? sel.filter((i) => i !== hit) : [...sel, hit]);
+        });
+        break;
+      }
       case "pen": {
         const stroke: Stroke = { id: uid(), points: [p], color: props.color, width: props.width };
         gesture.current = { kind: "draw", stroke };
@@ -217,6 +316,52 @@ export function Board(props: Props) {
       const dy = e.clientY - g.last[1];
       g.last = [e.clientX, e.clientY];
       setCamera((c) => ({ ...c, x: c.x - dx / c.zoom, y: c.y - dy / c.zoom }));
+      return;
+    }
+    if (g.kind === "xform" || g.kind === "marquee") {
+      const p = toWorld(e.clientX, e.clientY);
+      if (g.kind === "marquee") {
+        setMarquee({ x: Math.min(g.origin[0], p[0]), y: Math.min(g.origin[1], p[1]), w: Math.abs(p[0] - g.origin[0]), h: Math.abs(p[1] - g.origin[1]) });
+        return;
+      }
+      const design = board.design;
+      if (!design) return;
+      const centre = centreOf(g.quad);
+      let w: Mat;
+      if (g.mode === "move") {
+        if (!g.recorded && Math.hypot(p[0] - g.start[0], p[1] - g.start[1]) < 3 / camera.zoom) return;
+        w = translation(p[0] - g.start[0], p[1] - g.start[1]);
+      } else if (g.mode === "scale") {
+        const k = Math.max(0.05, Math.hypot(p[0] - g.anchor[0], p[1] - g.anchor[1]) / (Math.hypot(g.start[0] - g.anchor[0], g.start[1] - g.anchor[1]) || 1));
+        w = scaling(k, g.anchor[0], g.anchor[1]);
+      } else {
+        let a = Math.atan2(p[1] - centre[1], p[0] - centre[0]) - Math.atan2(g.start[1] - centre[1], g.start[0] - centre[0]);
+        if (e.shiftKey) a = Math.round(a / (Math.PI / 12)) * (Math.PI / 12); // Shift: steps of 15 degrees
+        w = rotation(a, centre[0], centre[1]);
+      }
+      if (!g.recorded) {
+        checkpoint();
+        g.recorded = true;
+      }
+      const next = addChange(design, g.moves0, g.ids, w, g.working);
+      update((b) => ({ ...b, moves: next }), false);
+      setLiveQuad(moveQuad(g.quad, w));
+      if (g.rects.length) {
+        setLiveRects(
+          g.rects.map((r) => {
+            const c = [apply(w, [r.x, r.y]), apply(w, [r.x + r.w, r.y]), apply(w, [r.x + r.w, r.y + r.h]), apply(w, [r.x, r.y + r.h])];
+            const xs = c.map((p) => p[0]), ys = c.map((p) => p[1]);
+            return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+          }),
+        );
+      }
+      return;
+    }
+    if (g.kind === "pick") {
+      // Dragging from a part that is not picked yet boxes an area instead of moving it.
+      if (Math.hypot(e.clientX - g.screen[0], e.clientY - g.screen[1]) > TAP_SLOP) gesture.current = { kind: "marquee", origin: g.origin, add: g.add };
+      else return;
+      onPointerMove(e);
       return;
     }
     if (g.kind === "tap-text") {
@@ -277,6 +422,30 @@ export function Board(props: Props) {
       return;
     }
     gesture.current = null;
+    if (g?.kind === "xform") {
+      setLiveQuad(null);
+      setLiveRects(null);
+      // A tap (no drag) on one of several picked parts picks just that one.
+      if (g.tap && !g.recorded && e.type === "pointerup" && designSel.length > 1) setDesignSel([g.tap]);
+    }
+    if (g?.kind === "pick" && e.type === "pointerup") {
+      setDesignSel(g.add ? (designSel.includes(g.id) ? designSel.filter((i) => i !== g.id) : [...designSel, g.id]) : [g.id]);
+    }
+    if (g?.kind === "marquee") {
+      const m = marquee;
+      setMarquee(null);
+      const design = board.design;
+      if (m && design && m.w + m.h > 4 / camera.zoom) {
+        const index = openDesign(workSvg);
+        try {
+          const found = index?.within((m.x - design.rect.x) / design.rect.w, (m.y - design.rect.y) / design.rect.h, m.w / design.rect.w, m.h / design.rect.h) ?? [];
+          const ids = found.map((h) => h.id);
+          setDesignSel(g.add ? [...new Set([...designSel, ...ids])] : ids);
+        } finally {
+          index?.close();
+        }
+      }
+    }
     if (g?.kind === "tap-text" && e.type === "pointerup") {
       const note: Note = { id: uid(), x: g.world[0], y: g.world[1], text: "", intent: "text", centered: true, style: props.textStyle };
       update((b) => ({ ...b, notes: [...b.notes, note] }));
@@ -322,6 +491,7 @@ export function Board(props: Props) {
     ? gesture.current?.kind === "pan" ? "grabbing" : "grab"
     : tool === "pen" ? "crosshair"
     : tool === "eraser" ? "cell"
+    : tool === "select" ? "default"
     : "text";
 
   const design = board.design;
@@ -362,19 +532,33 @@ export function Board(props: Props) {
           />
         ) : (
           design && props.showDesign && (
-            <img
-              className="design-layer"
-              alt="Agent design"
-              src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(design.svg)}`}
-              style={{
-                left: design.rect.x,
-                top: design.rect.y,
-                width: design.rect.w,
-                height: design.rect.h,
-                opacity: props.designOpacity,
-              }}
-              draggable={false}
-            />
+            <>
+              {view && view.frame !== design.rect && (
+                <span className="design-grown" style={{ left: view.frame.x, top: view.frame.y, width: view.frame.w, height: view.frame.h }} />
+              )}
+              <img
+                className="design-layer"
+                alt="Agent design"
+                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(view?.base ?? design.svg)}`}
+                style={{
+                  left: (view?.frame ?? design.rect).x,
+                  top: (view?.frame ?? design.rect).y,
+                  width: (view?.frame ?? design.rect).w,
+                  height: (view?.frame ?? design.rect).h,
+                  opacity: props.designOpacity,
+                }}
+                draggable={false}
+              />
+              {view?.shadow && (
+                <img
+                  className="design-ghost"
+                  alt="Where the moved parts were"
+                  src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(view.shadow)}`}
+                  style={{ left: design.rect.x, top: design.rect.y, width: design.rect.w, height: design.rect.h }}
+                  draggable={false}
+                />
+              )}
+            </>
           )
         )}
         {board.removals.map((r) => (
@@ -391,6 +575,23 @@ export function Board(props: Props) {
           ))}
           {draft && <path d={strokePath(draft.points)} style={{ stroke: draft.color, strokeWidth: lineWidth(draft.width) }} />}
         </svg>
+        {tool === "select" && marquee && (
+          <span className="marquee" style={{ left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h }} />
+        )}
+        {tool === "select" && partRects.length > 0 && (
+          <svg className="sel-frame" width="1" height="1">
+            {partRects.map((r, i) => (
+              <rect key={i} className="part" x={r.x} y={r.y} width={r.w} height={r.h} style={{ strokeWidth: 2 / camera.zoom }} />
+            ))}
+          </svg>
+        )}
+        {tool === "select" && frame && <SelectionFrame quad={frame} zoom={camera.zoom} begin={(mode, e, anchor) => {
+          e.stopPropagation();
+          e.preventDefault();
+          viewport.current!.setPointerCapture(e.pointerId);
+          pointers.current.set(e.pointerId, [e.clientX, e.clientY]);
+          beginTransform(mode, toWorld(e.clientX, e.clientY), designSel, false, anchor);
+        }} />}
         {board.notes.map((note) => (
           <NoteCard
             key={note.id}
@@ -414,5 +615,60 @@ export function Board(props: Props) {
       </div>
       {longPress.ring && <span className="press-ring" style={{ left: longPress.ring.x, top: longPress.ring.y }} />}
     </div>
+  );
+}
+
+/** The frame around the selected design parts: corner handles scale, the round one turns. */
+function SelectionFrame({ quad, zoom, begin }: { quad: Quad; zoom: number; begin: (mode: "scale" | "rotate", e: React.PointerEvent, anchor: Point) => void }) {
+  const [tl, tr] = quad;
+  const mid: Point = [(tl[0] + tr[0]) / 2, (tl[1] + tr[1]) / 2];
+  const len = Math.hypot(tr[0] - tl[0], tr[1] - tl[1]) || 1;
+  // Out of the top edge, whatever way the frame is turned.
+  const nx = (tr[1] - tl[1]) / len;
+  const ny = (tl[0] - tr[0]) / len;
+  const off = TURN_OFFSET / zoom;
+  const knob: Point = [mid[0] + nx * off, mid[1] + ny * off];
+  const u = 1 / zoom;
+  const size = 16 * u;
+  // On a small part the targets shrink, so the middle of it can still be dragged.
+  const side = Math.min(len, Math.hypot(quad[3][0] - tl[0], quad[3][1] - tl[1])) * zoom;
+  const hit = Math.max(14, Math.min(HIT_RADIUS, side * 0.35)) * u;
+  return (
+    <svg className="sel-frame" width="1" height="1">
+      <polygon points={quad.map((q) => q.join(",")).join(" ")} style={{ strokeWidth: 1.5 * u, strokeDasharray: `${5 * u} ${4 * u}` }} />
+      <line x1={mid[0]} y1={mid[1]} x2={knob[0]} y2={knob[1]} style={{ strokeWidth: 1.5 * u }} />
+      {/* Finger-sized, invisible touch targets (about 52 screen px) with the visible handles drawn small inside. */}
+      <circle className="handle turn" cx={knob[0]} cy={knob[1]} r={size * 0.7} style={{ pointerEvents: "none" }} />
+      <circle
+        className="hit turn"
+        data-handle="rotate"
+        cx={knob[0]}
+        cy={knob[1]}
+        r={hit}
+        onPointerDown={(e) => begin("rotate", e, mid)}
+      />
+      {quad.map((q, i) => (
+        <rect
+          key={`v${i}`}
+          className="handle"
+          x={q[0] - size / 2}
+          y={q[1] - size / 2}
+          width={size}
+          height={size}
+          style={{ pointerEvents: "none" }}
+        />
+      ))}
+      {quad.map((q, i) => (
+        <circle
+          key={`h${i}`}
+          className={`hit corner-${i % 2}`}
+          data-handle={`scale-${i}`}
+          cx={q[0]}
+          cy={q[1]}
+          r={hit}
+          onPointerDown={(e) => begin("scale", e, quad[(i + 2) % 4])}
+        />
+      ))}
+    </svg>
   );
 }

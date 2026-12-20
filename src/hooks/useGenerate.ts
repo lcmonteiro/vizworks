@@ -49,6 +49,8 @@ export function useGenerate(
         strokes: [],
         notes: [],
         removals: [],
+        moves: [],
+        order: [],
       }));
       onDone(answers.length);
       recordCommitTime((Date.now() - t0) / 1000);
