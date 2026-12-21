@@ -96,6 +96,19 @@ describe("copilot-login flow", () => {
     expect(out[0]).toContain("API key:   tid=abc");
     expect(out[0]).toContain("Editor-Version: ");
   });
+  it("--token prints the long-lived GitHub token in every output, without an expiry", async () => {
+    await run(["--token", "--key"], github() as never);
+    expect(out).toEqual(["gho_new"]);
+    out = [];
+    await run(["--token", "--json"], github() as never);
+    const j = JSON.parse(out[0]);
+    expect(j.apiKey).toBe("gho_new");
+    expect(j.expiresAt).toBeUndefined();
+    out = [];
+    await run(["--token"], github() as never);
+    expect(out[0]).toContain("API key:   gho_new");
+    expect(out[0]).not.toContain("Expires:");
+  });
   it("re-signs in when the saved token is rejected", async () => {
     mkdirSync(path.dirname(cache), { recursive: true });
     writeFileSync(cache, JSON.stringify({ "github.com": { access_token: "gho_old" } }));

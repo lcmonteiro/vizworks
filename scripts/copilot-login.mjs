@@ -6,6 +6,7 @@
 //   npm run copilot-login -- --models          # also list the models your account can use
 //   npm run copilot-login -- --key             # print only the key (prompts go to stderr)
 //   npm run copilot-login -- --json            # print JSON only (for scripts)
+//   npm run copilot-login -- --token           # print the long-lived GitHub access token instead (experimental)
 //   curl -fsSL https://raw.githubusercontent.com/lcmonteiro/vizworks/main/scripts/copilot-login.mjs | node --input-type=module - --models   # no clone needed
 //   npm run copilot-login -- --new             # ignore the saved sign-in and log in again
 //
@@ -31,7 +32,7 @@ const hosts = (ghe) => {
 };
 
 function parseArgs(argv) {
-  const o = { ghe: "", json: false, key: false, models: false, fresh: false, help: false };
+  const o = { ghe: "", json: false, key: false, models: false, fresh: false, token: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--ghe-host") o.ghe = argv[++i] ?? "";
@@ -40,15 +41,18 @@ function parseArgs(argv) {
     else if (a === "--key" || a === "-k") o.key = true;
     else if (a === "--models") o.models = true;
     else if (a === "--new") o.fresh = true;
+    else if (a === "--token") o.token = true;
     else if (a === "-h" || a === "--help") o.help = true;
     else throw new Error(`Unknown option ${a}. Try --help.`);
   }
   return o;
 }
 
-const HELP = `Usage: npm run copilot-login -- [--key] [--ghe-host HOST] [--models] [--json] [--new]
+const HELP = `Usage: npm run copilot-login -- [--key] [--ghe-host HOST] [--models] [--json] [--new] [--token]
 Prints a Copilot base URL and API key for Vizworks Setup (OpenAI-compatible). The key lasts about 30 minutes.
---key, -k   print only the key (sign-in prompts go to stderr, so $(...) and pipes get just the key)`;
+--key, -k   print only the key (sign-in prompts go to stderr, so $(...) and pipes get just the key)
+--token     print your long-lived GitHub access token instead of the session key (it doesn't expire, so keep
+            it secret; not every Copilot API accepts it)`;
 
 export async function main(argv, io = {}) {
   const fetchImpl = io.fetch ?? fetch;
@@ -117,10 +121,14 @@ export async function main(argv, io = {}) {
     if (!res.ok) say(`Couldn't list models (${res.status}).`);
   }
 
-  if (o.key) return out(session.token);
-  if (o.json) return out(JSON.stringify({ baseUrl: base, apiKey: session.token, expiresAt: expires.toISOString(), headers: EDITOR_HEADERS, ...(models ? { models } : {}) }, null, 2));
+  const apiKey = o.token ? token : session.token;
+  if (o.key) return out(apiKey);
+  if (o.json) return out(JSON.stringify({ baseUrl: base, apiKey, ...(o.token ? {} : { expiresAt: expires.toISOString() }), headers: EDITOR_HEADERS, ...(models ? { models } : {}) }, null, 2));
   const mins = Math.max(0, Math.round((expires.getTime() - Date.now()) / 60000));
-  out(`Base URL:  ${base}\nAPI key:   ${session.token}\nExpires:   ${expires.toLocaleString()} (in about ${mins} min). Run this again for a fresh key.\n\nExtra headers (paste into Setup):\n${Object.entries(EDITOR_HEADERS).map(([k, v]) => `${k}: ${v}`).join("\n")}\n${models ? `\nModels: ${models.join(", ") || "(none listed)"}\n` : "\nModel: pick one with --models (for example gpt-4o).\n"}`);
+  const life = o.token
+    ? "This is your GitHub access token: it doesn't expire on its own, so keep it secret."
+    : `Expires:   ${expires.toLocaleString()} (in about ${mins} min). Run this again for a fresh key.`;
+  out(`Base URL:  ${base}\nAPI key:   ${apiKey}\n${life}\n\nExtra headers (paste into Setup):\n${Object.entries(EDITOR_HEADERS).map(([k, v]) => `${k}: ${v}`).join("\n")}\n${models ? `\nModels: ${models.join(", ") || "(none listed)"}\n` : "\nModel: pick one with --models (for example gpt-4o).\n"}`);
 }
 
 // Run when started as a script, or piped to node (`curl ... | node --input-type=module -`, where

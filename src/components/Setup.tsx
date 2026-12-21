@@ -137,7 +137,7 @@ export function Setup({ onDone, onCancel }: { onDone: () => void; onCancel?: () 
               )}
               <p className="help">
                 {oai.preset === "openrouter" && <>Get a key at <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">openrouter.ai/keys</a>. The model must accept images.</>}
-                {oai.preset === "copilot" && <><b>Experimental.</b> The token lasts about 30 minutes, then run the command again. A web page is probably blocked from calling Copilot, so this likely needs the Node server.</>}
+                {oai.preset === "copilot" && <><b>Experimental.</b> The key lasts about 30 minutes, then run the command again (<code>--token</code> prints your long-lived GitHub token instead; keep it secret). The key you paste is kept in this browser's local storage. A web page is probably blocked from calling Copilot, so this likely needs the Node server.</>}
                 {oai.preset === "other" && <>Any service that speaks the OpenAI chat API. The model must accept images, and the service must allow requests from a web page.</>}
               </p>
             </>

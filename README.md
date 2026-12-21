@@ -49,7 +49,17 @@ curl -fsSL https://raw.githubusercontent.com/lcmonteiro/vizworks/main/scripts/co
   | node --input-type=module - --key
 ```
 
-Add `--ghe-host example.ghe.com` for GitHub Enterprise, or `--models` to list models. From a clone, use `npm run copilot-login`. It prints the base URL, key and extra headers Copilot needs. The key is a session token that expires after about 30 minutes; run the command again for a new one. This relies on undocumented Copilot endpoints, and browsers may block them (CORS), so it works most reliably through the Node server.
+It prints the base URL, key and extra headers Copilot needs. From a clone, use `npm run copilot-login -- <options>` instead of `curl`. The key is a session token that expires after about 30 minutes; run the command again for a new one. This relies on undocumented Copilot endpoints, and browsers may block them (CORS), so it works most reliably through the Node server.
+
+| Option | Effect |
+|---|---|
+| `--ghe-host <company>.ghe.com` | Use GitHub Enterprise (replace `<company>`, for example `acme`) |
+| `--models` | Also list the models your account can use |
+| `--json` | Print base URL, key and headers as JSON |
+| `--new` | Ignore the saved sign-in and sign in again |
+| `--token` | Print your long-lived GitHub access token instead of the session key (experimental) |
+
+The login saves your GitHub access token in `~/.config/vizworks/copilot.json` (owner-only), so later runs need no browser approval. `--token` prints that token, which doesn't expire and may not be accepted by every Copilot API, so treat it as a secret. Whatever key you paste into Setup is stored in your browser's local storage (or sent to the Node server if you use it).
 
 ## Develop
 
