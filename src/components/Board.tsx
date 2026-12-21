@@ -680,7 +680,17 @@ function SelectionFrame({ quad, zoom, begin }: { quad: Quad; zoom: number; begin
   const off = TURN_OFFSET / zoom;
   const knob: Point = [mid[0] + nx * off, mid[1] + ny * off];
   const u = 1 / zoom;
-  const size = 16 * u;
+  const size = 18 * u;
+  // The frame's own axes, so the handles can stand outside it however it is turned.
+  const hl = Math.hypot(quad[3][0] - tl[0], quad[3][1] - tl[1]) || 1;
+  const ex: Point = [(tr[0] - tl[0]) / len, (tr[1] - tl[1]) / len];
+  const ey: Point = [(quad[3][0] - tl[0]) / hl, (quad[3][1] - tl[1]) / hl];
+  const angle = (Math.atan2(ex[1], ex[0]) * 180) / Math.PI;
+  const corner = (i: number): Point => {
+    const sx = i === 0 || i === 3 ? -1 : 1, sy = i < 2 ? -1 : 1;
+    const d = size / 2;
+    return [quad[i][0] + (sx * ex[0] + sy * ey[0]) * d, quad[i][1] + (sx * ex[1] + sy * ey[1]) * d];
+  };
   // On a small part the targets shrink, so the middle of it can still be dragged.
   const side = Math.min(len, Math.hypot(quad[3][0] - tl[0], quad[3][1] - tl[1])) * zoom;
   const hit = Math.max(14, Math.min(HIT_RADIUS, side * 0.35)) * u;
@@ -688,17 +698,19 @@ function SelectionFrame({ quad, zoom, begin }: { quad: Quad; zoom: number; begin
     <svg className="sel-frame" width="1" height="1">
       <polygon points={quad.map((q) => q.join(",")).join(" ")} style={{ strokeWidth: 1.5 * u, strokeDasharray: `${5 * u} ${4 * u}` }} />
       <line x1={mid[0]} y1={mid[1]} x2={knob[0]} y2={knob[1]} style={{ strokeWidth: 1.5 * u }} />
-      {/* Side handles: stretch one dimension only (width from the left and right, height from the top and bottom). */}
+      {/* Side handles sit outside the frame, flush against the edge: they stretch one dimension only. */}
       {quad.map((q, i) => {
         const n = quad[(i + 1) % 4];
-        const c: Point = [(q[0] + n[0]) / 2, (q[1] + n[1]) / 2];
         const o = quad[(i + 2) % 4], o2 = quad[(i + 3) % 4];
         const opposite: Point = [(o[0] + o2[0]) / 2, (o[1] + o2[1]) / 2];
         const horizontal = i % 2 === 0; // top and bottom sides: they stretch the height
-        const w = (horizontal ? 22 : 9) * u, h = (horizontal ? 9 : 22) * u;
+        const w = (horizontal ? 28 : 14) * u, h = (horizontal ? 14 : 28) * u;
+        const out = [[-ey[0], -ey[1]], [ex[0], ex[1]], [ey[0], ey[1]], [-ex[0], -ex[1]]][i];
+        const d = 7 * u;
+        const c: Point = [(q[0] + n[0]) / 2 + out[0] * d, (q[1] + n[1]) / 2 + out[1] * d];
         return (
           <g key={`e${i}`}>
-            <rect className="handle edge" x={c[0] - w / 2} y={c[1] - h / 2} width={w} height={h} rx={3 * u} style={{ pointerEvents: "none" }} />
+            <rect className="handle edge" x={-w / 2} y={-h / 2} width={w} height={h} rx={2 * u} transform={`translate(${c[0]} ${c[1]}) rotate(${angle})`} style={{ pointerEvents: "none" }} />
             <circle
               className={`hit ${horizontal ? "edge-y" : "edge-x"}`}
               data-handle={`edge-${i}`}
@@ -720,28 +732,36 @@ function SelectionFrame({ quad, zoom, begin }: { quad: Quad; zoom: number; begin
         r={hit}
         onPointerDown={(e) => begin("rotate", e, mid)}
       />
-      {quad.map((q, i) => (
-        <rect
-          key={`v${i}`}
-          className="handle"
-          x={q[0] - size / 2}
-          y={q[1] - size / 2}
-          width={size}
-          height={size}
-          style={{ pointerEvents: "none" }}
-        />
-      ))}
-      {quad.map((q, i) => (
-        <circle
-          key={`h${i}`}
-          className={`hit corner-${i % 2}`}
-          data-handle={`scale-${i}`}
-          cx={q[0]}
-          cy={q[1]}
-          r={hit}
-          onPointerDown={(e) => begin("scale", e, quad[(i + 2) % 4])}
-        />
-      ))}
+      {quad.map((_, i) => {
+        const c = corner(i);
+        return (
+          <rect
+            key={`v${i}`}
+            className="handle"
+            x={-size / 2}
+            y={-size / 2}
+            width={size}
+            height={size}
+            rx={2 * u}
+            transform={`translate(${c[0]} ${c[1]}) rotate(${angle})`}
+            style={{ pointerEvents: "none" }}
+          />
+        );
+      })}
+      {quad.map((_, i) => {
+        const c = corner(i);
+        return (
+          <circle
+            key={`h${i}`}
+            className={`hit corner-${i % 2}`}
+            data-handle={`scale-${i}`}
+            cx={c[0]}
+            cy={c[1]}
+            r={hit}
+            onPointerDown={(e) => begin("scale", e, quad[(i + 2) % 4])}
+          />
+        );
+      })}
     </svg>
   );
 }
