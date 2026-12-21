@@ -60,47 +60,76 @@ export const browserVault: VaultBackend = {
 
 const SUFFIX = ".vizworks.json";
 
-/** A folder on this computer, one JSON file per board (File System Access API). */
-export const folderVault = (dir: FileSystemDirectoryHandle): VaultBackend => ({
-  where: `Folder “${dir.name}” on this computer`,
+/** "My Board: v2" -> "my_board_v2". Falls back to "untitled_board" when nothing usable is left. */
+export const snakeCase = (name: string): string =>
+  name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "") || "untitled_board";
 
-  async list() {
-    const entries: VaultEntry[] = [];
-    // `values()` is not in every TypeScript lib yet.
-    for await (const h of (dir as unknown as { values(): AsyncIterable<FileSystemHandle> }).values()) {
+/** The vault file name for a board: its name in snake case. */
+export const fileNameFor = (name: string): string => `${snakeCase(name)}${SUFFIX}`;
+
+type DirWithValues = { values(): AsyncIterable<FileSystemHandle> };
+
+/** A folder on this computer, one JSON file per board, named after the board (File System Access API). */
+export const folderVault = (dir: FileSystemDirectoryHandle): VaultBackend => {
+  // `values()` is not in every TypeScript lib yet.
+  const files = async () => {
+    const out: { name: string; entry: VaultEntry }[] = [];
+    for await (const h of (dir as unknown as DirWithValues).values()) {
       if (h.kind !== "file" || !h.name.endsWith(SUFFIX)) continue;
       try {
         const file = await (h as FileSystemFileHandle).getFile();
         const e = JSON.parse(await file.text()) as VaultEntry;
-        if (e?.id && e.board) entries.push(e);
+        if (e?.id && e.board) out.push({ name: h.name, entry: e });
       } catch {
         /* not one of ours, or unreadable: skip it */
       }
     }
-    return entries.sort((a, b) => b.savedAt - a.savedAt);
-  },
+    return out;
+  };
 
-  async save(board) {
-    const entry = entryFor(board);
-    try {
-      const file = await dir.getFileHandle(`${entry.id}${SUFFIX}`, { create: true });
-      const w = await (file as FileSystemFileHandle & { createWritable(): Promise<FileSystemWritableFileStream> }).createWritable();
-      await w.write(JSON.stringify(entry, null, 2));
-      await w.close();
-      return { entry };
-    } catch {
-      return { error: "Couldn't write to the folder. Check the folder permission in Setup." };
-    }
-  },
+  return {
+    where: `Folder “${dir.name}” on this computer`,
 
-  async remove(id) {
-    try {
-      await dir.removeEntry(`${id}${SUFFIX}`);
-    } catch {
-      /* already gone */
-    }
-  },
-});
+    async list() {
+      return (await files()).map((f) => f.entry).sort((a, b) => b.savedAt - a.savedAt);
+    },
+
+    async save(board) {
+      const entry = entryFor(board);
+      try {
+        const existing = await files();
+        // Two boards with the same name must not share a file: the later one gets a short id on the end.
+        let fileName = fileNameFor(entry.name);
+        const clash = existing.find((f) => f.name === fileName && f.entry.id !== entry.id);
+        if (clash) fileName = `${snakeCase(entry.name)}_${entry.id.slice(0, 8)}${SUFFIX}`;
+        const file = await dir.getFileHandle(fileName, { create: true });
+        const w = await (file as FileSystemFileHandle & { createWritable(): Promise<FileSystemWritableFileStream> }).createWritable();
+        await w.write(JSON.stringify(entry, null, 2));
+        await w.close();
+        // The board was renamed (or saved by an older version under its id): drop its previous file.
+        for (const f of existing) {
+          if (f.entry.id === entry.id && f.name !== fileName) await dir.removeEntry(f.name).catch(() => {});
+        }
+        return { entry };
+      } catch {
+        return { error: "Couldn't write to the folder. Check the folder permission in Setup." };
+      }
+    },
+
+    async remove(id) {
+      try {
+        for (const f of await files()) if (f.entry.id === id) await dir.removeEntry(f.name);
+      } catch {
+        /* already gone */
+      }
+    },
+  };
+};
 
 let current: VaultBackend = browserVault;
 
