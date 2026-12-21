@@ -256,6 +256,11 @@ export function Board(props: Props) {
         } finally {
           index?.close();
         }
+        // Anywhere inside the frame of the picked parts drags them all, not just on a part itself.
+        if (!hit && !e.shiftKey && restQuad && designSel.length > 0 && insideQuad(p, restQuad)) {
+          beginTransform("move", p, designSel);
+          break;
+        }
         if (!hit) {
           // Press on empty ground and drag: a box picks everything inside it.
           gesture.current = { kind: "marquee", origin: p, add: e.shiftKey };
@@ -263,7 +268,12 @@ export function Board(props: Props) {
           break;
         }
         // A part that is already picked can be dragged at once; any other is picked by a whole click (down and up).
-        if (designSel.includes(hit) && !e.shiftKey) {
+        if (!e.shiftKey && !designSel.includes(hit) && restQuad && designSel.length > 0 && insideQuad(p, restQuad)) {
+          // A part that is not picked, but lies inside the frame: the frame wins on a drag, a tap picks the part.
+          beginTransform("move", p, designSel);
+          if (gesture.current?.kind === "xform") gesture.current.tap = hit;
+        }
+        else if (designSel.includes(hit) && !e.shiftKey) {
           beginTransform("move", p, designSel);
           if (gesture.current?.kind === "xform") gesture.current.tap = hit;
         }
@@ -446,7 +456,7 @@ export function Board(props: Props) {
       setLiveQuad(null);
       setLiveRects(null);
       // A tap (no drag) on one of several picked parts picks just that one.
-      if (g.tap && !g.recorded && e.type === "pointerup" && designSel.length > 1) setDesignSel([g.tap]);
+      if (g.tap && !g.recorded && e.type === "pointerup" && (designSel.length > 1 || !designSel.includes(g.tap))) setDesignSel([g.tap]);
     }
     if (g?.kind === "pick" && e.type === "pointerup") {
       setDesignSel(g.add ? (designSel.includes(g.id) ? designSel.filter((i) => i !== g.id) : [...designSel, g.id]) : [g.id]);
@@ -644,6 +654,19 @@ export function Board(props: Props) {
       {longPress.ring && <span className="press-ring" style={{ left: longPress.ring.x, top: longPress.ring.y }} />}
     </div>
   );
+}
+
+/** Whether a point lies inside a (possibly turned) quad whose corners run around it. */
+function insideQuad(p: Point, quad: Quad): boolean {
+  let sign = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = quad[i], b = quad[(i + 1) % 4];
+    const cross = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    if (cross === 0) continue;
+    if (sign === 0) sign = Math.sign(cross);
+    else if (Math.sign(cross) !== sign) return false;
+  }
+  return true;
 }
 
 /** The frame around the selected design parts: corner handles scale, the round one turns. */
