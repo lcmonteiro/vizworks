@@ -46,14 +46,15 @@ describe("copilot-login flow", () => {
       throw new Error(`unexpected ${url} ${init?.method}`);
     });
 
-  it("--key prints only the key, and prompts go to stderr", async () => {
-    await run(["--key"], github() as never);
-    expect(out).toEqual(["tid=abc"]);
+  it("--key prints only the saved GitHub token, and prompts go to stderr", async () => {
+    await run(["--key", "--ghe-host", "acme.ghe.com"], github() as never);
+    expect(out).toEqual(["gho_new"]);
+    expect(JSON.parse(readFileSync(cache, "utf8"))["acme.ghe.com"].access_token).toBe(out[0]);
     expect(say.join("\n")).toContain("ABCD-1234");
   });
   it("-k is the short form", async () => {
     await run(["-k"], github() as never);
-    expect(out).toEqual(["tid=abc"]);
+    expect(out).toEqual(["gho_new"]);
   });
   it("saves the GitHub token owner-only and reuses it next time", async () => {
     await run(["--key"], github() as never);
@@ -62,6 +63,7 @@ describe("copilot-login flow", () => {
     const calls: string[] = [];
     await run(["--key"], github(calls) as never);
     expect(calls.some((u) => u.includes("/login/device/code"))).toBe(false);
+    expect(out.at(-1)).toBe("gho_new");
   });
   it("--new ignores the saved sign-in", async () => {
     await run(["--key"], github() as never);
@@ -83,18 +85,30 @@ describe("copilot-login flow", () => {
     expect(calls).toContain("https://acme.ghe.com/login/device/code");
     expect(calls).toContain("https://api.acme.ghe.com/copilot_internal/v2/token");
   });
-  it("--json prints parseable JSON only, with models when asked", async () => {
+  it("--json prints parseable JSON only, with the access token and models when asked", async () => {
     await run(["--json", "--models"], github() as never);
     expect(out).toHaveLength(1);
     const j = JSON.parse(out[0]);
-    expect(j).toMatchObject({ baseUrl: "https://api.example.test", apiKey: "tid=abc", models: ["gpt-4o", "claude"] });
+    expect(j).toMatchObject({ baseUrl: "https://api.example.test", apiKey: "gho_new", models: ["gpt-4o", "claude"] });
+    expect(j.expiresAt).toBeUndefined();
     expect(j.headers["Copilot-Integration-Id"]).toBe("vscode-chat");
   });
-  it("the default output shows base URL, key and headers", async () => {
+  it("the default output shows base URL, access token and headers", async () => {
     await run([], github() as never);
     expect(out[0]).toContain("Base URL:  https://api.example.test");
-    expect(out[0]).toContain("API key:   tid=abc");
+    expect(out[0]).toContain("API key:   gho_new");
     expect(out[0]).toContain("Editor-Version: ");
+  });
+  it("--session uses the short-lived session key in every output", async () => {
+    await run(["--session", "--key"], github() as never);
+    expect(out).toEqual(["tid=abc"]);
+    out = [];
+    await run(["--session", "--json"], github() as never);
+    expect(JSON.parse(out[0])).toMatchObject({ apiKey: "tid=abc", expiresAt: expect.any(String) });
+    out = [];
+    await run(["--session"], github() as never);
+    expect(out[0]).toContain("API key:   tid=abc");
+    expect(out[0]).toContain("Expires:");
   });
   it("re-signs in when the saved token is rejected", async () => {
     mkdirSync(path.dirname(cache), { recursive: true });
@@ -105,7 +119,7 @@ describe("copilot-login flow", () => {
       return github()(url, init);
     });
     await run(["--key"], f as never);
-    expect(out).toEqual(["tid=abc"]);
+    expect(out).toEqual(["gho_new"]);
     expect(say.join("\n")).toContain("saved sign-in no longer works");
     expect(JSON.parse(readFileSync(cache, "utf8"))["github.com"].access_token).toBe("gho_new");
   });

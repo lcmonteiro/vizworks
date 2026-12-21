@@ -5,9 +5,9 @@ import type { OpenAiConfig } from "./openaiCalls";
  * What Setup's OpenAI-compatible buttons stand for: the address (and headers) are
  * filled in for OpenRouter and Copilot, and typed in for "Other".
  *
- * Copilot is UNOFFICIAL: it needs a short-lived token from `npm run copilot-login`
- * (scripts/copilot-login.mjs, which keeps its own copy of these headers) and sends
- * the editor headers Copilot insists on.
+ * Copilot is UNOFFICIAL: it needs a token from `npm run copilot-login` (the GitHub access
+ * token, or the short-lived session key with `--session`; scripts/copilot-login.mjs keeps
+ * its own copy of these headers) and sends the editor headers Copilot insists on.
  */
 export const OPENROUTER_URL = "https://openrouter.ai/api/v1";
 export const COPILOT_HEADERS = { "Editor-Version": "vscode/1.95.0", "Copilot-Language-Server-Version": "1.246.0", "Copilot-Integration-Id": "vscode-chat" };
