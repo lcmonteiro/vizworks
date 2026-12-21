@@ -61,6 +61,13 @@ It prints the base URL, key and extra headers Copilot needs. From a clone, use `
 
 The login saves your GitHub access token in `~/.config/vizworks/copilot.json` (owner-only), so later runs need no browser approval. `--token` prints that token, which doesn't expire and may not be accepted by every Copilot API, so treat it as a secret. Whatever key you paste into Setup is stored in your browser's local storage (or sent to the Node server if you use it).
 
+For example, on GitHub Enterprise, sign in again and print only the new access token (replace `<company>`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/lcmonteiro/vizworks/main/scripts/copilot-login.mjs \
+  | node --input-type=module - --new --token --key --ghe-host <company>.ghe.com
+```
+
 ## Develop
 
 ```bash
