@@ -2,6 +2,8 @@ import { applyPatch, normalizeSvg, removeElements } from "../domain/svgTools";
 import type { Snapshot } from "../domain/snapshot";
 import type { Board, DesignResponse } from "../domain/types";
 import type { DesignAgent } from "./DesignAgent";
+import { describeProfile } from "../domain/profile";
+import { vault } from "../state/vault";
 
 /**
  * Run one round with the agent: ask, apply the answer to the board's design,
@@ -22,7 +24,8 @@ export async function produceDesign(
   board: Board,
   snap: Snapshot,
 ): Promise<{ svg: string; data: DesignResponse }> {
-  const request = { ...snap.request, brief: joinInstructions(board.context, board.style) };
+  const profile = describeProfile(await vault.loadProfile());
+  const request = { ...snap.request, brief: joinInstructions(board.context, board.style), profile };
   // Edits apply to the previous design; a whole SVG just gets cleaned up.
   const resolve = (r: DesignResponse) =>
     r.patch.length > 0 && !r.svg && board.design ? applyPatch(board.design.svg, r.patch) : normalizeSvg(r.svg);

@@ -89,6 +89,7 @@ function describeOrder(req: Omit<DesignRequest, "image">): string {
 export function describeBoard(req: Omit<DesignRequest, "image"> & { image: unknown }): string {
   return [
     `Sketch image size: W=${req.width}, H=${req.height}.`,
+    req.profile?.trim() ? `The person's profile (applies to every board; where this board's own instructions differ, the board wins):\n${req.profile.trim()}` : "",
     req.brief.trim() ? `Instructions for this board (standing context and expectations; apply them to every change): ${req.brief.trim()}` : "",
     describeRemovals(req),
     describeMoves(req),

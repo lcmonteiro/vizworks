@@ -227,6 +227,8 @@ export interface DesignRequest {
   removals: { id: string; tag: string; snippet: string }[];
   /** The board's general context text. */
   brief: string;
+  /** The person's profile (preferences and instructions), for every board. */
+  profile?: string;
   /** The design being iterated on, and where it sits in the sketch image (image pixels). */
   previous: { svg: string; x: number; y: number; w: number; h: number } | null;
   /**
