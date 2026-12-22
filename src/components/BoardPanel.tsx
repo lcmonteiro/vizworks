@@ -7,7 +7,7 @@ import type { Board } from "../domain/types";
 import { Icon } from "./icons";
 import type { ThemeName } from "../theme/themes";
 import { vault, type VaultEntry } from "../state/vault";
-import { ProfileSection, useProfile } from "./ProfileSection";
+import { useProfile } from "../hooks/useProfile";
 import { RefineCard } from "./RefineCard";
 
 interface Props {
@@ -38,7 +38,6 @@ const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: "medium"
 const STYLE_SUGGESTIONS = [
   { label: "Faithful", text: "Stay close to my sketch: keep the layout, shapes and wording as drawn, and only clean them up." },
   { label: "Polished", text: "Keep my layout, but polish it: align, balance spacing, and choose good type and colors." },
-  { label: "Reimagine", text: "Treat my sketch as a rough idea: feel free to restructure and redesign it for the best result." },
 ];
 
 /** The board panel, docked on the left like the change log: this sheet (name, brief, save) and the vault (search, open, new, delete). */
@@ -225,6 +224,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
               </span>
             ))}
           </div>
+          {profile.error && <p className="muted">{profile.error}</p>}
           {refineCard("style")}
         </div>
         {(note || saved) && <p className="muted">{note || `Last saved ${when(saved!.savedAt)}`}</p>}
@@ -276,8 +276,6 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
             )}
           </div>
       </section>
-
-      <ProfileSection {...profile} />
 
       <section className="modes">
         <h3>Modes</h3>
