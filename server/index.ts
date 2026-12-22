@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Anthropic from "@anthropic-ai/sdk";
-import { AgentError, describeBoardText, generateDesign, MODEL } from "./agent";
+import { AgentError, describeBoardText, generateDesign, MODEL, refineText } from "./agent";
 import type { DesignRequest } from "../src/domain/types";
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -64,10 +64,11 @@ createServer(async (req, res) => {
       const result = await generateDesign(body);
       return send(res, 200, result);
     }
-    if (req.url === "/api/describe" && req.method === "POST") {
+    if ((req.url === "/api/describe" || req.url === "/api/refine") && req.method === "POST") {
       const body = (await readJson(req)) as { text?: unknown; image?: unknown };
       if (typeof body?.text !== "string") return send(res, 400, { error: "Malformed request." });
-      return send(res, 200, await describeBoardText(body.text, typeof body.image === "string" ? body.image : null));
+      const ask = req.url === "/api/refine" ? refineText : describeBoardText;
+      return send(res, 200, await ask(body.text, typeof body.image === "string" ? body.image : null));
     }
     if (req.url?.startsWith("/api/")) return send(res, 404, { error: "Not found." });
     if (existsSync(DIST)) return await serveStatic(req.url ?? "/", res);

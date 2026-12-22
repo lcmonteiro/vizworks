@@ -1,5 +1,7 @@
 import { describeBoard, DESIGN_INSTRUCTIONS, JSON_FORMAT, NAMING_FORMAT, NAMING_INSTRUCTIONS } from "../domain/prompt";
+import { REFINE_FORMAT, REFINE_INSTRUCTIONS } from "../domain/refine";
 import type { DesignRequest, DesignResponse } from "../domain/types";
+import { toRefinement } from "./answer";
 import { logError } from "./log";
 import type { DesignAgent } from "./DesignAgent";
 
@@ -50,6 +52,20 @@ export const artifactAgent: DesignAgent = {
       logError("artifact sample failed", { code, error: e });
       if (code === "cancelled") throw new Error("Cancelled.");
       throw new Error(SAMPLE_ERRORS[code] ?? "Claude couldn't write that. Try again.");
+    }
+  },
+  async refine(text, sketch) {
+    const png = sketch ? await toPng(sketch) : null;
+    const sample = await window.claude!.use("sample");
+    if (!sample) throw new Error("Claude isn't available in this view.");
+    try {
+      const out = await sample.json(`${REFINE_INSTRUCTIONS}\n\n${png ? "The attached image is the board as it stands now.\n\n" : ""}${text}\n\n${REFINE_FORMAT}`, { ...(png ? { images: [png] } : {}), cache: false });
+      return toRefinement(JSON.stringify(out ?? {}), true);
+    } catch (e) {
+      const code = (e as { code?: string }).code ?? "";
+      logError("artifact sample failed", { code, error: e });
+      if (code === "cancelled") throw new Error("Cancelled.");
+      throw new Error(SAMPLE_ERRORS[code] ?? "Claude couldn't ask a question. Try again.");
     }
   },
 };
