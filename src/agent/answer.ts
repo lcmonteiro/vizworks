@@ -104,11 +104,11 @@ export function toNaming(text: string, strict = false): { name: string; brief: s
 /** One refining step with every field present; a reply with neither text nor question is unreadable. */
 export function toRefinement(text: string, strict = false): Refinement {
   const out = readJson<Partial<Refinement>>(text, strict);
-  const instructions = String(out.instructions ?? "").trim();
+  const refined = String(out.text ?? "").trim();
   const question = String(out.question ?? "").trim();
-  if (!instructions && !question) throw new AgentError("Claude's answer couldn't be read (it held no question). Try again.");
+  if (!refined && !question) throw new AgentError("Claude's answer couldn't be read (it held no question). Try again.");
   const options = Array.isArray(out.options) ? out.options.map((o) => String(o).trim()).filter(Boolean).slice(0, 4) : [];
-  return { instructions, question, options: question ? options : [] };
+  return { text: refined, question, options: question ? options : [] };
 }
 
 /** What a retry sends back: the model's unreadable reply and why it could not be read. */

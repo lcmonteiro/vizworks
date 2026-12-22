@@ -39,6 +39,6 @@ export const serverAgent: DesignAgent = {
     }
     const data = (await res.json().catch(() => ({}))) as Partial<Refinement> & { error?: string };
     if (!res.ok) throw new Error(data.error ?? `Server returned ${res.status}.`);
-    return { instructions: data.instructions ?? "", question: data.question ?? "", options: data.options ?? [] };
+    return { text: data.text ?? "", question: data.question ?? "", options: data.options ?? [] };
   },
 };

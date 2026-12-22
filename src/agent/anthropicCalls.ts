@@ -66,7 +66,7 @@ async function namingOnce(client: Anthropic, model: string, messages: Anthropic.
   return out;
 }
 
-/** The next question (and the instructions so far) while refining; `text` is built by `describeForRefine`. */
+/** The next question (and the text so far) while refining; `text` is built by `describeForRefine`. */
 export async function askRefine(client: Anthropic, model: string, text: string, image: string | null): Promise<Refinement> {
   const first = { role: "user" as const, content: image ? [imageBlock(image), { type: "text" as const, text }] : text };
   return askUntilValid((fb) => refineOnce(client, model, [first, ...followUp(fb)]), toRefinement);
@@ -81,7 +81,7 @@ async function refineOnce(client: Anthropic, model: string, messages: Anthropic.
     output_config: { effort: "low", format: { type: "json_schema", schema: REFINE_SCHEMA } },
     messages,
   });
-  if (message.stop_reason === "refusal") throw new AgentError("Claude declined this request. Try changing the instructions.", 422);
+  if (message.stop_reason === "refusal") throw new AgentError("Claude declined this request. Try changing the text.", 422);
   if (message.stop_reason === "max_tokens") {
     logError("incomplete response", { reason: "max_tokens", maxTokens: 4000, usage: message.usage });
     throw new AgentError("Answer was cut off (max tokens, limit 4000). Try again.");

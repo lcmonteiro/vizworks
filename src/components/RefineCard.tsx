@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import type { DesignAgent } from "../agent";
-import { describeForRefine, MAX_QUESTIONS, SKIPPED, type Refinement, type Turn } from "../domain/refine";
+import { describeForRefine, MAX_QUESTIONS, SKIPPED, type RefineField, type Refinement, type Turn } from "../domain/refine";
 import { snapshot } from "../domain/snapshot";
 import type { Board } from "../domain/types";
 
 interface Props {
   board: Board;
+  /** The box this conversation is about. */
+  field: RefineField;
   agent: DesignAgent;
-  /** Puts the improved instructions in the box: one undo step each time. */
+  /** Puts the improved text in the box: one undo step each time. */
   onApply: (patch: Partial<Board>) => void;
   onClose: () => void;
 }
 
-/** A short conversation under the instructions box: one question at a time, with suggested answers. Each answer is worked into the text. */
-export function RefineCard({ board, agent, onApply, onClose }: Props) {
+/** A short conversation under a box of the board panel: one question at a time, with suggested answers. Each answer is worked into the text. */
+export function RefineCard({ board, field, agent, onApply, onClose }: Props) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [step, setStep] = useState<Refinement | null>(null);
   const [busy, setBusy] = useState(true);
@@ -33,11 +35,12 @@ export function RefineCard({ board, agent, onApply, onClose }: Props) {
     try {
       const now = latest.current;
       const snap = await snapshot(now);
-      const out = await agent.refine(describeForRefine(now, asked), snap?.canvas ?? null);
+      const out = await agent.refine(describeForRefine(now, asked, field), snap?.canvas ?? null);
       if (id !== request.current) return;
       const answered = asked.length > 0 && asked[asked.length - 1].answer !== SKIPPED;
       // Text typed while Claude was thinking is the person's: it stays, and goes along with the next answer.
-      if (answered && out.instructions && latest.current.context === now.context && out.instructions !== now.context) onApply({ context: out.instructions });
+      const sent = now[field] ?? "";
+      if (answered && out.text && (latest.current[field] ?? "") === sent && out.text !== sent) onApply({ [field]: out.text });
       setStep(asked.length >= MAX_QUESTIONS ? { ...out, question: "", options: [] } : out);
       setOwn("");
     } catch (e) {
@@ -61,7 +64,7 @@ export function RefineCard({ board, agent, onApply, onClose }: Props) {
   return (
     <div className="refine" aria-live="polite">
       {busy ? (
-        <p className="refine-question muted">{turns.length ? "Updating your instructions…" : "Reading your board…"}</p>
+        <p className="refine-question muted">{turns.length ? "Updating your text…" : "Reading your board…"}</p>
       ) : error ? (
         <>
           <p className="refine-question">{error}</p>
@@ -83,7 +86,7 @@ export function RefineCard({ board, agent, onApply, onClose }: Props) {
           </form>
         </>
       ) : (
-        <p className="refine-question">{turns.length ? "Your instructions are ready. Ctrl+Z steps back." : "Your instructions already look clear."}</p>
+        <p className="refine-question">{turns.length ? "Your text is ready. Ctrl+Z steps back." : "Your text already looks clear."}</p>
       )}
       <div className="refine-foot">
         <span>{!busy && !error && step?.question ? `Question ${turns.length + 1} of up to ${MAX_QUESTIONS}` : ""}</span>

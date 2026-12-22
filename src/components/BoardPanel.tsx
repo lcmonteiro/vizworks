@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DesignAgent } from "../agent";
+import type { RefineField } from "../domain/refine";
 import { describeForNaming } from "../domain/prompt";
 import { snapshot } from "../domain/snapshot";
 import type { Board } from "../domain/types";
@@ -47,43 +48,45 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
   const [note, setNote] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
-  const [writing, setWriting] = useState<"name" | "brief" | null>(null);
+  const [writing, setWriting] = useState(false);
   // The open refining conversation: a new number each time, so one never carries over to another board.
-  const [refining, setRefining] = useState<number | null>(null);
+  const [refining, setRefining] = useState<{ field: RefineField; n: number } | null>(null);
   const refineCount = useRef(0);
 
-  /** Asks Claude for a name or brief from what is on the board, and fills just that field. */
-  const generate = async (field: "name" | "brief") => {
+  /** Asks Claude for a name from what is on the board. */
+  const generateName = async () => {
     const has = board.name?.trim() || board.context.trim() || board.design || board.notes.some((n) => n.text.trim()) || board.strokes.length > 0;
     if (!has) return setNote("Draw or write something first, so there is something to go on.");
-    setWriting(field);
+    setWriting(true);
     setNote("");
     try {
       // What it goes on: the board as it stands (the design with the sketch over it), plus its text.
       const snap = await snapshot(board);
       const out = await agent.describe(describeForNaming(board), snap?.canvas ?? null);
-      const value = field === "name" ? out.name : out.brief;
-      if (!value) throw new Error("Claude had no suggestion. Try again.");
-      onApply(field === "name" ? { name: value } : { context: value });
+      if (!out.name) throw new Error("Claude had no suggestion. Try again.");
+      onApply({ name: out.name });
     } catch (e) {
       setNote((e as Error).message);
     } finally {
-      setWriting(null);
+      setWriting(false);
     }
   };
 
-  const genButton = (field: "name" | "brief") => (
+  const refineButton = (field: RefineField, what: string) => (
     <button
       type="button"
-      className="pill"
-      disabled={writing !== null}
-      title={`Let Claude suggest the ${field === "name" ? "name" : "brief"} from the board as it is now (Ctrl+Z undoes)`}
-      onClick={() => generate(field)}
+      className={`pill${refining?.field === field ? " on" : ""}`}
+      aria-expanded={refining?.field === field}
+      title={`Let Claude ask a few questions to sharpen ${what} (Ctrl+Z undoes)`}
+      onClick={() => setRefining(refining?.field === field ? null : { field, n: ++refineCount.current })}
     >
       <Icon name="spark" size={13} />
-      {writing === field ? "Writing…" : "Generate"}
+      Refine
     </button>
   );
+
+  const refineCard = (field: RefineField) =>
+    refining?.field === field && <RefineCard key={refining.n} field={field} board={board} agent={agent} onApply={onApply} onClose={() => setRefining(null)} />;
 
   const refresh = () => void vault.list().then(setEntries);
   useEffect(refresh, []);
@@ -131,7 +134,10 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
         <div className="block">
           <div className="block-head">
             <span>Name</span>
-            {genButton("name")}
+            <button type="button" className="pill" disabled={writing} title="Let Claude suggest the name from the board as it is now (Ctrl+Z undoes)" onClick={generateName}>
+              <Icon name="spark" size={13} />
+              {writing ? "Writing…" : "Generate"}
+            </button>
           </div>
           <input
             className="name-input"
@@ -144,16 +150,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
         <div className="block">
           <div className="block-head" title="Sent to Claude with every commit">
             <span>Instructions</span>
-            <button
-              type="button"
-              className={`pill${refining !== null ? " on" : ""}`}
-              aria-expanded={refining !== null}
-              title="Let Claude ask a few questions to sharpen these instructions (Ctrl+Z undoes)"
-              onClick={() => setRefining(refining === null ? ++refineCount.current : null)}
-            >
-              <Icon name="spark" size={13} />
-              Refine
-            </button>
+            {refineButton("context", "these instructions")}
           </div>
           <textarea
             aria-label="What the board is about"
@@ -163,9 +160,20 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
             placeholder="What is this board for, who is it for, what tone? Claude reads this with every commit."
             onChange={(e) => onEdit({ context: e.target.value })}
           />
-          {refining !== null && <RefineCard key={refining} board={board} agent={agent} onApply={onApply} onClose={() => setRefining(null)} />}
+          {refineCard("context")}
         </div>
         <div className="block">
+          <div className="block-head">
+            <span />
+            {refineButton("style", "the transformation style")}
+          </div>
+          <textarea
+            aria-label="Transformation style"
+            rows={2}
+            value={board.style ?? ""}
+            placeholder="How far to go: keep my sketch close, or reinterpret it freely? Polish only, or redesign?"
+            onChange={(e) => onEdit({ style: e.target.value })}
+          />
           <div className="block-head chips" role="group" aria-label="Suggested transformation styles">
             {STYLE_SUGGESTIONS.map((s) => (
               <button
@@ -179,13 +187,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
               </button>
             ))}
           </div>
-          <textarea
-            aria-label="Transformation style"
-            rows={2}
-            value={board.style ?? ""}
-            placeholder="How far to go: keep my sketch close, or reinterpret it freely? Polish only, or redesign?"
-            onChange={(e) => onEdit({ style: e.target.value })}
-          />
+          {refineCard("style")}
         </div>
         {(note || saved) && <p className="muted">{note || `Last saved ${when(saved!.savedAt)}`}</p>}
       </section>

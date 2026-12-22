@@ -125,6 +125,7 @@ export const NAMING_FORMAT = `Reply with only one JSON object, no other text: {"
 export function describeForNaming(board: {
   name?: string;
   context: string;
+  style?: string;
   notes: { text: string; intent: string }[];
   design: { summary: string; svg: string } | null;
   history?: { summary: string }[];
@@ -134,6 +135,7 @@ export function describeForNaming(board: {
   return [
     `Current name: ${board.name?.trim() || "(none)"}`,
     `Current brief: ${board.context.trim() || "(none)"}`,
+    `Current transformation style: ${board.style?.trim() || "(none)"}`,
     texts.length ? `Text and hints on the board:\n${texts.map((n) => `- [${n.intent}] ${n.text.trim()}`).join("\n")}` : "",
     commits.length ? `What the commits did, oldest first:\n${commits.map((c) => `- ${c}`).join("\n")}` : "",
     board.design ? `Latest design summary: ${board.design.summary || "(none)"}\nDesign SVG (may be cut):\n${board.design.svg.slice(0, 6000)}` : "The board has no design yet.",
