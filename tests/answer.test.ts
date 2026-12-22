@@ -87,6 +87,6 @@ describe("toDesign", () => {
 
 describe("toNaming", () => {
   it("trims and defaults", () => {
-    expect(toNaming('{"name":"  Shop  "}')).toEqual({ name: "Shop", brief: "" });
+    expect(toNaming('{"name":"  Shop  "}')).toEqual({ name: "Shop", brief: "", style: "" });
   });
 });

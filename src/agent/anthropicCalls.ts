@@ -44,7 +44,7 @@ async function designOnce(client: Anthropic, model: string, messages: Anthropic.
 }
 
 /** A suggested name and brief; `image` is the board as base64 PNG, when there is one. */
-export async function askNaming(client: Anthropic, model: string, text: string, image: string | null): Promise<{ name: string; brief: string }> {
+export async function askNaming(client: Anthropic, model: string, text: string, image: string | null): Promise<{ name: string; brief: string; style: string }> {
   const first = { role: "user" as const, content: image ? [imageBlock(image), { type: "text" as const, text }] : text };
   return askUntilValid((fb) => namingOnce(client, model, [first, ...followUp(fb)]), toNaming);
 }

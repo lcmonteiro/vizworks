@@ -20,7 +20,7 @@ describe("Anthropic cut-off replies", () => {
   });
   it("reads a complete reply", async () => {
     const client = { messages: { create: async () => message("end_turn", '{"name":"A","brief":"B"}') } } as unknown as Anthropic;
-    expect(await askNaming(client, "m", "t", null)).toEqual({ name: "A", brief: "B" });
+    expect(await askNaming(client, "m", "t", null)).toEqual({ name: "A", brief: "B", style: "" });
   });
 });
 
@@ -29,7 +29,7 @@ describe("Anthropic asks again on an unreadable reply", () => {
     const replies = [message("end_turn", "not json"), message("end_turn", '{"name":"A","brief":"B"}')];
     const create = vi.fn(async () => replies.shift());
     const client = { messages: { create } } as unknown as Anthropic;
-    expect(await askNaming(client, "m", "t", null)).toEqual({ name: "A", brief: "B" });
+    expect(await askNaming(client, "m", "t", null)).toEqual({ name: "A", brief: "B", style: "" });
     expect(create).toHaveBeenCalledTimes(2);
     const sent = (create.mock.calls[1] as unknown as [{ messages: { role: string; content: string }[] }])[0].messages;
     expect(sent.map((m) => m.role)).toEqual(["user", "assistant", "user"]);

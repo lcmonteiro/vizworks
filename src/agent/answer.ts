@@ -95,9 +95,9 @@ export function toDesign(text: string, strict = false): DesignResponse {
   return { svg: out.svg ?? "", patch: Array.isArray(out.patch) ? out.patch : [], summary: String(out.summary ?? ""), answers: Array.isArray(out.answers) ? out.answers : [] };
 }
 
-export function toNaming(text: string, strict = false): { name: string; brief: string } {
-  const out = readJson<{ name?: string; brief?: string }>(text, strict);
-  return { name: String(out.name ?? "").trim(), brief: String(out.brief ?? "").trim() };
+export function toNaming(text: string, strict = false): { name: string; brief: string; style: string } {
+  const out = readJson<{ name?: string; brief?: string; style?: string }>(text, strict);
+  return { name: String(out.name ?? "").trim(), brief: String(out.brief ?? "").trim(), style: String(out.style ?? "").trim() };
 }
 
 /** What a retry sends back: the model's unreadable reply and why it could not be read. */

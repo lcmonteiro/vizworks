@@ -65,7 +65,7 @@ describe("OpenAI-compatible provider", () => {
   });
   it("falls back to legacy choices[].text", async () => {
     vi.stubGlobal("fetch", reply({ choices: [{ text: '{"name":"A","brief":"B"}' }] }));
-    expect(await askNamingOpenAi(cfg, "board", null)).toEqual({ name: "A", brief: "B" });
+    expect(await askNamingOpenAi(cfg, "board", null)).toEqual({ name: "A", brief: "B", style: "" });
   });
   it("reports a refusal", async () => {
     vi.stubGlobal("fetch", reply(msg({ content: "", refusal: "not allowed" })));
@@ -154,6 +154,6 @@ describe("asking again when the reply is unreadable", () => {
   it("retries naming too", async () => {
     const f = seq("hmm", '{"name":"A","brief":"B"}');
     vi.stubGlobal("fetch", f);
-    expect(await askNamingOpenAi(cfg, "t", null)).toEqual({ name: "A", brief: "B" });
+    expect(await askNamingOpenAi(cfg, "t", null)).toEqual({ name: "A", brief: "B", style: "" });
   });
 });

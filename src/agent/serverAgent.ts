@@ -25,8 +25,8 @@ export const serverAgent: DesignAgent = {
     } catch {
       throw new Error("Can't reach the agent server. Is `npm run dev` running?");
     }
-    const data = (await res.json().catch(() => ({}))) as { name?: string; brief?: string; error?: string };
+    const data = (await res.json().catch(() => ({}))) as { name?: string; brief?: string; style?: string; error?: string };
     if (!res.ok) throw new Error(data.error ?? `Server returned ${res.status}.`);
-    return { name: data.name ?? "", brief: data.brief ?? "" };
+    return { name: data.name ?? "", brief: data.brief ?? "", style: data.style ?? "" };
   },
 };

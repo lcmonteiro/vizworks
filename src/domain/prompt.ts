@@ -117,13 +117,15 @@ export const JSON_FORMAT = `Reply with only one JSON object, no other text. Insi
 export const NAMING_INSTRUCTIONS = `You name and describe whiteboard projects. Given a picture of a board and what is on it (its text, hints, the design's own summary and the log of commits), suggest:
 - "name": a short name, 2 to 5 words, plain, no quotes, no trailing period.
 - "brief": the standing brief for the board. It is read by the designing agent on every commit, like a system prompt, so write it as a high-level description plus expectations: what the board is for and who it is for, the tone and style to keep, and what a good result must do or avoid. Two to five sentences. Do not list shapes or describe the current drawing element by element, and do not mention commits; say what should stay true as the design evolves.
+- "style": the transformation style, how far the designing agent may go from the sketch on each commit (keep it close and only clean up, polish the layout, or reinterpret freely) and what that means for this board. One or two sentences.
 Use the same language as the board's own text. Keep what the person already wrote when it still fits; improve it rather than replacing it for no reason.`;
 
-export const NAMING_FORMAT = `Reply with only one JSON object, no other text: {"name": string, "brief": string}`;
+export const NAMING_FORMAT = `Reply with only one JSON object, no other text: {"name": string, "brief": string, "style": string}`;
 
 export function describeForNaming(board: {
   name?: string;
   context: string;
+  style?: string;
   notes: { text: string; intent: string }[];
   design: { summary: string; svg: string } | null;
   history?: { summary: string }[];
@@ -133,6 +135,7 @@ export function describeForNaming(board: {
   return [
     `Current name: ${board.name?.trim() || "(none)"}`,
     `Current brief: ${board.context.trim() || "(none)"}`,
+    `Current transformation style: ${board.style?.trim() || "(none)"}`,
     texts.length ? `Text and hints on the board:\n${texts.map((n) => `- [${n.intent}] ${n.text.trim()}`).join("\n")}` : "",
     commits.length ? `What the commits did, oldest first:\n${commits.map((c) => `- ${c}`).join("\n")}` : "",
     board.design ? `Latest design summary: ${board.design.summary || "(none)"}\nDesign SVG (may be cut):\n${board.design.svg.slice(0, 6000)}` : "The board has no design yet.",
