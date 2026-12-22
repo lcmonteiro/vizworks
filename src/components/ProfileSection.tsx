@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import type { Profile } from "../domain/profile";
 import { vault } from "../state/vault";
 
-const FIELDS: { key: keyof Profile; label: string; placeholder: string }[] = [
+const FIELDS: { key: "preferences" | "instructions"; label: string; placeholder: string }[] = [
   { key: "preferences", label: "My preferences", placeholder: "Colors, fonts, tone, layout you like. Used on every board." },
   { key: "instructions", label: "My instructions", placeholder: "What Claude should always do or avoid." },
 ];
 
-/** The person's profile file in the vault, edited in place. */
-export function ProfileSection() {
+/** The person's profile file in the vault. One copy of it, so its editors don't overwrite each other. */
+export function useProfile() {
   // null until read: nothing is typed over a file that was not loaded.
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState("");
@@ -26,6 +26,11 @@ export function ProfileSection() {
     );
   };
 
+  return { profile, error, edit };
+}
+
+/** The profile's text boxes, edited in place. */
+export function ProfileSection({ profile, error, edit }: ReturnType<typeof useProfile>) {
   return (
     <section>
       <h3>Profile</h3>

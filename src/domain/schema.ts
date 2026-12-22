@@ -34,8 +34,8 @@ export const DESIGN_SCHEMA = {
 /** The JSON shape of one step of refining a text of the board. */
 export const REFINE_SCHEMA = {
   type: "object",
-  properties: { text: { type: "string" }, question: { type: "string" }, options: { type: "array", items: { type: "string" } } },
-  required: ["text", "question", "options"],
+  properties: { text: { type: "string" }, question: { type: "string" }, options: { type: "array", items: { type: "string" } }, label: { type: "string" } },
+  required: ["text", "question", "options", "label"],
   additionalProperties: false,
 } as const;
 

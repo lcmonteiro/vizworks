@@ -7,7 +7,7 @@ import type { Board } from "../domain/types";
 import { Icon } from "./icons";
 import type { ThemeName } from "../theme/themes";
 import { vault, type VaultEntry } from "../state/vault";
-import { ProfileSection } from "./ProfileSection";
+import { ProfileSection, useProfile } from "./ProfileSection";
 import { RefineCard } from "./RefineCard";
 
 interface Props {
@@ -52,6 +52,18 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
   // The open refining conversation: a new number each time, so one never carries over to another board.
   const [refining, setRefining] = useState<{ field: RefineField; n: number } | null>(null);
   const refineCount = useRef(0);
+  const profile = useProfile();
+  const styles = profile.profile?.styles ?? [];
+  const [confirmStyle, setConfirmStyle] = useState<string | null>(null);
+
+  /** Keeps a transformation style in the profile; a saved one of the same name is replaced. */
+  const saveStyle = (label: string, text: string) => {
+    const same = (l: string) => l.toLowerCase() === label.toLowerCase();
+    if (!profile.profile) return "Your profile isn't loaded, so it can't be saved.";
+    if (!text) return "The box is empty.";
+    if (STYLE_SUGGESTIONS.some((s) => same(s.label))) return `${label} is a ready-made style. Pick another name.`;
+    profile.edit({ styles: [...styles.filter((s) => !same(s.label)), { label, text }] });
+  };
 
   /** Asks Claude for a name from what is on the board. */
   const generateName = async () => {
@@ -86,7 +98,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
   );
 
   const refineCard = (field: RefineField) =>
-    refining?.field === field && <RefineCard key={refining.n} field={field} board={board} agent={agent} onApply={onApply} onClose={() => setRefining(null)} />;
+    refining?.field === field && <RefineCard key={refining.n} field={field} onSave={field === "style" ? saveStyle : undefined} board={board} agent={agent} onApply={onApply} onClose={() => setRefining(null)} />;
 
   const refresh = () => void vault.list().then(setEntries);
   useEffect(refresh, []);
@@ -186,6 +198,32 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
                 {s.label}
               </button>
             ))}
+            {styles.map((s) => (
+              <span className="saved-style" key={s.label}>
+                <button
+                  type="button"
+                  className={`pill${(board.style ?? "").trim() === s.text ? " on" : ""}`}
+                  title={`${s.label}: ${s.text}`}
+                  onClick={() => onEdit({ style: s.text })}
+                >
+                  <span>{s.label}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`forget${confirmStyle === s.label ? " sure" : ""}`}
+                  aria-label={`Delete style ${s.label}`}
+                  title={confirmStyle === s.label ? "Click again to delete it" : "Delete this saved style"}
+                  onBlur={() => setConfirmStyle(null)}
+                  onClick={() => {
+                    if (confirmStyle !== s.label) return setConfirmStyle(s.label);
+                    profile.edit({ styles: styles.filter((x) => x.label !== s.label) });
+                    setConfirmStyle(null);
+                  }}
+                >
+                  {confirmStyle === s.label ? "Delete?" : "×"}
+                </button>
+              </span>
+            ))}
           </div>
           {refineCard("style")}
         </div>
@@ -239,7 +277,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
           </div>
       </section>
 
-      <ProfileSection />
+      <ProfileSection {...profile} />
 
       <section className="modes">
         <h3>Modes</h3>

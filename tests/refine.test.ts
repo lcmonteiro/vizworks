@@ -24,10 +24,10 @@ describe("describeForRefine", () => {
 
 describe("toRefinement", () => {
   it("trims and drops empty options", () => {
-    expect(toRefinement('{"text":" x ","question":" Tone? ","options":["Warm",""]}')).toEqual({ text: "x", question: "Tone?", options: ["Warm"] });
+    expect(toRefinement('{"text":" x ","question":" Tone? ","options":["Warm",""]}')).toEqual({ text: "x", question: "Tone?", options: ["Warm"], label: "" });
   });
   it("has no options without a question", () => {
-    expect(toRefinement('{"text":"x","options":["a"]}')).toEqual({ text: "x", question: "", options: [] });
+    expect(toRefinement('{"text":"x","options":["a"]}')).toEqual({ text: "x", question: "", options: [], label: "" });
   });
   it("rejects a reply with neither text nor question", () => {
     expect(() => toRefinement("{}")).toThrow();

@@ -17,6 +17,8 @@ export interface Refinement {
   text: string;
   question: string;
   options: string[];
+  /** A short name to save a transformation style under; empty for the instructions. */
+  label: string;
 }
 
 export const SKIPPED = "(skipped: leave this open and ask about something else)";
@@ -29,10 +31,11 @@ Reply with:
 - "text": that text rewritten with everything the person has answered so far worked in. Keep their intent, wording and language; add only what they wrote or chose, and never invent requirements. Plain text, one to five sentences. Before any answer, return their current text unchanged.
 - "question": the single question about that text whose answer would most change the design. Short, concrete, about this board, and not already answered by the texts or an earlier answer. Use "" when the text is good enough to design from, or when no questions are left.
 - "options": 3 short suggested answers to that question, clearly different from each other, a few words each, fitting this board. Empty when "question" is "".
+- "label": for the transformation style, a name for it as it now stands, one or two words and at most 12 characters, to put on a button. "" for the instructions.
 
-Write "text", "question" and "options" in the language of the person's text, or of the board's own text when there is none.`;
+Write "text", "question", "options" and "label" in the language of the person's text, or of the board's own text when there is none.`;
 
-export const REFINE_FORMAT = `Reply with only one JSON object, no other text: {"text": string, "question": string, "options": [string]}`;
+export const REFINE_FORMAT = `Reply with only one JSON object, no other text: {"text": string, "question": string, "options": [string], "label": string}`;
 
 const TARGETS: Record<RefineField, string> = {
   context: 'The text to refine is the instructions: the "Current brief" above.',

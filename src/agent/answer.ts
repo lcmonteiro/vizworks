@@ -108,7 +108,7 @@ export function toRefinement(text: string, strict = false): Refinement {
   const question = String(out.question ?? "").trim();
   if (!refined && !question) throw new AgentError("Claude's answer couldn't be read (it held no question). Try again.");
   const options = Array.isArray(out.options) ? out.options.map((o) => String(o).trim()).filter(Boolean).slice(0, 4) : [];
-  return { text: refined, question, options: question ? options : [] };
+  return { text: refined, question, options: question ? options : [], label: String(out.label ?? "").trim() };
 }
 
 /** What a retry sends back: the model's unreadable reply and why it could not be read. */

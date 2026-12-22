@@ -12,15 +12,21 @@ interface Props {
   /** Puts the improved text in the box: one undo step each time. */
   onApply: (patch: Partial<Board>) => void;
   onClose: () => void;
+  /** Keeps the finished text under a name; returns why it couldn't. Without it, nothing is offered. */
+  onSave?: (label: string, text: string) => string | void;
 }
 
 /** A short conversation under a box of the board panel: one question at a time, with suggested answers. Each answer is worked into the text. */
-export function RefineCard({ board, field, agent, onApply, onClose }: Props) {
+export function RefineCard({ board, field, agent, onApply, onClose, onSave }: Props) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [step, setStep] = useState<Refinement | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [own, setOwn] = useState("");
+  // The name to save under (Claude's suggestion, editable), and how saving went.
+  const [label, setLabel] = useState("");
+  const [saved, setSaved] = useState("");
+  const [saveError, setSaveError] = useState("");
   // The board as it is now, for replies that arrive after it changed.
   const latest = useRef(board);
   latest.current = board;
@@ -43,6 +49,7 @@ export function RefineCard({ board, field, agent, onApply, onClose }: Props) {
       if (answered && out.text && (latest.current[field] ?? "") === sent && out.text !== sent) onApply({ [field]: out.text });
       setStep(asked.length >= MAX_QUESTIONS ? { ...out, question: "", options: [] } : out);
       setOwn("");
+      if (out.label) setLabel(out.label);
     } catch (e) {
       if (id === request.current) setError((e as Error).message);
     } finally {
@@ -60,6 +67,8 @@ export function RefineCard({ board, field, agent, onApply, onClose }: Props) {
   }, []);
 
   const answer = (text: string) => void ask([...turns, { question: step!.question, answer: text }]);
+
+  const finished = !busy && !error && !!step && !step.question;
 
   return (
     <div className="refine" aria-live="polite">
@@ -88,10 +97,32 @@ export function RefineCard({ board, field, agent, onApply, onClose }: Props) {
       ) : (
         <p className="refine-question">{turns.length ? "Your text is ready. Ctrl+Z steps back." : "Your text already looks clear."}</p>
       )}
+      {finished && onSave && (saved ? (
+        <p className="refine-question muted">Saved as “{saved}” in your profile.</p>
+      ) : (
+        <form
+          className="refine-save"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const name = label.trim();
+            if (!name) return setSaveError("Give it a name first.");
+            const why = onSave(name, (board[field] ?? "").trim());
+            if (why) return setSaveError(why);
+            setSaved(name);
+          }}
+        >
+          <input aria-label="Name for this style" value={label} maxLength={24} placeholder="Name this style" onChange={(e) => { setLabel(e.target.value); setSaveError(""); }} />
+          <button type="submit" className="refine-option">Save as button</button>
+          {saveError && <p className="muted">{saveError}</p>}
+        </form>
+      ))}
       <div className="refine-foot">
         <span>{!busy && !error && step?.question ? `Question ${turns.length + 1} of up to ${MAX_QUESTIONS}` : ""}</span>
         {!busy && !error && step?.question && <button type="button" onClick={() => answer(SKIPPED)}>Skip</button>}
-        <button type="button" onClick={onClose}>{busy ? "Cancel" : "Done"}</button>
+        {/* Stopping early still ends at the save offer. */}
+        <button type="button" onClick={() => (onSave && turns.length && !busy && !error && step?.question ? setStep({ ...step, question: "", options: [] }) : onClose())}>
+          {busy ? "Cancel" : finished ? "Close" : "Done"}
+        </button>
       </div>
     </div>
   );
