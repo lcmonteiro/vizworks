@@ -45,10 +45,10 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
   const [note, setNote] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
-  const [writing, setWriting] = useState<"name" | "brief" | null>(null);
+  const [writing, setWriting] = useState<"name" | "brief" | "style" | null>(null);
 
-  /** Asks Claude for a name or brief from what is on the board, and fills just that field. */
-  const generate = async (field: "name" | "brief") => {
+  /** Asks Claude for a name, brief or style from what is on the board, and fills just that field. */
+  const generate = async (field: "name" | "brief" | "style") => {
     const has = board.name?.trim() || board.context.trim() || board.design || board.notes.some((n) => n.text.trim()) || board.strokes.length > 0;
     if (!has) return setNote("Draw or write something first, so there is something to go on.");
     setWriting(field);
@@ -57,9 +57,9 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
       // What it goes on: the board as it stands (the design with the sketch over it), plus its text.
       const snap = await snapshot(board);
       const out = await agent.describe(describeForNaming(board), snap?.canvas ?? null);
-      const value = field === "name" ? out.name : out.brief;
+      const value = out[field];
       if (!value) throw new Error("Claude had no suggestion. Try again.");
-      onApply(field === "name" ? { name: value } : { context: value });
+      onApply(field === "brief" ? { context: value } : { [field]: value });
     } catch (e) {
       setNote((e as Error).message);
     } finally {
@@ -67,12 +67,12 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
     }
   };
 
-  const genButton = (field: "name" | "brief") => (
+  const genButton = (field: "name" | "brief" | "style") => (
     <button
       type="button"
       className="pill"
       disabled={writing !== null}
-      title={`Let Claude suggest the ${field === "name" ? "name" : "brief"} from the board as it is now (Ctrl+Z undoes)`}
+      title={`Let Claude suggest the ${field} from the board as it is now (Ctrl+Z undoes)`}
       onClick={() => generate(field)}
     >
       <Icon name="spark" size={13} />
@@ -150,6 +150,17 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
           />
         </div>
         <div className="block">
+          <div className="block-head" title="Sent to Claude with every commit">
+            <span>Style</span>
+            {genButton("style")}
+          </div>
+          <textarea
+            aria-label="Transformation style"
+            rows={2}
+            value={board.style ?? ""}
+            placeholder="How far to go: keep my sketch close, or reinterpret it freely? Polish only, or redesign?"
+            onChange={(e) => onEdit({ style: e.target.value })}
+          />
           <div className="block-head chips" role="group" aria-label="Suggested transformation styles">
             {STYLE_SUGGESTIONS.map((s) => (
               <button
@@ -163,13 +174,6 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
               </button>
             ))}
           </div>
-          <textarea
-            aria-label="Transformation style"
-            rows={2}
-            value={board.style ?? ""}
-            placeholder="How far to go: keep my sketch close, or reinterpret it freely? Polish only, or redesign?"
-            onChange={(e) => onEdit({ style: e.target.value })}
-          />
         </div>
         {(note || saved) && <p className="muted">{note || `Last saved ${when(saved!.savedAt)}`}</p>}
       </section>

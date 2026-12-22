@@ -1,3 +1,4 @@
+import type { Naming } from "./DesignAgent";
 import type Anthropic from "@anthropic-ai/sdk";
 import { DESIGN_SCHEMA, NAMING_SCHEMA } from "../domain/schema";
 import { describeBoard, DESIGN_INSTRUCTIONS, NAMING_INSTRUCTIONS } from "../domain/prompt";
@@ -44,7 +45,7 @@ async function designOnce(client: Anthropic, model: string, messages: Anthropic.
 }
 
 /** A suggested name and brief; `image` is the board as base64 PNG, when there is one. */
-export async function askNaming(client: Anthropic, model: string, text: string, image: string | null): Promise<{ name: string; brief: string }> {
+export async function askNaming(client: Anthropic, model: string, text: string, image: string | null): Promise<Naming> {
   const first = { role: "user" as const, content: image ? [imageBlock(image), { type: "text" as const, text }] : text };
   return askUntilValid((fb) => namingOnce(client, model, [first, ...followUp(fb)]), toNaming);
 }

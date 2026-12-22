@@ -405,7 +405,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .board-panel section { gap: 14px; }
 .board-panel .block { display: flex; flex-direction: column; gap: 6px; }
 .board-panel .block-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 16px; font-size: 12px; font-weight: 500; letter-spacing: 0.01em; color: var(--muted-2); }
-.board-panel .block-head.chips { justify-content: flex-end; flex-wrap: nowrap; overflow-x: auto; }
+.board-panel .block-head.chips { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; }
 .board-panel .block textarea, .board-panel .block input { font-size: 14px; }
 .board-panel .block input.name-input { font-size: 14px; font-weight: 600; }
 .board-panel textarea.one-line { field-sizing: content; min-height: 0; max-height: 40vh; }

@@ -1,3 +1,4 @@
+import type { Naming } from "./DesignAgent";
 import { describeBoard, DESIGN_INSTRUCTIONS, JSON_FORMAT, NAMING_FORMAT, NAMING_INSTRUCTIONS } from "../domain/prompt";
 import type { DesignRequest, DesignResponse } from "../domain/types";
 import { clip, log, logError } from "./log";
@@ -81,7 +82,7 @@ export async function askDesignOpenAi(cfg: OpenAiConfig, req: DesignRequest): Pr
   return askUntilValid((fb) => chat(cfg, DESIGN_INSTRUCTIONS, parts, 16000, fb), toDesign);
 }
 
-export async function askNamingOpenAi(cfg: OpenAiConfig, text: string, img: string | null): Promise<{ name: string; brief: string }> {
+export async function askNamingOpenAi(cfg: OpenAiConfig, text: string, img: string | null): Promise<Naming> {
   const parts: Part[] = [...(img ? [image(img)] : []), { type: "text", text: `${text}\n\n${NAMING_FORMAT}` }];
   return askUntilValid((fb) => chat(cfg, NAMING_INSTRUCTIONS, parts, 1000, fb), toNaming);
 }

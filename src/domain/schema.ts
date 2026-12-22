@@ -31,10 +31,10 @@ export const DESIGN_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-/** The JSON shape of a suggested name and brief. */
+/** The JSON shape of a suggested name, brief and transformation style. */
 export const NAMING_SCHEMA = {
   type: "object",
-  properties: { name: { type: "string" }, brief: { type: "string" } },
-  required: ["name", "brief"],
+  properties: { name: { type: "string" }, brief: { type: "string" }, style: { type: "string" } },
+  required: ["name", "brief", "style"],
   additionalProperties: false,
 } as const;

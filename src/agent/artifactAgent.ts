@@ -42,9 +42,9 @@ export const artifactAgent: DesignAgent = {
     const sample = await window.claude!.use("sample");
     if (!sample) throw new Error("Claude isn't available in this view.");
     try {
-      const out = await sample.json<{ name?: string; brief?: string }>(`${NAMING_INSTRUCTIONS}\n\n${png ? "The attached image is the board as it stands now (the drawing, with the current design under it).\n\n" : ""}${text}\n\n${NAMING_FORMAT}`, { ...(png ? { images: [png] } : {}), cache: false });
-      if (!out || (typeof out.name !== "string" && typeof out.brief !== "string")) throw { code: "invalid_json" };
-      return { name: String(out.name ?? "").trim(), brief: String(out.brief ?? "").trim() };
+      const out = await sample.json<{ name?: string; brief?: string; style?: string }>(`${NAMING_INSTRUCTIONS}\n\n${png ? "The attached image is the board as it stands now (the drawing, with the current design under it).\n\n" : ""}${text}\n\n${NAMING_FORMAT}`, { ...(png ? { images: [png] } : {}), cache: false });
+      if (!out || (typeof out.name !== "string" && typeof out.brief !== "string" && typeof out.style !== "string")) throw { code: "invalid_json" };
+      return { name: String(out.name ?? "").trim(), brief: String(out.brief ?? "").trim(), style: String(out.style ?? "").trim() };
     } catch (e) {
       const code = (e as { code?: string }).code ?? "";
       logError("artifact sample failed", { code, error: e });
