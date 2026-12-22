@@ -87,7 +87,7 @@ export async function askNamingOpenAi(cfg: OpenAiConfig, text: string, img: stri
   return askUntilValid((fb) => chat(cfg, NAMING_INSTRUCTIONS, parts, 1000, fb), toNaming);
 }
 
-export async function askRefineOpenAi(cfg: OpenAiConfig, text: string, img: string | null): Promise<Refinement> {
-  const parts: Part[] = [...(img ? [image(img)] : []), { type: "text", text: `${text}\n\n${REFINE_FORMAT}` }];
+export async function askRefineOpenAi(cfg: OpenAiConfig, text: string): Promise<Refinement> {
+  const parts: Part[] = [{ type: "text", text: `${text}\n\n${REFINE_FORMAT}` }];
   return askUntilValid((fb) => chat(cfg, REFINE_INSTRUCTIONS, parts, 4000, fb), toRefinement);
 }

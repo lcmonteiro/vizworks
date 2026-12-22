@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { DesignAgent } from "../agent";
 import { describeForRefine, MAX_QUESTIONS, SKIPPED, type RefineField, type Refinement, type Turn } from "../domain/refine";
-import { snapshot } from "../domain/snapshot";
 import type { Board } from "../domain/types";
 
 interface Props {
@@ -40,12 +39,11 @@ export function RefineCard({ board, field, agent, onApply, onClose, onSave }: Pr
     setError("");
     try {
       const now = latest.current;
-      const snap = await snapshot(now);
-      const out = await agent.refine(describeForRefine(now, asked, field), snap?.canvas ?? null);
+      const sent = now[field] ?? "";
+      const out = await agent.refine(describeForRefine(field, sent, asked));
       if (id !== request.current) return;
       const answered = asked.length > 0 && asked[asked.length - 1].answer !== SKIPPED;
       // Text typed while Claude was thinking is the person's: it stays, and goes along with the next answer.
-      const sent = now[field] ?? "";
       if (answered && out.text && (latest.current[field] ?? "") === sent && out.text !== sent) onApply({ [field]: out.text });
       setStep(asked.length >= MAX_QUESTIONS ? { ...out, question: "", options: [] } : out);
       setOwn("");
@@ -73,7 +71,7 @@ export function RefineCard({ board, field, agent, onApply, onClose, onSave }: Pr
   return (
     <div className="refine" aria-live="polite">
       {busy ? (
-        <p className="refine-question muted">{turns.length ? "Updating your text…" : "Reading your board…"}</p>
+        <p className="refine-question muted">{turns.length ? "Updating your text…" : "Reading your text…"}</p>
       ) : error ? (
         <>
           <p className="refine-question">{error}</p>

@@ -2,23 +2,20 @@ import { describe, expect, it } from "vitest";
 import { toRefinement } from "../src/agent/answer";
 import { describeForRefine, MAX_QUESTIONS } from "../src/domain/refine";
 
-const board = { context: "A menu for a cafe", notes: [], design: null };
-
 describe("describeForRefine", () => {
-  it("sends the text to refine and the answers so far", () => {
-    const text = describeForRefine(board, [{ question: "Who reads it?", answer: "Walk-ins" }], "context");
-    expect(text).toContain("Current brief: A menu for a cafe");
-    expect(text).toContain("1. Who reads it?\n   Answer: Walk-ins");
-    expect(text).toContain(`Questions left: ${MAX_QUESTIONS - 1}.`);
+  it("sends the box's text and the answers so far, nothing from the board", () => {
+    expect(describeForRefine("context", "A menu for a cafe", [{ question: "Who reads it?", answer: "Walk-ins" }])).toBe(
+      `The text to refine is the instructions.\n\nCurrent text: A menu for a cafe\n\nQuestions asked so far and the answers:\n1. Who reads it?\n   Answer: Walk-ins\n\nQuestions left: ${MAX_QUESTIONS - 1}.`,
+    );
   });
-  it("says when the style is the text to refine", () => {
-    const text = describeForRefine({ ...board, style: "Stay close" }, [], "style");
-    expect(text).toContain("Current transformation style: Stay close");
-    expect(text).toContain("The text to refine is the transformation style");
+  it("says when the style is the text to refine, and when its box is empty", () => {
+    const text = describeForRefine("style", " ", []);
+    expect(text).toContain("The text to refine is the transformation style.");
+    expect(text).toContain("Current text: (empty)");
   });
   it("asks for the final text after the last question", () => {
     const turns = Array.from({ length: MAX_QUESTIONS }, () => ({ question: "q", answer: "a" }));
-    expect(describeForRefine(board, turns, "context")).toContain("No questions left");
+    expect(describeForRefine("context", "x", turns)).toContain("No questions left");
   });
 });
 

@@ -67,8 +67,8 @@ async function namingOnce(client: Anthropic, model: string, messages: Anthropic.
 }
 
 /** The next question (and the text so far) while refining; `text` is built by `describeForRefine`. */
-export async function askRefine(client: Anthropic, model: string, text: string, image: string | null): Promise<Refinement> {
-  const first = { role: "user" as const, content: image ? [imageBlock(image), { type: "text" as const, text }] : text };
+export async function askRefine(client: Anthropic, model: string, text: string): Promise<Refinement> {
+  const first = { role: "user" as const, content: text };
   return askUntilValid((fb) => refineOnce(client, model, [first, ...followUp(fb)]), toRefinement);
 }
 

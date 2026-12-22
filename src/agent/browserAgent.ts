@@ -45,10 +45,9 @@ export const browserAgent: DesignAgent = {
       throw explain(e);
     }
   },
-  async refine(text, sketch) {
+  async refine(text) {
     try {
-      const img = sketch ? b64(sketch) : null;
-      return getProvider() === "anthropic" ? await askRefine(anthropic(), DEFAULT_MODEL, text, img) : await askRefineOpenAi(openAi(), text, img);
+      return getProvider() === "anthropic" ? await askRefine(anthropic(), DEFAULT_MODEL, text) : await askRefineOpenAi(openAi(), text);
     } catch (e) {
       throw explain(e);
     }

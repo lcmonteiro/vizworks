@@ -30,10 +30,10 @@ export const serverAgent: DesignAgent = {
     if (!res.ok) throw new Error(data.error ?? `Server returned ${res.status}.`);
     return { name: data.name ?? "", brief: data.brief ?? "" };
   },
-  async refine(text, sketch) {
+  async refine(text) {
     let res: Response;
     try {
-      res = await fetch("/api/refine", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, image: sketch ? sketch.toDataURL("image/png").split(",")[1] : null }) });
+      res = await fetch("/api/refine", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
     } catch {
       throw new Error("Can't reach the agent server. Is `npm run dev` running?");
     }

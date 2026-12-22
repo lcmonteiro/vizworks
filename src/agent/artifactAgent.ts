@@ -54,12 +54,11 @@ export const artifactAgent: DesignAgent = {
       throw new Error(SAMPLE_ERRORS[code] ?? "Claude couldn't write that. Try again.");
     }
   },
-  async refine(text, sketch) {
-    const png = sketch ? await toPng(sketch) : null;
+  async refine(text) {
     const sample = await window.claude!.use("sample");
     if (!sample) throw new Error("Claude isn't available in this view.");
     try {
-      const out = await sample.json(`${REFINE_INSTRUCTIONS}\n\n${png ? "The attached image is the board as it stands now.\n\n" : ""}${text}\n\n${REFINE_FORMAT}`, { ...(png ? { images: [png] } : {}), cache: false });
+      const out = await sample.json(`${REFINE_INSTRUCTIONS}\n\n${text}\n\n${REFINE_FORMAT}`, { cache: false });
       return toRefinement(JSON.stringify(out ?? {}), true);
     } catch (e) {
       const code = (e as { code?: string }).code ?? "";

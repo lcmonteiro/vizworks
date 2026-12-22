@@ -21,4 +21,4 @@ export const generateDesign = (req: DesignRequest): Promise<DesignResponse> => (
 
 export const describeBoardText = (text: string, image: string | null = null) => (openai ? askNamingOpenAi(openai, text, image) : askNaming(client!, MODEL, text, image));
 
-export const refineText = (text: string, image: string | null = null) => (openai ? askRefineOpenAi(openai, text, image) : askRefine(client!, MODEL, text, image));
+export const refineText = (text: string) => (openai ? askRefineOpenAi(openai, text) : askRefine(client!, MODEL, text));
