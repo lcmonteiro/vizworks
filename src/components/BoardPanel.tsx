@@ -36,7 +36,7 @@ const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: "medium"
 
 /** Ready-made answers for the transformation style box: how far Claude may go from the sketch. */
 const STYLE_SUGGESTIONS = [
-  { label: "As drawn", text: "Stay close to my sketch: keep the layout, shapes and wording as drawn, and only clean them up." },
+  { label: "Exact", text: "Stay close to my sketch: keep the layout, shapes and wording as drawn, and only clean them up." },
   { label: "Polished", text: "Keep my layout, but polish it: align, balance spacing, and choose good type and colors." },
 ];
 
