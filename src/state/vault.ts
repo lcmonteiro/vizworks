@@ -1,4 +1,5 @@
 import type { Board } from "../domain/types";
+import { emptyProfile, parseProfile, PROFILE_FILE, serializeProfile, type Profile } from "../domain/profile";
 
 /** A board kept in the vault. */
 export interface VaultEntry {
@@ -14,8 +15,12 @@ export interface VaultBackend {
   list(): Promise<VaultEntry[]>;
   save(board: Board): Promise<{ entry: VaultEntry } | { error: string }>;
   remove(id: string): Promise<void>;
+  /** The person's profile; empty when there is none. Throws when it is there but cannot be read. */
+  loadProfile(): Promise<Profile>;
+  saveProfile(profile: Profile): Promise<void>;
 }
 
+const PROFILE_KEY = "vizworks.profile.v1";
 const KEY = "vizworks.vault.v1";
 
 const entryFor = (board: Board): VaultEntry => {
@@ -56,6 +61,15 @@ export const browserVault: VaultBackend = {
       /* nothing to do: it stays */
     }
   },
+
+  async loadProfile() {
+    const raw = localStorage.getItem(PROFILE_KEY);
+    return raw ? parseProfile(raw) : emptyProfile;
+  },
+
+  async saveProfile(profile) {
+    localStorage.setItem(PROFILE_KEY, serializeProfile(profile));
+  },
 };
 
 const SUFFIX = ".vizworks.json";
@@ -92,6 +106,13 @@ export const folderVault = (dir: FileSystemDirectoryHandle): VaultBackend => {
     return out;
   };
 
+  const writeText = async (fileName: string, text: string) => {
+    const file = await dir.getFileHandle(fileName, { create: true });
+    const w = await (file as FileSystemFileHandle & { createWritable(): Promise<FileSystemWritableFileStream> }).createWritable();
+    await w.write(text);
+    await w.close();
+  };
+
   return {
     where: `Folder “${dir.name}” on this computer`,
 
@@ -107,10 +128,7 @@ export const folderVault = (dir: FileSystemDirectoryHandle): VaultBackend => {
         let fileName = fileNameFor(entry.name);
         const clash = existing.find((f) => f.name === fileName && f.entry.id !== entry.id);
         if (clash) fileName = `${snakeCase(entry.name)}_${entry.id.slice(0, 8)}${SUFFIX}`;
-        const file = await dir.getFileHandle(fileName, { create: true });
-        const w = await (file as FileSystemFileHandle & { createWritable(): Promise<FileSystemWritableFileStream> }).createWritable();
-        await w.write(JSON.stringify(entry, null, 2));
-        await w.close();
+        await writeText(fileName, JSON.stringify(entry, null, 2));
         // The board was renamed (or saved by an older version under its id): drop its previous file.
         for (const f of existing) {
           if (f.entry.id === entry.id && f.name !== fileName) await dir.removeEntry(f.name).catch(() => {});
@@ -128,10 +146,26 @@ export const folderVault = (dir: FileSystemDirectoryHandle): VaultBackend => {
         /* already gone */
       }
     },
+
+    async loadProfile() {
+      try {
+        const file = await (await dir.getFileHandle(PROFILE_FILE)).getFile();
+        return parseProfile(await file.text());
+      } catch (e) {
+        if ((e as Error).name !== "NotFoundError") throw new Error(`Couldn't read ${PROFILE_FILE} in the folder.`);
+        // First time: put an empty file there, so it can also be edited by hand.
+        await writeText(PROFILE_FILE, serializeProfile(emptyProfile)).catch(() => {});
+        return emptyProfile;
+      }
+    },
+
+    saveProfile: (profile) => writeText(PROFILE_FILE, serializeProfile(profile)),
   };
 };
 
 let current: VaultBackend = browserVault;
+/** Profile writes run one after another, and a read waits for them. */
+let profileWrites: Promise<void> = Promise.resolve();
 
 /** The vault the app uses: the browser's storage unless Setup chose a folder. */
 export const vault = {
@@ -144,4 +178,11 @@ export const vault = {
   list: () => current.list(),
   save: (board: Board) => current.save(board),
   remove: (id: string) => current.remove(id),
+  loadProfile: () => profileWrites.then(() => current.loadProfile()),
+  saveProfile(profile: Profile) {
+    const backend = current;
+    const write = profileWrites.then(() => backend.saveProfile(profile));
+    profileWrites = write.catch(() => {});
+    return write;
+  },
 };

@@ -6,6 +6,7 @@ import type { Board } from "../domain/types";
 import { Icon } from "./icons";
 import type { ThemeName } from "../theme/themes";
 import { vault, type VaultEntry } from "../state/vault";
+import { ProfileSection } from "./ProfileSection";
 
 interface Props {
   board: Board;
@@ -219,6 +220,8 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
             )}
           </div>
       </section>
+
+      <ProfileSection />
 
       <section className="modes">
         <h3>Modes</h3>
