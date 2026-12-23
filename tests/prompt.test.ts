@@ -36,6 +36,14 @@ describe("describeBoard", () => {
     expect(describeBoard({ ...base, previous, patchable: false } as never)).toContain("Patching is NOT allowed");
     expect(describeBoard(base)).not.toContain("Patching");
   });
+  it("asks for an earlier commit to be applied again", () => {
+    const replay = { summary: "Coloured the box", misfits: ["box is not there"], changes: [{ id: "box", parent: "", before: "<rect/>", after: "<rect fill='red'/>" }] };
+    const t = describeBoard({ ...base, image: null, previous: { svg: "<svg/>", x: 0, y: 0, w: 1, h: 1 }, patchable: true, replay } as never);
+    expect(t).toContain("APPLY AN EARLIER COMMIT AGAIN");
+    expect(t).toContain("from: <rect/>");
+    expect(t).toContain("box is not there");
+    expect(t).not.toContain("No image is attached");
+  });
   it("warns when no image is attached", () => {
     expect(describeBoard({ ...base, image: undefined } as never)).toContain("No image is attached");
   });
