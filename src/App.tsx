@@ -11,7 +11,7 @@ import { Icon } from "./components/icons";
 import { Toolbar } from "./components/Toolbar";
 import { COLORS, ERASER_SIZES, TOOLS, WIDTHS } from "./components/toolbarConfig";
 import { contentBounds, union } from "./domain/geometry";
-import { designAt, timelineAt } from "./domain/designDelta";
+import { designAt, emptyLike, timelineAt } from "./domain/designDelta";
 import { removeCommit, type ReplayProgress } from "./domain/replay";
 import { addChange, boxOnBoard, composeIntent, insertCopies, openDesign, selectionQuad } from "./domain/svgTools";
 import { centreOf, IDENTITY, mul, rotation, scaling, translation, type Mat } from "./domain/transform";
@@ -188,6 +188,9 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
   const empty = board.strokes.length === 0 && board.notes.length === 0 && !board.design;
   const hasContent = board.strokes.length > 0 || board.notes.length > 0 || board.removals.length > 0 || (board.moves?.length ?? 0) > 0 || (board.order?.length ?? 0) > 0 || (board.copies?.length ?? 0) > 0;
 
+  /** How far a removal has got, while one runs. */
+  const [replay, setReplay] = useState<ReplayProgress | null>(null);
+
   // A commit picked in the change log: the board shows its design as of then, that commit's changes
   // at full strength over everything before it, faded.
   const [viewing, setViewing] = useState<number | null>(null);
@@ -203,6 +206,19 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
   useEffect(() => {
     if (viewing !== null && viewing >= history.length) setViewing(null);
   }, [viewing, history.length]);
+
+  // While a commit is removed, the board follows the log: the design as far as it has come back.
+  const replayView = useMemo(() => {
+    if (!replay) return null;
+    const { done } = replay;
+    try {
+      // Nothing back yet (the first commit is the one going): an empty design.
+      const svg = done.length > 0 ? designAt(done, done.length - 1) : emptyLike(designAt(board.history ?? [], 0));
+      return { svg, rect: (done[done.length - 1] ?? board.history?.[0])?.rect ?? board.design?.rect ?? null };
+    } catch {
+      return null;
+    }
+  }, [replay, board.history, board.design?.rect]);
 
   // What Copy SVG gives: the design as of the chosen commit, else the latest one.
   const copySvg = useMemo(() => {
@@ -236,8 +252,6 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
     setViewing(null);
   };
 
-  /** How far a removal has got, while one runs. */
-  const [replay, setReplay] = useState<ReplayProgress | null>(null);
   const boardNow = useRef(board);
   boardNow.current = board;
 
@@ -323,7 +337,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           setDesignSel={setDesignSel}
           showDesign
           designOpacity={1}
-          timeline={timeline}
+          timeline={replayView ?? timeline}
         />
 
         <Toolbar
