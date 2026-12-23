@@ -84,7 +84,7 @@ export function ChangeLog({ board, svg, copied, copy, onClose, viewing, onView, 
                   <img
                     className="preview"
                     alt={`Changes in commit ${k + 1}`}
-                    src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(deltaThumb(c))}`}
+                    src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(deltaThumb(history, k))}`}
                   />
                   {c.summary && <p>{c.summary}</p>}
                   <ul className="delta">
