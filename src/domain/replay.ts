@@ -147,13 +147,25 @@ export interface Misfit {
 
 export type Adapt = (misfit: Misfit) => Promise<{ svg: string; summary: string }>;
 
+/** Where a removal stands, for showing it as it happens. */
+export interface ReplayProgress {
+  /** The number (from 1) the removed commit had. */
+  removed: number;
+  /** The new log so far. */
+  done: Commit[];
+  /** The commit being applied again; absent once all are back. */
+  working?: Commit;
+  /** The working commit no longer fits and is with the agent. */
+  adapting: boolean;
+}
+
 /**
  * History without commit `k`, its later commits applied again in order. Each
  * commit is rewritten as the step between the designs that result, so the log
  * always adds up to the design on the board. `svg` is that design, null if no
  * commit is left. Throws, leaving `history` as it was, when `adapt` does.
  */
-export async function removeCommit(history: Commit[], k: number, adapt: Adapt, onStep?: (number: number) => void): Promise<{ history: Commit[]; svg: string | null }> {
+export async function removeCommit(history: Commit[], k: number, adapt: Adapt, onProgress?: (progress: ReplayProgress) => void | Promise<void>): Promise<{ history: Commit[]; svg: string | null }> {
   const out = history.slice(0, k);
   let before: string | null = null;
   for (let i = 0; i <= k; i++) before = applyDelta(before, history[i]);
@@ -163,7 +175,8 @@ export async function removeCommit(history: Commit[], k: number, adapt: Adapt, o
   for (let i = k + 1; i < history.length; i++) {
     const later = history[i];
     const after = applyDelta(before, later);
-    onStep?.(i + 1);
+    const progress = { removed: k + 1, done: [...out], working: later };
+    await onProgress?.({ ...progress, adapting: false });
     let next: Commit;
     if (later.fresh) {
       // A "new design" never built on what came before: it stays as it is.
@@ -176,6 +189,7 @@ export async function removeCommit(history: Commit[], k: number, adapt: Adapt, o
       let svg = step.svg;
       let adapted: Partial<Commit> = {};
       if (step.misfits.length > 0) {
+        await onProgress?.({ ...progress, adapting: true });
         const r = await adapt({ number: i + 1, current, replay: describeStep(later, before!, after, step.misfits) });
         svg = withRoot(r.svg, frame);
         adapted = { summary: r.summary || later.summary, adapted: true };
@@ -186,5 +200,6 @@ export async function removeCommit(history: Commit[], k: number, adapt: Adapt, o
     out.push(next);
     before = after;
   }
+  if (k + 1 < history.length) await onProgress?.({ removed: k + 1, done: [...out], adapting: false });
   return { history: out, svg: state };
 }

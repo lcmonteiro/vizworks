@@ -12,7 +12,7 @@ import { Toolbar } from "./components/Toolbar";
 import { COLORS, ERASER_SIZES, TOOLS, WIDTHS } from "./components/toolbarConfig";
 import { contentBounds, union } from "./domain/geometry";
 import { designAt, timelineAt } from "./domain/designDelta";
-import { removeCommit } from "./domain/replay";
+import { removeCommit, type ReplayProgress } from "./domain/replay";
 import { addChange, boxOnBoard, composeIntent, insertCopies, openDesign, selectionQuad } from "./domain/svgTools";
 import { centreOf, IDENTITY, mul, rotation, scaling, translation, type Mat } from "./domain/transform";
 import { DEFAULT_TEXT_STYLE } from "./domain/textStyle";
@@ -24,6 +24,10 @@ import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { EMPTY_BOARD, NO_CHANGES, NO_DESIGN_EDITS } from "./state/boardStorage";
 import { useBoard } from "./state/useBoard";
 import { useTheme } from "./theme/themes";
+
+/** How long each commit shows as being worked on, at least: one that still fits is applied at once. */
+const REPLAY_STEP_MS = 700;
+const pause = () => new Promise<void>((resolve) => setTimeout(resolve, REPLAY_STEP_MS));
 
 const toolForKey = (key: string) => TOOLS.find((t) => t.key === key)?.id;
 
@@ -232,8 +236,8 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
     setViewing(null);
   };
 
-  /** The commit being applied again, while one is removed. */
-  const [replaying, setReplaying] = useState<number | null>(null);
+  /** How far a removal has got, while one runs. */
+  const [replay, setReplay] = useState<ReplayProgress | null>(null);
   const boardNow = useRef(board);
   boardNow.current = board;
 
@@ -241,16 +245,19 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
   const removeOne = async (k: number) => {
     const start = board.history ?? [];
     setViewing(null);
-    setReplaying(k + 1);
+    setReplay({ removed: k + 1, done: start.slice(0, k), working: start[k + 1], adapting: false });
     try {
-      const r = await removeCommit(start, k, (misfit) => adaptCommit(defaultAgent, boardNow.current, misfit), setReplaying);
+      const r = await removeCommit(start, k, (misfit) => adaptCommit(defaultAgent, boardNow.current, misfit), (progress) => {
+        setReplay(progress);
+        if (!progress.adapting) return pause(); // the agent takes its own time
+      });
       // Undo, reset or another board while it ran: that log is not this one, so leave it be.
       if (boardNow.current.history !== board.history) throw new Error("The change log changed meanwhile.");
       update((b) => restore(b, r.history, r.svg));
     } catch (err) {
       setStatus({ state: "error", message: `Nothing was removed. ${(err as Error).message}` });
     } finally {
-      setReplaying(null);
+      setReplay(null);
     }
   };
 
@@ -288,7 +295,8 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           onView={setViewing}
           onResetHead={resetHead}
           onRemove={removeOne}
-          busy={replaying !== null || status.state === "busy"}
+          replay={replay}
+          busy={replay !== null || status.state === "busy"}
           empty={empty}
           onClear={() => update((b) => ({ ...b, ...NO_CHANGES, design: null, history: [] }))}
         />
@@ -353,7 +361,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           </div>
         )}
         {(status.state === "busy" || status.state === "done") && <CommitProgress done={status.state === "done"} />}
-        {replaying !== null && <div className="toast">Applying commit #{replaying} again…</div>}
+        {replay && !panelOpen && <div className="toast">Removing commit #{replay.removed}…</div>}
 
         {answersOpen && answers.length > 0 && board.design && (
           <AnswersCard design={board.design} onClose={() => setAnswersOpen(false)} />
@@ -396,7 +404,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
             className="commit"
             title="Commit: the agent turns your sketch, notes and edits into the design, and logs it"
             aria-label="Commit"
-            disabled={status.state === "busy" || replaying !== null || !hasContent}
+            disabled={status.state === "busy" || replay !== null || !hasContent}
             onClick={() => {
               setTool("pan"); // after a commit the next move is looking at the result
               generate();
