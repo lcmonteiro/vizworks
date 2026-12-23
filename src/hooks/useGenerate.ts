@@ -3,6 +3,7 @@ import { produceDesign } from "../agent/designFlow";
 import type { DesignAgent } from "../agent";
 import { commitDelta, emptyLike } from "../domain/designDelta";
 import { snapshot } from "../domain/snapshot";
+import { NO_CHANGES } from "../state/boardStorage";
 import { recordCommitTime } from "../state/commitTimes";
 import type { Board } from "../domain/types";
 
@@ -46,12 +47,7 @@ export function useGenerate(
         ],
         design: { svg, summary: data.summary ?? "", rect: snap.rect, createdAt: Date.now(), answers },
         // The changes layer has been applied to the persistent layer: start the next round clean.
-        strokes: [],
-        notes: [],
-        removals: [],
-        moves: [],
-        order: [],
-        copies: [],
+        ...NO_CHANGES,
       }));
       onDone(answers.length);
       recordCommitTime((Date.now() - t0) / 1000);

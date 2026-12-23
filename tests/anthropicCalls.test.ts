@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type Anthropic from "@anthropic-ai/sdk";
-import { askDesign, askNaming } from "../src/agent/anthropicCalls";
+import { askDesign, askNaming, askRefine } from "../src/agent/anthropicCalls";
 import type { DesignRequest } from "../src/domain/types";
 import { quiet } from "./helpers";
 
@@ -42,5 +42,17 @@ describe("Anthropic asks again on an unreadable reply", () => {
     const client = { beta: { messages: { stream } } } as unknown as Anthropic;
     expect((await askDesign(client, "m", req)).summary).toBe("ok");
     expect(stream).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Anthropic refusals and cut-off wording", () => {
+  const create = (stop: string) => ({ messages: { create: async () => message(stop, "") } }) as unknown as Anthropic;
+  const stream = (stop: string) => ({ beta: { messages: { stream: () => ({ finalMessage: async () => message(stop, "") }) } } }) as unknown as Anthropic;
+  it("keeps each call's own message", async () => {
+    await expect(askDesign(stream("refusal"), "m", req)).rejects.toThrow("Claude declined this request. Try changing the notes.");
+    await expect(askRefine(create("refusal"), "m", "t")).rejects.toThrow("Claude declined this request. Try changing the text.");
+    await expect(askDesign(stream("max_tokens"), "m", req)).rejects.toThrow("limit 64000). Try again with a smaller sketch.");
+    await expect(askNaming(create("max_tokens"), "m", "t", null)).rejects.toThrow("limit 1000). Try again.");
+    await expect(askRefine(create("max_tokens"), "m", "t")).rejects.toThrow("limit 4000). Try again.");
   });
 });

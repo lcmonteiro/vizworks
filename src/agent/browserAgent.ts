@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { pngBase64 } from "../domain/snapshot";
 import { getApiKey, getOpenAi, getProvider } from "../state/settings";
 import { askDesign, askNaming, askRefine, DEFAULT_MODEL } from "./anthropicCalls";
 import type { DesignAgent } from "./DesignAgent";
@@ -26,30 +27,21 @@ const explain = (e: unknown): Error => {
   return e instanceof Error ? e : new Error("Claude couldn't finish. Try again.");
 };
 
-const b64 = (sketch: HTMLCanvasElement) => sketch.toDataURL("image/png").split(",")[1];
+/** Runs the call with the provider chosen in Setup, and words any failure for the person. */
+async function ask<T>(claude: (client: Anthropic) => Promise<T>, other: (config: OpenAiConfig) => Promise<T>): Promise<T> {
+  try {
+    return getProvider() === "anthropic" ? await claude(anthropic()) : await other(openAi());
+  } catch (e) {
+    throw explain(e);
+  }
+}
 
 /** Asks Claude (or another model) straight from the page with the person's own key (the static site). */
 export const browserAgent: DesignAgent = {
-  async design(req) {
-    try {
-      return getProvider() === "anthropic" ? await askDesign(anthropic(), DEFAULT_MODEL, req) : await askDesignOpenAi(openAi(), req);
-    } catch (e) {
-      throw explain(e);
-    }
-  },
+  design: (req) => ask((c) => askDesign(c, DEFAULT_MODEL, req), (o) => askDesignOpenAi(o, req)),
   async describe(text, sketch) {
-    try {
-      const img = sketch ? b64(sketch) : null;
-      return getProvider() === "anthropic" ? await askNaming(anthropic(), DEFAULT_MODEL, text, img) : await askNamingOpenAi(openAi(), text, img);
-    } catch (e) {
-      throw explain(e);
-    }
+    const img = sketch ? pngBase64(sketch) : null;
+    return ask((c) => askNaming(c, DEFAULT_MODEL, text, img), (o) => askNamingOpenAi(o, text, img));
   },
-  async refine(text) {
-    try {
-      return getProvider() === "anthropic" ? await askRefine(anthropic(), DEFAULT_MODEL, text) : await askRefineOpenAi(openAi(), text);
-    } catch (e) {
-      throw explain(e);
-    }
-  },
+  refine: (text) => ask((c) => askRefine(c, DEFAULT_MODEL, text), (o) => askRefineOpenAi(o, text)),
 };
