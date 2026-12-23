@@ -153,6 +153,8 @@ export interface ReplayProgress {
   removed: number;
   /** The new log so far. */
   done: Commit[];
+  /** How many commits come after the removed one, all to be applied again. */
+  total: number;
   /** The commit being applied again; absent once all are back. */
   working?: Commit;
   /** The working commit no longer fits and is with the agent. */
@@ -175,7 +177,7 @@ export async function removeCommit(history: Commit[], k: number, adapt: Adapt, o
   for (let i = k + 1; i < history.length; i++) {
     const later = history[i];
     const after = applyDelta(before, later);
-    const progress = { removed: k + 1, done: [...out], working: later };
+    const progress = { removed: k + 1, total: history.length - k - 1, done: [...out], working: later };
     await onProgress?.({ ...progress, adapting: false });
     let next: Commit;
     if (later.fresh) {
@@ -200,6 +202,6 @@ export async function removeCommit(history: Commit[], k: number, adapt: Adapt, o
     out.push(next);
     before = after;
   }
-  if (k + 1 < history.length) await onProgress?.({ removed: k + 1, done: [...out], adapting: false });
+  if (k + 1 < history.length) await onProgress?.({ removed: k + 1, total: history.length - k - 1, done: [...out], adapting: false });
   return { history: out, svg: state };
 }

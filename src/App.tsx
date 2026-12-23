@@ -5,7 +5,7 @@ import { ChangeLog } from "./components/ChangeLog";
 import { AnswersCard } from "./components/AnswersCard";
 import { Board } from "./components/Board";
 import { BoardPanel } from "./components/BoardPanel";
-import { CommitProgress } from "./components/CommitProgress";
+import { CommitProgress, RemoveProgress } from "./components/CommitProgress";
 import { EmptyHint } from "./components/EmptyHint";
 import { Icon } from "./components/icons";
 import { Toolbar } from "./components/Toolbar";
@@ -259,7 +259,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
   const removeOne = async (k: number) => {
     const start = board.history ?? [];
     setViewing(null);
-    setReplay({ removed: k + 1, done: start.slice(0, k), working: start[k + 1], adapting: false });
+    setReplay({ removed: k + 1, total: start.length - k - 1, done: start.slice(0, k), working: start[k + 1], adapting: false });
     try {
       const r = await removeCommit(start, k, (misfit) => adaptCommit(defaultAgent, boardNow.current, misfit), (progress) => {
         setReplay(progress);
@@ -375,7 +375,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           </div>
         )}
         {(status.state === "busy" || status.state === "done") && <CommitProgress done={status.state === "done"} />}
-        {replay && !panelOpen && <div className="toast">Removing commit #{replay.removed}…</div>}
+        {replay && <RemoveProgress replay={replay} />}
 
         {answersOpen && answers.length > 0 && board.design && (
           <AnswersCard design={board.design} onClose={() => setAnswersOpen(false)} />
