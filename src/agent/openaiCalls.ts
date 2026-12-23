@@ -1,7 +1,8 @@
 import { describeBoard, DESIGN_INSTRUCTIONS, JSON_FORMAT, NAMING_FORMAT, NAMING_INSTRUCTIONS } from "../domain/prompt";
+import { REFINE_FORMAT, REFINE_INSTRUCTIONS, type Refinement } from "../domain/refine";
 import type { DesignRequest, DesignResponse } from "../domain/types";
 import { clip, log, logError } from "./log";
-import { AgentError, askUntilValid, fixRequest, toDesign, toNaming, type Feedback } from "./answer";
+import { AgentError, askUntilValid, fixRequest, toDesign, toNaming, toRefinement, type Feedback } from "./answer";
 
 /**
  * The same two calls as `anthropicCalls`, for any OpenAI-compatible chat API
@@ -84,4 +85,9 @@ export async function askDesignOpenAi(cfg: OpenAiConfig, req: DesignRequest): Pr
 export async function askNamingOpenAi(cfg: OpenAiConfig, text: string, img: string | null): Promise<{ name: string; brief: string }> {
   const parts: Part[] = [...(img ? [image(img)] : []), { type: "text", text: `${text}\n\n${NAMING_FORMAT}` }];
   return askUntilValid((fb) => chat(cfg, NAMING_INSTRUCTIONS, parts, 1000, fb), toNaming);
+}
+
+export async function askRefineOpenAi(cfg: OpenAiConfig, text: string): Promise<Refinement> {
+  const parts: Part[] = [{ type: "text", text: `${text}\n\n${REFINE_FORMAT}` }];
+  return askUntilValid((fb) => chat(cfg, REFINE_INSTRUCTIONS, parts, 4000, fb), toRefinement);
 }

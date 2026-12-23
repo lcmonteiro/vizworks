@@ -1,3 +1,4 @@
+import type { Refinement } from "../domain/refine";
 import type { DesignResponse } from "../domain/types";
 import { clip, logError } from "./log";
 
@@ -98,6 +99,16 @@ export function toDesign(text: string, strict = false): DesignResponse {
 export function toNaming(text: string, strict = false): { name: string; brief: string } {
   const out = readJson<{ name?: string; brief?: string }>(text, strict);
   return { name: String(out.name ?? "").trim(), brief: String(out.brief ?? "").trim() };
+}
+
+/** One refining step with every field present; a reply with neither text nor question is unreadable. */
+export function toRefinement(text: string, strict = false): Refinement {
+  const out = readJson<Partial<Refinement>>(text, strict);
+  const refined = String(out.text ?? "").trim();
+  const question = String(out.question ?? "").trim();
+  if (!refined && !question) throw new AgentError("Claude's answer couldn't be read (it held no question). Try again.");
+  const options = Array.isArray(out.options) ? out.options.map((o) => String(o).trim()).filter(Boolean).slice(0, 4) : [];
+  return { text: refined, question, options: question ? options : [], label: String(out.label ?? "").trim() };
 }
 
 /** What a retry sends back: the model's unreadable reply and why it could not be read. */

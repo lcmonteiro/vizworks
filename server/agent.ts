@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { askDesign, askNaming, DEFAULT_MODEL } from "../src/agent/anthropicCalls";
-import { askDesignOpenAi, askNamingOpenAi, type OpenAiConfig } from "../src/agent/openaiCalls";
+import { askDesign, askNaming, askRefine, DEFAULT_MODEL } from "../src/agent/anthropicCalls";
+import { askDesignOpenAi, askNamingOpenAi, askRefineOpenAi, type OpenAiConfig } from "../src/agent/openaiCalls";
 import type { DesignRequest, DesignResponse } from "../src/domain/types";
 
 export { AgentError } from "../src/agent/anthropicCalls";
@@ -20,3 +20,5 @@ const client = openai ? null : new Anthropic();
 export const generateDesign = (req: DesignRequest): Promise<DesignResponse> => (openai ? askDesignOpenAi(openai, req) : askDesign(client!, MODEL, req));
 
 export const describeBoardText = (text: string, image: string | null = null) => (openai ? askNamingOpenAi(openai, text, image) : askNaming(client!, MODEL, text, image));
+
+export const refineText = (text: string) => (openai ? askRefineOpenAi(openai, text) : askRefine(client!, MODEL, text));

@@ -1,8 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { getApiKey, getOpenAi, getProvider } from "../state/settings";
-import { askDesign, askNaming, DEFAULT_MODEL } from "./anthropicCalls";
+import { askDesign, askNaming, askRefine, DEFAULT_MODEL } from "./anthropicCalls";
 import type { DesignAgent } from "./DesignAgent";
-import { askDesignOpenAi, askNamingOpenAi, type OpenAiConfig } from "./openaiCalls";
+import { askDesignOpenAi, askNamingOpenAi, askRefineOpenAi, type OpenAiConfig } from "./openaiCalls";
 import { resolveOpenAi } from "./providers";
 
 /** The key is the person's own, kept in this browser; calls go straight to api.anthropic.com. */
@@ -41,6 +41,13 @@ export const browserAgent: DesignAgent = {
     try {
       const img = sketch ? b64(sketch) : null;
       return getProvider() === "anthropic" ? await askNaming(anthropic(), DEFAULT_MODEL, text, img) : await askNamingOpenAi(openAi(), text, img);
+    } catch (e) {
+      throw explain(e);
+    }
+  },
+  async refine(text) {
+    try {
+      return getProvider() === "anthropic" ? await askRefine(anthropic(), DEFAULT_MODEL, text) : await askRefineOpenAi(openAi(), text);
     } catch (e) {
       throw explain(e);
     }

@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { DesignAgent } from "../agent";
+import type { RefineField } from "../domain/refine";
 import { describeForNaming } from "../domain/prompt";
 import { snapshot } from "../domain/snapshot";
 import type { Board } from "../domain/types";
 import { Icon } from "./icons";
 import type { ThemeName } from "../theme/themes";
 import { vault, type VaultEntry } from "../state/vault";
-import { ProfileSection } from "./ProfileSection";
+import { useProfile } from "../hooks/useProfile";
+import { RefineCard } from "./RefineCard";
 
 interface Props {
   board: Board;
@@ -34,9 +36,8 @@ const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: "medium"
 
 /** Ready-made answers for the transformation style box: how far Claude may go from the sketch. */
 const STYLE_SUGGESTIONS = [
-  { label: "Faithful", text: "Stay close to my sketch: keep the layout, shapes and wording as drawn, and only clean them up." },
+  { label: "Pure", text: "Stay close to my sketch: keep the layout, shapes and wording as drawn, and only clean them up." },
   { label: "Polished", text: "Keep my layout, but polish it: align, balance spacing, and choose good type and colors." },
-  { label: "Reimagine", text: "Treat my sketch as a rough idea: feel free to restructure and redesign it for the best result." },
 ];
 
 /** The board panel, docked on the left like the change log: this sheet (name, brief, save) and the vault (search, open, new, delete). */
@@ -46,40 +47,57 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
   const [note, setNote] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
-  const [writing, setWriting] = useState<"name" | "brief" | null>(null);
+  const [writing, setWriting] = useState(false);
+  // The open refining conversation: a new number each time, so one never carries over to another board.
+  const [refining, setRefining] = useState<{ field: RefineField; n: number } | null>(null);
+  const refineCount = useRef(0);
+  const profile = useProfile();
+  const styles = profile.profile?.styles ?? [];
+  const [confirmStyle, setConfirmStyle] = useState<string | null>(null);
 
-  /** Asks Claude for a name or brief from what is on the board, and fills just that field. */
-  const generate = async (field: "name" | "brief") => {
+  /** Keeps a transformation style in the profile; a saved one of the same name is replaced. */
+  const saveStyle = (label: string, text: string) => {
+    const same = (l: string) => l.toLowerCase() === label.toLowerCase();
+    if (!profile.profile) return "Your profile isn't loaded, so it can't be saved.";
+    if (!text) return "The box is empty.";
+    if (STYLE_SUGGESTIONS.some((s) => same(s.label))) return `${label} is a ready-made style. Pick another name.`;
+    profile.edit({ styles: [...styles.filter((s) => !same(s.label)), { label, text }] });
+  };
+
+  /** Asks Claude for a name from what is on the board. */
+  const generateName = async () => {
     const has = board.name?.trim() || board.context.trim() || board.design || board.notes.some((n) => n.text.trim()) || board.strokes.length > 0;
     if (!has) return setNote("Draw or write something first, so there is something to go on.");
-    setWriting(field);
+    setWriting(true);
     setNote("");
     try {
       // What it goes on: the board as it stands (the design with the sketch over it), plus its text.
       const snap = await snapshot(board);
       const out = await agent.describe(describeForNaming(board), snap?.canvas ?? null);
-      const value = field === "name" ? out.name : out.brief;
-      if (!value) throw new Error("Claude had no suggestion. Try again.");
-      onApply(field === "name" ? { name: value } : { context: value });
+      if (!out.name) throw new Error("Claude had no suggestion. Try again.");
+      onApply({ name: out.name });
     } catch (e) {
       setNote((e as Error).message);
     } finally {
-      setWriting(null);
+      setWriting(false);
     }
   };
 
-  const genButton = (field: "name" | "brief") => (
+  const refineButton = (field: RefineField, what: string) => (
     <button
       type="button"
-      className="pill"
-      disabled={writing !== null}
-      title={`Let Claude suggest the ${field === "name" ? "name" : "brief"} from the board as it is now (Ctrl+Z undoes)`}
-      onClick={() => generate(field)}
+      className={`pill${refining?.field === field ? " on" : ""}`}
+      aria-expanded={refining?.field === field}
+      title={`Let Claude ask a few questions to sharpen ${what} (Ctrl+Z undoes)`}
+      onClick={() => setRefining(refining?.field === field ? null : { field, n: ++refineCount.current })}
     >
       <Icon name="spark" size={13} />
-      {writing === field ? "Writing…" : "Generate"}
+      Refine
     </button>
   );
+
+  const refineCard = (field: RefineField) =>
+    refining?.field === field && <RefineCard key={refining.n} field={field} onSave={field === "style" ? saveStyle : undefined} board={board} agent={agent} onApply={onApply} onClose={() => setRefining(null)} />;
 
   const refresh = () => void vault.list().then(setEntries);
   useEffect(refresh, []);
@@ -112,6 +130,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
             title="New board (Ctrl+Z brings the old one back)"
             aria-label="New board"
             onClick={() => {
+              setRefining(null);
               onReplace(emptyBoard);
               setNote("");
             }}
@@ -126,7 +145,10 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
         <div className="block">
           <div className="block-head">
             <span>Name</span>
-            {genButton("name")}
+            <button type="button" className="pill" disabled={writing} title="Let Claude suggest the name from the board as it is now (Ctrl+Z undoes)" onClick={generateName}>
+              <Icon name="spark" size={13} />
+              {writing ? "Writing…" : "Generate"}
+            </button>
           </div>
           <input
             className="name-input"
@@ -139,7 +161,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
         <div className="block">
           <div className="block-head" title="Sent to Claude with every commit">
             <span>Instructions</span>
-            {genButton("brief")}
+            {refineButton("context", "these instructions")}
           </div>
           <textarea
             aria-label="What the board is about"
@@ -149,8 +171,20 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
             placeholder="What is this board for, who is it for, what tone? Claude reads this with every commit."
             onChange={(e) => onEdit({ context: e.target.value })}
           />
+          {refineCard("context")}
         </div>
         <div className="block">
+          <div className="block-head">
+            <span />
+            {refineButton("style", "the transformation style")}
+          </div>
+          <textarea
+            aria-label="Transformation style"
+            rows={2}
+            value={board.style ?? ""}
+            placeholder="How far to go: keep my sketch close, or reinterpret it freely? Polish only, or redesign?"
+            onChange={(e) => onEdit({ style: e.target.value })}
+          />
           <div className="block-head chips" role="group" aria-label="Suggested transformation styles">
             {STYLE_SUGGESTIONS.map((s) => (
               <button
@@ -163,14 +197,35 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
                 {s.label}
               </button>
             ))}
+            {styles.map((s) => (
+              <span className="saved-style" key={s.label}>
+                <button
+                  type="button"
+                  className={`pill${(board.style ?? "").trim() === s.text ? " on" : ""}`}
+                  title={`${s.label}: ${s.text}`}
+                  onClick={() => onEdit({ style: s.text })}
+                >
+                  <span>{s.label}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`forget${confirmStyle === s.label ? " sure" : ""}`}
+                  aria-label={`Delete style ${s.label}`}
+                  title={confirmStyle === s.label ? "Click again to delete it" : "Delete this saved style"}
+                  onBlur={() => setConfirmStyle(null)}
+                  onClick={() => {
+                    if (confirmStyle !== s.label) return setConfirmStyle(s.label);
+                    profile.edit({ styles: styles.filter((x) => x.label !== s.label) });
+                    setConfirmStyle(null);
+                  }}
+                >
+                  {confirmStyle === s.label ? "Delete?" : "×"}
+                </button>
+              </span>
+            ))}
           </div>
-          <textarea
-            aria-label="Transformation style"
-            rows={2}
-            value={board.style ?? ""}
-            placeholder="How far to go: keep my sketch close, or reinterpret it freely? Polish only, or redesign?"
-            onChange={(e) => onEdit({ style: e.target.value })}
-          />
+          {profile.error && <p className="muted">{profile.error}</p>}
+          {refineCard("style")}
         </div>
         {(note || saved) && <p className="muted">{note || `Last saved ${when(saved!.savedAt)}`}</p>}
       </section>
@@ -194,6 +249,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
                       className="entry"
                       title="Replace this board with it (Ctrl+Z brings the current one back)"
                       onClick={() => {
+                        setRefining(null);
                         onReplace({ ...e.board, vaultId: e.id, name: e.name });
                         setNote(`Opened ${e.name}`);
                       }}
@@ -220,8 +276,6 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
             )}
           </div>
       </section>
-
-      <ProfileSection />
 
       <section className="modes">
         <h3>Modes</h3>
