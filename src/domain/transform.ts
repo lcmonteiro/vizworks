@@ -61,4 +61,12 @@ export const quadOf = (r: Rect): Quad => [
 
 export const moveQuad = (q: Quad, m: Mat): Quad => q.map((p) => apply(m, p)) as Quad;
 
+/** The upright box around a rectangle after a change. */
+export function transformedBox(r: Rect, m: Mat): Rect {
+  const corners = moveQuad(quadOf(r), m);
+  const xs = corners.map((p) => p[0]), ys = corners.map((p) => p[1]);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
 export const centreOf = (q: Quad): Point => [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2];

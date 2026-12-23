@@ -23,25 +23,30 @@ export async function askDesign(client: Anthropic, model: string, req: DesignReq
   return askUntilValid((fb) => designOnce(client, model, [first, ...followUp(fb)]), toDesign);
 }
 
+/** The reply's text; throws, with a message fit to show, when it was refused or cut off. */
+function readReply(message: Anthropic.Message | Anthropic.Beta.BetaMessage, maxTokens: number, { refusal, advice = "" }: { refusal?: string; advice?: string } = {}): string {
+  if (refusal && message.stop_reason === "refusal") throw new AgentError(refusal, 422);
+  if (message.stop_reason === "max_tokens") {
+    logError("incomplete response", { reason: "max_tokens", maxTokens, usage: message.usage });
+    throw new AgentError(`Answer was cut off (max tokens, limit ${maxTokens}). Try again${advice}.`);
+  }
+  return (message.content as { type: string; text?: string }[]).map((b) => (b.type === "text" ? b.text : "")).join("");
+}
+
 const followUp = (fb?: Feedback) => (fb ? [{ role: "assistant" as const, content: fb.reply }, { role: "user" as const, content: fixRequest(fb.error) }] : []);
 
 async function designOnce(client: Anthropic, model: string, messages: Anthropic.Beta.BetaMessageParam[]): Promise<string> {
+  const maxTokens = 64000;
   const stream = client.beta.messages.stream({
     model,
-    max_tokens: 64000,
+    max_tokens: maxTokens,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     system: DESIGN_INSTRUCTIONS,
     output_config: { effort: "high", format: { type: "json_schema", schema: DESIGN_SCHEMA } },
     messages,
   });
-  const message = await stream.finalMessage();
-  if (message.stop_reason === "refusal") throw new AgentError("Claude declined this request. Try changing the notes.", 422);
-  if (message.stop_reason === "max_tokens") {
-    logError("incomplete response", { reason: "max_tokens", maxTokens: 64000, usage: message.usage });
-    throw new AgentError("Answer was cut off (max tokens, limit 64000). Try again with a smaller sketch.");
-  }
-  return message.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+  return readReply(await stream.finalMessage(), maxTokens, { refusal: "Claude declined this request. Try changing the notes.", advice: " with a smaller sketch" });
 }
 
 /** A suggested name and brief; `image` is the board as base64 PNG, when there is one. */
@@ -51,19 +56,15 @@ export async function askNaming(client: Anthropic, model: string, text: string, 
 }
 
 async function namingOnce(client: Anthropic, model: string, messages: Anthropic.MessageParam[]): Promise<string> {
+  const maxTokens = 1000;
   const message = await client.messages.create({
     model,
-    max_tokens: 1000,
+    max_tokens: maxTokens,
     system: NAMING_INSTRUCTIONS,
     output_config: { format: { type: "json_schema", schema: NAMING_SCHEMA } },
     messages,
   });
-  if (message.stop_reason === "max_tokens") {
-    logError("incomplete response", { reason: "max_tokens", maxTokens: 1000, usage: message.usage });
-    throw new AgentError("Answer was cut off (max tokens, limit 1000). Try again.");
-  }
-  const out = message.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-  return out;
+  return readReply(message, maxTokens);
 }
 
 /** The next question (and the text so far) while refining; `text` is built by `describeForRefine`. */
@@ -73,18 +74,14 @@ export async function askRefine(client: Anthropic, model: string, text: string):
 }
 
 async function refineOnce(client: Anthropic, model: string, messages: Anthropic.MessageParam[]): Promise<string> {
+  const maxTokens = 4000;
   const message = await client.messages.create({
     model,
-    max_tokens: 4000,
+    max_tokens: maxTokens,
     system: REFINE_INSTRUCTIONS,
     // Low effort: the person is waiting on each question.
     output_config: { effort: "low", format: { type: "json_schema", schema: REFINE_SCHEMA } },
     messages,
   });
-  if (message.stop_reason === "refusal") throw new AgentError("Claude declined this request. Try changing the text.", 422);
-  if (message.stop_reason === "max_tokens") {
-    logError("incomplete response", { reason: "max_tokens", maxTokens: 4000, usage: message.usage });
-    throw new AgentError("Answer was cut off (max tokens, limit 4000). Try again.");
-  }
-  return message.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+  return readReply(message, maxTokens, { refusal: "Claude declined this request. Try changing the text." });
 }

@@ -1,7 +1,7 @@
 import { DEFAULT_TEXT_STYLE, canvasFont, describeStyle } from "./textStyle";
-import { BUBBLE_LEFT, contentBounds, NOTE_WIDTH, noteHeight, noteRect, strokeBounds, TAIL, textLayout, union } from "./geometry";
+import { BUBBLE_LEFT, contentBounds, NOTE_WIDTH, noteHeight, noteRect, strokeBounds, TAIL, textLayout, union, wrapText } from "./geometry";
 import { composeIntent, frameFor, hitTarget, movedBox } from "./svgTools";
-import { apply, quadOf } from "./transform";
+import { apply } from "./transform";
 import { SNAPSHOT, snapshotColor } from "../theme/palette";
 import type { Board, DesignRequest, Rect } from "./types";
 
@@ -13,20 +13,20 @@ const HINT_COLOR = SNAPSHOT.hint;
 /** Largest side we send to the model; bigger images are downscaled by the API anyway. */
 const MAX_SIDE = 1568;
 
-function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
-  const out: string[] = [];
-  for (const para of text.split("\n")) {
-    let line = "";
-    for (const word of para.split(/\s+/)) {
-      const next = line ? `${line} ${word}` : word;
-      if (ctx.measureText(next).width > maxWidth && line) {
-        out.push(line);
-        line = word;
-      } else line = next;
-    }
-    out.push(line);
+export const pngBase64 = (canvas: HTMLCanvasElement) => canvas.toDataURL("image/png").split(",")[1];
+
+/** A dashed outline, filled first when `fill` is given: how the picture marks areas and pending changes. */
+function dashedRect(ctx: CanvasRenderingContext2D, r: Rect, stroke: string, fill?: string) {
+  ctx.save();
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fillRect(r.x, r.y, r.w, r.h);
   }
-  return out;
+  ctx.strokeRect(r.x, r.y, r.w, r.h);
+  ctx.restore();
 }
 
 export interface Snapshot {
@@ -89,29 +89,12 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
       if (shadow) ctx.drawImage(shadow, design.rect.x, design.rect.y, design.rect.w, design.rect.h);
     }
     // Erased elements, marked in red, so the picture shows what is to go.
-    for (const r of board.removals) {
-      ctx.save();
-      ctx.fillStyle = SNAPSHOT.eraseFill;
-      ctx.strokeStyle = SNAPSHOT.erase;
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 4]);
-      ctx.fillRect(r.box.x, r.box.y, r.box.w, r.box.h);
-      ctx.strokeRect(r.box.x, r.box.y, r.box.w, r.box.h);
-      ctx.restore();
-    }
+    for (const r of board.removals) dashedRect(ctx, r.box, SNAPSHOT.erase, SNAPSHOT.eraseFill);
     // Pasted copies, marked in green: new parts to add to the design.
     for (const c of board.copies ?? []) {
       const mv = (board.moves ?? []).find((m) => m.id === c.id);
       if (!mv) continue;
-      const r = movedBox(mv);
-      ctx.save();
-      ctx.fillStyle = SNAPSHOT.addFill;
-      ctx.strokeStyle = SNAPSHOT.add;
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 4]);
-      ctx.fillRect(r.x, r.y, r.w, r.h);
-      ctx.strokeRect(r.x, r.y, r.w, r.h);
-      ctx.restore();
+      dashedRect(ctx, movedBox(mv), SNAPSHOT.add, SNAPSHOT.addFill);
     }
   }
   ctx.lineCap = "round";
@@ -146,14 +129,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
       ctx.textBaseline = "alphabetic";
     } else {
       // A speech bubble whose tail tip is the spot the hint is about (or the top of its area).
-      if (note.area) {
-        ctx.save();
-        ctx.strokeStyle = HINT_COLOR;
-        ctx.lineWidth = 2;
-        ctx.setLineDash([6, 4]);
-        ctx.strokeRect(note.area.x, note.area.y, note.area.w, note.area.h);
-        ctx.restore();
-      }
+      if (note.area) dashedRect(ctx, note.area, HINT_COLOR);
       const bx = note.x - BUBBLE_LEFT;
       const by = note.y - TAIL - h;
       ctx.fillStyle = SNAPSHOT.hintBg;
@@ -180,7 +156,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
       ctx.fillText(`#${n}`, bx + 10, by + 15);
       ctx.fillStyle = SNAPSHOT.text;
       ctx.font = "14px system-ui, sans-serif";
-      wrap(ctx, note.text, NOTE_WIDTH - 20).forEach((line, li) =>
+      wrapText((t) => ctx.measureText(t).width, note.text, NOTE_WIDTH - 20).forEach((line, li) =>
         ctx.fillText(line, bx + 10, by + 32 + li * 18),
       );
     }
@@ -227,7 +203,7 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
     board.notes.some((n) => n.intent === "text") ||
     notes.some((n) => n.intent === "hint" && !n.target);
 
-  const image = canvas.toDataURL("image/png").split(",")[1];
+  const image = pngBase64(canvas);
   const previous = design && {
     svg: design.svg,
     x: Math.round((design.rect.x - rect.x) * scale),
@@ -244,17 +220,13 @@ export async function snapshot(board: Board): Promise<Snapshot | null> {
   const moves = (board.moves ?? []).filter((mv) => !copyIds.has(mv.id)).map((mv) => {
     const [a, b, c, d] = mv.m;
     const mirrored = a * d - b * c < 0;
-    const corners = quadOf(mv.box).map((p) => apply(mv.m, p));
-    const xs = corners.map((p) => p[0]);
-    const ys = corners.map((p) => p[1]);
-    const to = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
     const [cx, cy] = apply(mv.m, [mv.box.x + mv.box.w / 2, mv.box.y + mv.box.h / 2]);
     return {
       id: mv.id,
       tag: mv.tag,
       snippet: mv.snippet,
       from: px(mv.box),
-      to: px(to),
+      to: px(movedBox(mv)),
       dx: Math.round((cx - (mv.box.x + mv.box.w / 2)) * scale),
       dy: Math.round((cy - (mv.box.y + mv.box.h / 2)) * scale),
       scale: Math.round(Math.hypot(a, b) * 100) / 100,

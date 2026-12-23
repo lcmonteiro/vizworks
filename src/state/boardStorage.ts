@@ -21,6 +21,12 @@ function migrateHistory(history: unknown, fallbackSvg?: string): Commit[] {
   return out;
 }
 
+/** The changes layer's pending edits to the design. They name its elements, so a different design drops them. */
+export const NO_DESIGN_EDITS = { removals: [], moves: [], order: [], copies: [] } satisfies Partial<Board>;
+
+/** The whole changes layer, emptied. */
+export const NO_CHANGES = { strokes: [], notes: [], ...NO_DESIGN_EDITS } satisfies Partial<Board>;
+
 export const EMPTY_BOARD: Board = { context: "", strokes: [], notes: [], removals: [], design: null };
 
 /** Where the board is kept between visits. */

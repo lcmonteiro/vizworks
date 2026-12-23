@@ -5,10 +5,6 @@ import type { DesignAgent } from "./DesignAgent";
 import { describeProfile } from "../domain/profile";
 import { vault } from "../state/vault";
 
-/**
- * Run one round with the agent: ask, apply the answer to the board's design,
- * and fall back to asking for the whole SVG once if the edits do not fit.
- */
 /** The board's two instruction boxes as the one standing brief the prompt reads. */
 export function joinInstructions(about: string, style?: string): string {
   return [
@@ -19,6 +15,10 @@ export function joinInstructions(about: string, style?: string): string {
     .join("\n");
 }
 
+/**
+ * Run one round with the agent: ask, apply the answer to the board's design,
+ * and fall back to asking for the whole SVG once if the edits do not fit.
+ */
 export async function produceDesign(
   agent: DesignAgent,
   board: Board,

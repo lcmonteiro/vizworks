@@ -1,4 +1,4 @@
-import { apply, inDesign, inv, mul, toAttr, type Mat, type Quad, quadOf } from "./transform";
+import { inDesign, inv, mul, toAttr, transformedBox, type Mat, type Quad, quadOf } from "./transform";
 import type { Copy, Design, HintTarget, Move, PatchOp, Rect, Restack } from "./types";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -120,6 +120,33 @@ function snippet(node: Element): string {
   return text.length > SNIPPET_MAX ? `${text.slice(0, SNIPPET_MAX)}…` : text;
 }
 
+/** The design's viewBox as [x, y, width, height], or null when it has no usable one. */
+function viewBoxOf(root: Element): [number, number, number, number] | null {
+  const vb = root.getAttribute("viewBox")?.trim().split(/[\s,]+/).map(Number);
+  if (!vb || vb.length !== 4 || vb.some((n) => !Number.isFinite(n)) || vb[2] <= 0 || vb[3] <= 0) return null;
+  return vb as [number, number, number, number];
+}
+
+/** Lays a copy of the design out off screen at 1:1, so element boxes are in viewBox pixels. Remove `host` when done. */
+function layOut(root: Element, vw: number, vh: number): { host: HTMLElement; svg: SVGSVGElement } {
+  const host = document.createElement("div");
+  host.style.cssText = `position:fixed;left:0;top:0;width:${vw}px;height:${vh}px;visibility:hidden;pointer-events:none;z-index:-1`;
+  const svg = document.importNode(root, true) as unknown as SVGSVGElement;
+  svg.setAttribute("width", String(vw));
+  svg.setAttribute("height", String(vh));
+  host.appendChild(svg);
+  document.body.appendChild(host);
+  return { host, svg };
+}
+
+/** A box given as fractions of the design, placed on the board where the design sits (`rect`). */
+export const boxOnBoard = (b: DesignHit["box"], rect: Rect): Rect => ({
+  x: rect.x + b.fx * rect.w,
+  y: rect.y + b.fy * rect.h,
+  w: b.fw * rect.w,
+  h: b.fh * rect.h,
+});
+
 /** Where a hit element sits, as fractions (0 to 1) of the whole design. */
 export interface DesignHit extends HintTarget {
   box: { fx: number; fy: number; fw: number; fh: number };
@@ -173,18 +200,10 @@ export function openDesign(svg: string): DesignIndex | null {
   } catch {
     return null;
   }
-  const vb = doc.documentElement.getAttribute("viewBox")?.trim().split(/[\s,]+/).map(Number);
-  if (!vb || vb.length !== 4 || vb.some((n) => !Number.isFinite(n)) || vb[2] <= 0 || vb[3] <= 0) return null;
+  const vb = viewBoxOf(doc.documentElement);
+  if (!vb) return null;
   const [, , vw, vh] = vb;
-
-  // Lay the design out at 1:1, so element boxes are in viewBox pixels.
-  const host = document.createElement("div");
-  host.style.cssText = `position:fixed;left:0;top:0;width:${vw}px;height:${vh}px;visibility:hidden;pointer-events:none;z-index:-1`;
-  const el = document.importNode(doc.documentElement, true) as unknown as SVGSVGElement;
-  el.setAttribute("width", String(vw));
-  el.setAttribute("height", String(vh));
-  host.appendChild(el);
-  document.body.appendChild(host);
+  const { host, svg: el } = layOut(doc.documentElement, vw, vh);
 
   const leaves = () =>
     [...el.querySelectorAll("*")].filter((n) => n.localName !== "g" && NAMEABLE.has(n.localName) && n.id && !n.closest(NOT_RENDERED));
@@ -202,7 +221,7 @@ export function openDesign(svg: string): DesignIndex | null {
 
   return {
     describe(id) {
-      const node = el.querySelector(`[id="${CSS.escape(id)}"]`);
+      const node = byId(el, id);
       return node && node.localName !== "svg" ? hitOf(node) : null;
     },
     within(fx, fy, fw, fh) {
@@ -217,7 +236,7 @@ export function openDesign(svg: string): DesignIndex | null {
     },
     boxesOf(ids) {
       return ids.flatMap((id) => {
-        const h = el.querySelector(`[id="${CSS.escape(id)}"]`);
+        const h = byId(el, id);
         if (!h) return [];
         const r = h.getBoundingClientRect();
         return r.width === 0 && r.height === 0 ? [] : [{ id, fx: r.left / vw, fy: r.top / vh, fw: r.width / vw, fh: r.height / vh }];
@@ -226,7 +245,7 @@ export function openDesign(svg: string): DesignIndex | null {
     boxOf(ids) {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const id of ids) {
-        const node = el.querySelector(`[id="${CSS.escape(id)}"]`);
+        const node = byId(el, id);
         if (!node) continue;
         const r = node.getBoundingClientRect();
         if (r.width === 0 && r.height === 0) continue;
@@ -240,23 +259,13 @@ export function openDesign(svg: string): DesignIndex | null {
       const px = fx * vw;
       const py = fy * vh;
       let best: { node: Element; area: number } | null = null;
-      for (const node of el.querySelectorAll("*")) {
-        if (node.localName === "g" || !NAMEABLE.has(node.localName) || !node.id || node.closest(NOT_RENDERED)) continue;
+      for (const node of leaves()) {
         if (!onElement(node, px, py)) continue;
         const r = node.getBoundingClientRect();
         const area = Math.max(r.width, 1) * Math.max(r.height, 1);
         if (!best || area <= best.area) best = { node, area };
       }
-      if (!best) return null;
-      const r = best.node.getBoundingClientRect();
-      const parent = best.node.parentElement?.closest("g[id]");
-      return {
-        id: best.node.id,
-        tag: best.node.localName,
-        parent: parent && parent !== el ? parent.id : undefined,
-        snippet: snippet(best.node),
-        box: { fx: r.left / vw, fy: r.top / vh, fw: r.width / vw, fh: r.height / vh },
-      };
+      return best && hitOf(best.node);
     },
     close: () => host.remove(),
   };
@@ -284,9 +293,8 @@ export function removeElements(svg: string, ids: string[]): string {
 /** The viewBox size of a design, or null when it has none. */
 export function viewBoxSize(svg: string): { vw: number; vh: number } | null {
   try {
-    const vb = parse(svg).documentElement.getAttribute("viewBox")?.trim().split(/[\s,]+/).map(Number);
-    if (!vb || vb.length !== 4 || vb.some((n) => !Number.isFinite(n)) || vb[2] <= 0 || vb[3] <= 0) return null;
-    return { vw: vb[2], vh: vb[3] };
+    const vb = viewBoxOf(parse(svg).documentElement);
+    return vb && { vw: vb[2], vh: vb[3] };
   } catch {
     return null;
   }
@@ -297,9 +305,7 @@ export function selectionRect(design: Design, ids: string[]): Rect | null {
   const index = ids.length ? openDesign(design.svg) : null;
   try {
     const b = index?.boxOf(ids);
-    if (!b) return null;
-    const { x, y, w, h } = design.rect;
-    return { x: x + b.fx * w, y: y + b.fy * h, w: b.fw * w, h: b.fh * h };
+    return b ? boxOnBoard(b, design.rect) : null;
   } finally {
     index?.close();
   }
@@ -330,14 +336,8 @@ export function transformElements(svg: string, ids: string[], change: Mat, rect:
   const targets = outermost(root, ids);
   if (targets.length === 0) return svg;
 
-  // Lay the design out at 1:1 to learn the space each parent puts its children in.
-  const host = document.createElement("div");
-  host.style.cssText = `position:fixed;left:0;top:0;width:${size.vw}px;height:${size.vh}px;visibility:hidden;pointer-events:none;z-index:-1`;
-  const copy = document.importNode(root, true) as unknown as SVGSVGElement;
-  copy.setAttribute("width", String(size.vw));
-  copy.setAttribute("height", String(size.vh));
-  host.appendChild(copy);
-  document.body.appendChild(host);
+  // Laid out to learn the space each parent puts its children in.
+  const { host, svg: copy } = layOut(root, size.vw, size.vh);
   try {
     const m = inDesign(change, rect, size.vw, size.vh);
     for (const t of targets) {
@@ -409,14 +409,7 @@ export function addChange(design: Design, moves: Move[], ids: string[], change: 
       }
       const h = index?.describe(id);
       if (!h) continue;
-      const { x, y, w, h: ht } = design.rect;
-      out.push({
-        id,
-        tag: h.tag,
-        snippet: h.snippet,
-        box: { x: x + h.box.fx * w, y: y + h.box.fy * ht, w: h.box.fw * w, h: h.box.fh * ht },
-        m: change,
-      });
+      out.push({ id, tag: h.tag, snippet: h.snippet, box: boxOnBoard(h.box, design.rect), m: change });
     }
     return out;
   } finally {
@@ -425,13 +418,7 @@ export function addChange(design: Design, moves: Move[], ids: string[], change: 
 }
 
 /** Where a moved part now sits on the board (the box around its old box after the change). */
-export function movedBox(mv: Move): Rect {
-  const c = quadOf(mv.box).map((p) => apply(mv.m, p));
-  const xs = c.map((p) => p[0]);
-  const ys = c.map((p) => p[1]);
-  const x = Math.min(...xs), y = Math.min(...ys);
-  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
-}
+export const movedBox = (mv: Move): Rect => transformedBox(mv.box, mv.m);
 
 const FRAME_MARGIN = 16;
 
@@ -472,8 +459,7 @@ export function reframe(svg: string, rect: Rect, frame: Rect): string {
 export function selectionRects(design: Design, ids: string[]): Rect[] {
   const index = ids.length ? openDesign(design.svg) : null;
   try {
-    const { x, y, w, h } = design.rect;
-    return (index?.boxesOf(ids) ?? []).map((b) => ({ x: x + b.fx * w, y: y + b.fy * h, w: b.fw * w, h: b.fh * h }));
+    return (index?.boxesOf(ids) ?? []).map((b) => boxOnBoard(b, design.rect));
   } finally {
     index?.close();
   }

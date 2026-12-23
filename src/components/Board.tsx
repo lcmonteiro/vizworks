@@ -3,7 +3,7 @@ import { zoomAround, type Camera } from "../domain/camera";
 import { eraseChanges, hitsChanges, removalAt } from "../domain/erase";
 import { strokePath, uid } from "../domain/geometry";
 import { addChange, composeIntent, openDesign, selectionQuad, selectionRects, type DesignIndex } from "../domain/svgTools";
-import { centreOf, moveQuad, apply, rotation, translation, type Mat, type Quad } from "../domain/transform";
+import { centreOf, moveQuad, rotation, transformedBox, translation, type Mat, type Quad } from "../domain/transform";
 import type { Board as BoardData, EraserLayer, Move, Note, Point, Rect, Stroke, TextStyle, Tool } from "../domain/types";
 import { useLongPress } from "../hooks/useLongPress";
 import { useSpaceHeld } from "../hooks/useSpaceHeld";
@@ -77,13 +77,19 @@ type Gesture =
       tap?: string;
     };
 
-/** How far (screen px) the turn handle stands off the top edge of the selection. */
 /** A scale factor that may be negative (a mirror), but never closer to zero than 5%. */
 const signedFactor = (k: number) => (Math.abs(k) < 0.05 ? (k < 0 ? -0.05 : 0.05) : k);
 
+/** How far (screen px) the turn handle stands off the top edge of the selection. */
 const TURN_OFFSET = 40;
 /** Radius (screen px) of the invisible touch target around each handle. */
 const HIT_RADIUS = 26;
+
+/** The upright rectangle with `a` and `b` as opposite corners. */
+const rectBetween = (a: Point, b: Point): Rect => ({ x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(b[0] - a[0]), h: Math.abs(b[1] - a[1]) });
+
+/** The list with `id` added, or taken out if it was there. */
+const toggled = (ids: string[], id: string) => (ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id]);
 
 /** A stroke's drawn width: its own, but never thinner than the theme's minimum. */
 const lineWidth = (w: number) => `max(${w}px, var(--min-stroke, 0px))`;
@@ -131,9 +137,9 @@ export function Board(props: Props) {
   const partRects = liveRects ?? restRects;
   const spaceHeld = useSpaceHeld();
   const longPress = useLongPress(viewport);
-  // A tap with the pencil becomes a dot once the double-click window passes without a second tap.
   /** A box made by a long press takes the keyboard when the finger lifts, so touch keyboards open. */
   const focusOnRelease = useRef<string | null>(null);
+  // A tap with the pencil becomes a dot once the double-click window passes without a second tap.
   const pendingDot = useRef<{ timer: number; x: number; y: number } | null>(null);
   const secondTap = useRef(false); // the press now in progress is the second tap of a double-click
   const cancelDot = () => {
@@ -282,7 +288,7 @@ export function Board(props: Props) {
         const sel = designSel;
         longPress.start(e, () => {
           gesture.current = null;
-          setDesignSel(sel.includes(hit) ? sel.filter((i) => i !== hit) : [...sel, hit]);
+          setDesignSel(toggled(sel, hit));
         });
         break;
       }
@@ -341,7 +347,7 @@ export function Board(props: Props) {
     if (g.kind === "xform" || g.kind === "marquee") {
       const p = toWorld(e.clientX, e.clientY);
       if (g.kind === "marquee") {
-        setMarquee({ x: Math.min(g.origin[0], p[0]), y: Math.min(g.origin[1], p[1]), w: Math.abs(p[0] - g.origin[0]), h: Math.abs(p[1] - g.origin[1]) });
+        setMarquee(rectBetween(g.origin, p));
         return;
       }
       const design = board.design;
@@ -377,13 +383,7 @@ export function Board(props: Props) {
       update((b) => ({ ...b, moves: next }), false);
       setLiveQuad(moveQuad(g.quad, w));
       if (g.rects.length) {
-        setLiveRects(
-          g.rects.map((r) => {
-            const c = [apply(w, [r.x, r.y]), apply(w, [r.x + r.w, r.y]), apply(w, [r.x + r.w, r.y + r.h]), apply(w, [r.x, r.y + r.h])];
-            const xs = c.map((p) => p[0]), ys = c.map((p) => p[1]);
-            return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
-          }),
-        );
+        setLiveRects(g.rects.map((r) => transformedBox(r, w)));
       }
       return;
     }
@@ -409,7 +409,7 @@ export function Board(props: Props) {
     } else if (g.kind === "area") {
       const [ox, oy] = g.origin;
       const big = Math.hypot(p[0] - ox, p[1] - oy) > 8 / camera.zoom;
-      const area = big ? { x: Math.min(ox, p[0]), y: Math.min(oy, p[1]), w: Math.abs(p[0] - ox), h: Math.abs(p[1] - oy) } : undefined;
+      const area = big ? rectBetween(g.origin, p) : undefined;
       update(
         (b) => ({
           ...b,
@@ -459,7 +459,7 @@ export function Board(props: Props) {
       if (g.tap && !g.recorded && e.type === "pointerup" && (designSel.length > 1 || !designSel.includes(g.tap))) setDesignSel([g.tap]);
     }
     if (g?.kind === "pick" && e.type === "pointerup") {
-      setDesignSel(g.add ? (designSel.includes(g.id) ? designSel.filter((i) => i !== g.id) : [...designSel, g.id]) : [g.id]);
+      setDesignSel(g.add ? toggled(designSel, g.id) : [g.id]);
     }
     if (g?.kind === "marquee") {
       const m = marquee;
@@ -504,9 +504,7 @@ export function Board(props: Props) {
     }
   };
 
-  const onDoubleClick = (e: React.MouseEvent) => {
-    props.onToggleMode();
-  };
+  const onDoubleClick = () => props.onToggleMode();
 
   const startNoteDrag = (e: React.PointerEvent, note: Note) => {
     if (e.button !== 0) return;

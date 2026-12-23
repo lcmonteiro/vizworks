@@ -11,15 +11,15 @@ import { Toolbar } from "./components/Toolbar";
 import { COLORS, ERASER_SIZES, TOOLS, WIDTHS } from "./components/toolbarConfig";
 import { contentBounds, union } from "./domain/geometry";
 import { designAt, removeCommit, timelineAt } from "./domain/designDelta";
-import { addChange, composeIntent, insertCopies, openDesign, selectionQuad } from "./domain/svgTools";
+import { addChange, boxOnBoard, composeIntent, insertCopies, openDesign, selectionQuad } from "./domain/svgTools";
 import { centreOf, IDENTITY, mul, rotation, scaling, translation, type Mat } from "./domain/transform";
 import { DEFAULT_TEXT_STYLE } from "./domain/textStyle";
-import type { Copy, EraserLayer, Restack, TextStyle, Tool } from "./domain/types";
+import type { Board as BoardData, Commit, Copy, EraserLayer, Restack, TextStyle, Tool } from "./domain/types";
 import { useCamera } from "./hooks/useCamera";
 import { useClipboard } from "./hooks/useClipboard";
 import { useGenerate } from "./hooks/useGenerate";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
-import { EMPTY_BOARD } from "./state/boardStorage";
+import { EMPTY_BOARD, NO_CHANGES, NO_DESIGN_EDITS } from "./state/boardStorage";
 import { useBoard } from "./state/useBoard";
 import { useTheme } from "./theme/themes";
 
@@ -143,8 +143,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
       const marks = designSel.filter((id) => !copyIds.has(id)).flatMap((id) => {
         const h = index?.describe(id);
         if (!h || d.rect.w === 0) return [];
-        const box = { x: d.rect.x + h.box.fx * d.rect.w, y: d.rect.y + h.box.fy * d.rect.h, w: h.box.fw * d.rect.w, h: h.box.fh * d.rect.h };
-        return [{ id, tag: h.tag, snippet: h.snippet, box }];
+        return [{ id, tag: h.tag, snippet: h.snippet, box: boxOnBoard(h.box, d.rect) }];
       });
       index?.close();
       update((b) => ({
@@ -209,20 +208,24 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
     }
   }, [viewing, history, board.design?.svg]);
 
+  /** Rewrite the change log: the design becomes `svg`, described by `last`, the newest commit left. */
+  const restore = (b: BoardData, history: Commit[], svg: string | null): BoardData => {
+    const last = history[history.length - 1];
+    return {
+      ...b,
+      history,
+      design: svg
+        ? { svg, summary: last?.summary ?? "", answers: last?.answers ?? [], createdAt: last?.createdAt ?? Date.now(), rect: last?.rect ?? b.design?.rect ?? { x: 0, y: 0, w: 1, h: 1 } }
+        : null,
+      ...NO_DESIGN_EDITS,
+    };
+  };
+
   /** Back to commit k: later commits are dropped and the design is what it was then. */
   const resetHead = (k: number) => {
     update((b) => {
-      const h = (b.history ?? []).slice(0, k + 1);
-      const c = h[k];
-      return {
-        ...b,
-        history: h,
-        design: { svg: designAt(h, k), summary: c.summary, answers: c.answers, createdAt: c.createdAt, rect: c.rect ?? b.design?.rect ?? { x: 0, y: 0, w: 1, h: 1 } },
-        removals: [],
-        moves: [],
-        order: [],
-        copies: [],
-      };
+      const history = (b.history ?? []).slice(0, k + 1);
+      return restore(b, history, designAt(history, k));
     });
     setViewing(null);
   };
@@ -231,18 +234,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
   const removeOne = (k: number) => {
     update((b) => {
       const r = removeCommit(b.history ?? [], k);
-      const last = r.history[r.history.length - 1];
-      return {
-        ...b,
-        history: r.history,
-        design: r.svg
-          ? { svg: r.svg, summary: last?.summary ?? "", answers: last?.answers ?? [], createdAt: last?.createdAt ?? Date.now(), rect: last?.rect ?? b.design?.rect ?? { x: 0, y: 0, w: 1, h: 1 } }
-          : null,
-        removals: [],
-        moves: [],
-        order: [],
-        copies: [],
-      };
+      return restore(b, r.history, r.svg);
     });
     setViewing(null);
   };
@@ -282,7 +274,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           onResetHead={resetHead}
           onRemove={removeOne}
           empty={empty}
-          onClear={() => update((b) => ({ ...b, strokes: [], notes: [], removals: [], moves: [], order: [], copies: [], design: null, history: [] }))}
+          onClear={() => update((b) => ({ ...b, ...NO_CHANGES, design: null, history: [] }))}
         />
       )}
       <div className="stage">

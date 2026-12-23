@@ -1,5 +1,5 @@
 import { hitStroke } from "./geometry";
-import type { DesignIndex } from "./svgTools";
+import { boxOnBoard, type DesignIndex } from "./svgTools";
 import type { Board, Point, Removal } from "./types";
 
 const inBox = (r: Removal, p: Point) =>
@@ -26,15 +26,5 @@ export function removalAt(board: Board, index: DesignIndex, p: Point): Removal |
   const hit = index.hit((p[0] - design.rect.x) / design.rect.w, (p[1] - design.rect.y) / design.rect.h);
   // Never the whole page behind everything by accident.
   if (!hit || hit.box.fw * hit.box.fh > 0.85 || board.removals.some((r) => r.id === hit.id)) return null;
-  return {
-    id: hit.id,
-    tag: hit.tag,
-    snippet: hit.snippet,
-    box: {
-      x: design.rect.x + hit.box.fx * design.rect.w,
-      y: design.rect.y + hit.box.fy * design.rect.h,
-      w: hit.box.fw * design.rect.w,
-      h: hit.box.fh * design.rect.h,
-    },
-  };
+  return { id: hit.id, tag: hit.tag, snippet: hit.snippet, box: boxOnBoard(hit.box, design.rect) };
 }
