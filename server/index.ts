@@ -43,6 +43,7 @@ function isDesignRequest(v: unknown): v is DesignRequest {
 const MIME: Record<string, string> = {
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
   ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon",
+  ".webmanifest": "application/manifest+json",
 };
 
 async function serveStatic(url: string, res: ServerResponse) {

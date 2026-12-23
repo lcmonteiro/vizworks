@@ -1,4 +1,9 @@
-# Vizworks
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+    <img src="docs/logo.svg" alt="Vizworks" width="320">
+  </picture>
+</h1>
 
 A sketch-and-prompt whiteboard. Draw rough shapes, drop notes beside them, press **Commit**, and Claude turns the board into a polished design. Everything you draw is a suggestion; Claude decides the final look.
 

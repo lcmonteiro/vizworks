@@ -19,6 +19,8 @@ for (const file of readdirSync(assets)) {
     html = html.replace(new RegExp(`<link rel="stylesheet" crossorigin href="/assets/${file}">`), () => `<style>${code}</style>`);
   }
 }
+// The icon and manifest links point at files a single page doesn't have.
+html = html.replace(/\s*<link rel="(?:icon|apple-touch-icon|manifest)"[^>]*>/g, "");
 mkdirSync(out, { recursive: true });
 writeFileSync(path.join(out, "vizworks.html"), html);
 console.log(`Wrote ${out}/vizworks.html (${(html.length / 1024).toFixed(0)} KB)`);
