@@ -186,15 +186,16 @@ export function describeDelta(c: Pick<Commit, "delta" | "rewrite" | "why" | "fre
 
 const REMOVED = "#e5484d";
 
-/** Draws an element as something taken away: a red dashed outline, red struck-through text. */
+/** Draws an element as no longer there: a faded grey ghost of itself, which the thumbnail then crosses out. */
 function markRemoved(el: Element) {
-  for (const n of [el, ...el.querySelectorAll("*")]) {
-    const paint = n.closest("text")
-      ? `fill:${REMOVED}!important;stroke:none!important;text-decoration:line-through`
-      : `fill:${REMOVED}!important;fill-opacity:0.12!important;stroke:${REMOVED}!important;stroke-width:2px!important;stroke-dasharray:6 4!important;vector-effect:non-scaling-stroke`;
-    n.setAttribute("style", `${n.getAttribute("style") ?? ""};${paint}`);
-  }
+  el.setAttribute("data-removed", "");
+  el.setAttribute("style", `${el.getAttribute("style") ?? ""};opacity:0.28;filter:grayscale(1)`);
 }
+
+/** A red round badge with a white ✕: nothing in a design is mistaken for it. */
+const badge = (x: number, y: number, r: number) =>
+  `<g><circle cx="${x}" cy="${y}" r="${r}" fill="${REMOVED}" stroke="#fff" stroke-width="${r / 5}"/>` +
+  `<path d="M${x - r * 0.4} ${y - r * 0.4}l${r * 0.8} ${r * 0.8}m0 ${-r * 0.8}l${-r * 0.8} ${r * 0.8}" stroke="#fff" stroke-width="${r / 4}" stroke-linecap="round"/></g>`;
 
 /** Puts what commit `k` removed back into `root`, marked, about where it used to be; returns their ids. */
 function addRemoved(root: Element, history: Edits[], k: number): string[] {
@@ -215,8 +216,8 @@ function addRemoved(root: Element, history: Edits[], k: number): string[] {
 }
 
 /**
- * A picture of only what commit `k` added, changed or removed (removed parts in
- * red dashes). It is cut out of the design as it then stood, so it keeps what those marks are drawn with:
+ * A picture of only what commit `k` added, changed or removed (removed parts
+ * faded). It is cut out of the design as it then stood, so it keeps what those marks are drawn with:
  * arrowheads and gradients, styles, and the attributes of the groups around them.
  */
 export function deltaPreview(history: Edits[], k: number): string {
@@ -236,8 +237,11 @@ export function deltaPreview(history: Edits[], k: number): string {
   return markup(root);
 }
 
-/** Where a commit's own marks sit, as a viewBox "x y w h" with some air around it; null if it cannot be measured. */
-function deltaViewBox(c: Edits, preview: string): string | null {
+/**
+ * Where a preview's marks sit: a viewBox "x y w h" with some air around them,
+ * and the centre of each removed part. Null if it cannot be measured.
+ */
+function measure(c: Edits, preview: string): { box: number[]; removed: [number, number][] } | null {
   if (c.rewrite !== undefined || typeof document === "undefined") return null;
   const root = parse(c.root);
   const vb = root.getAttribute("viewBox")?.trim().split(/[\s,]+/).map(Number);
@@ -261,17 +265,25 @@ function deltaViewBox(c: Edits, preview: string): string | null {
     const pad = Math.max(8, 0.08 * Math.max(x1 - x0, y1 - y0));
     x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
     x1 = Math.min(vw, x1 + pad); y1 = Math.min(vh, y1 + pad);
-    return `${vx + x0} ${vy + y0} ${Math.max(1, x1 - x0)} ${Math.max(1, y1 - y0)}`;
+    const removed = [...svg.querySelectorAll("[data-removed]")].map((el): [number, number] => {
+      const r = el.getBoundingClientRect();
+      return [vx + r.left + r.width / 2 - frame.left, vy + r.top + r.height / 2 - frame.top];
+    });
+    return { box: [vx + x0, vy + y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0)], removed };
   } finally {
     host.remove();
   }
 }
 
-/** The commit's own marks, zoomed in on where they are. */
+/** The commit's own marks, zoomed in on where they are, with a ✕ on each removed part. */
 export function deltaThumb(history: Edits[], k: number): string {
   const svg = deltaPreview(history, k);
-  const box = deltaViewBox(history[k], svg);
-  if (!box) return svg;
-  return svg.replace(/^<svg([^>]*)>/, (_m, attrs: string) =>
-    `<svg${attrs.replace(/\s(viewBox|width|height)="[^"]*"/g, "")} viewBox="${box}">`);
+  const found = measure(history[k], svg);
+  if (!found) return svg;
+  const [, , w, h] = found.box;
+  // Sized to the picture, so the badge looks the same however far it is zoomed.
+  const badges = found.removed.map(([x, y]) => badge(x, y, Math.max(w, h) / 22)).join("");
+  return svg
+    .replace(/^<svg([^>]*)>/, (_m, attrs: string) => `<svg${attrs.replace(/\s(viewBox|width|height)="[^"]*"/g, "")} viewBox="${found.box.join(" ")}">`)
+    .replace(/<\/svg>$/, `${badges}</svg>`);
 }
