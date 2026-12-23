@@ -20,8 +20,8 @@ export function RefineCard({ board, field, agent, onApply, onClose, onSave }: Pr
   const [turns, setTurns] = useState<Turn[]>([]);
   // Claude's latest reply, with the box's text it was written from.
   const [step, setStep] = useState<(Refinement & { sent: string }) | null>(null);
-  // Whether the box got the rewrite; false when there was nothing to change or the person had edited it.
-  const [applied, setApplied] = useState(false);
+  // What the box held before the rewrite and what was written; null when it was left alone.
+  const [applied, setApplied] = useState<{ before: string; after: string } | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [own, setOwn] = useState("");
@@ -40,7 +40,7 @@ export function RefineCard({ board, field, agent, onApply, onClose, onSave }: Pr
     const answered = asked.some((t) => t.answer !== SKIPPED);
     if (!answered || !from.text || from.text === from.sent || (latest.current[field] ?? "") !== from.sent) return;
     onApply({ [field]: from.text });
-    setApplied(true);
+    setApplied({ before: from.sent, after: from.text });
   };
 
   const ask = async (asked: Turn[]) => {
@@ -104,7 +104,7 @@ export function RefineCard({ board, field, agent, onApply, onClose, onSave }: Pr
         </>
       ) : (
         <p className="refine-question">
-          {applied ? "Your new prompt is ready. Ctrl+Z brings the old one back." : turns.length ? "Your text was left as it is." : "Your text already looks clear."}
+          {applied ? "Your new prompt is in the box." : turns.length ? "Your text was left as it is." : "Your text already looks clear."}
         </p>
       )}
       {finished && onSave && (saved ? (
@@ -129,7 +129,12 @@ export function RefineCard({ board, field, agent, onApply, onClose, onSave }: Pr
       <div className="refine-foot">
         <span>{!busy && !error && step?.question ? `Question ${turns.length + 1} of up to ${MAX_QUESTIONS}` : ""}</span>
         {!busy && !error && step?.question && <button type="button" onClick={() => answer(SKIPPED)}>Skip</button>}
-        {/* Stopping early still writes the prompt from the answers given, and ends at the save offer. */}
+        {finished && applied && (board[field] ?? "") === applied.after && (
+          <button type="button" onClick={() => { onApply({ [field]: applied.before }); onClose(); }}>
+            Undo
+          </button>
+        )}
+        {/* Finishing early still writes the prompt from the answers given, and ends at the save offer. */}
         <button
           type="button"
           onClick={() => {
@@ -139,7 +144,7 @@ export function RefineCard({ board, field, agent, onApply, onClose, onSave }: Pr
             setStep({ ...step, question: "", options: [] });
           }}
         >
-          {busy ? "Cancel" : finished ? "Close" : "Done"}
+          {finished ? (applied ? "Keep it" : "OK") : !busy && !error && turns.length ? "Finish now" : "Cancel"}
         </button>
       </div>
     </div>
