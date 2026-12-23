@@ -1,6 +1,6 @@
 {
   "name": "vizworks",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Sketch-and-prompt whiteboard: draw rough ideas, leave notes, let an agent produce the polished design.",
