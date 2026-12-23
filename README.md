@@ -15,7 +15,7 @@ A sketch-and-prompt whiteboard. Draw rough shapes, drop notes beside them, press
 2. Press **Commit**. Claude returns an SVG design, a short summary and answers to your hints.
 3. The design replaces your sketch on the board. Draw on top and commit again; Claude edits the current design.
 
-Every commit is kept in the **Change log**, where you can view, reset to, or remove any step. Boards are saved in your browser.
+Every commit is kept in the **Change log**, where you can view, reset to, or remove any step. Removing a commit applies the later ones again, one at a time; the agent adapts any that no longer fit. Boards are saved in your browser.
 
 | Key | Action |
 |---|---|

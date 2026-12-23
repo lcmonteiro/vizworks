@@ -112,6 +112,18 @@ export interface Commit {
   rect?: Rect;
   summary: string;
   answers: { text: string; answer: string }[];
+  /** Applied again after an earlier commit was removed, and reworked by the agent to fit. */
+  adapted?: boolean;
+}
+
+/** A commit that no longer fits as it was, to be done again on the design that is left. */
+export interface Replay {
+  /** What the commit said it did. */
+  summary: string;
+  /** Its edits: an element added (no `before`), removed (no `after`) or changed. */
+  changes: { id: string; parent: string; before?: string; after?: string }[];
+  /** Why it could not simply be applied again. */
+  misfits: string[];
 }
 
 /** An element of the design the person erased: a pending removal, until the agent applies it. */
@@ -236,6 +248,8 @@ export interface DesignRequest {
    * may answer with edits to it (patch) instead of the whole SVG.
    */
   patchable: boolean;
+  /** Set when there is nothing new on the board: an earlier commit is being applied again. */
+  replay?: Replay;
 }
 
 export interface DesignResponse {

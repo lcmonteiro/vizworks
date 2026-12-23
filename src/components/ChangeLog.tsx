@@ -17,6 +17,8 @@ interface Props {
   onResetHead: (k: number) => void;
   /** Drop just this commit's changes and apply the later ones again. */
   onRemove: (k: number) => void;
+  /** A commit or a removal is under way: the log cannot be changed. */
+  busy: boolean;
   /** Nothing on the board: clearing does nothing. */
   empty: boolean;
   /** Wipe the board (sketch, notes, design and commits); Ctrl+Z brings it back. */
@@ -24,14 +26,14 @@ interface Props {
 }
 
 /** Side panel: the commits, each with only what it changed. */
-export function ChangeLog({ board, svg, copied, copy, onClose, viewing, onView, onResetHead, onRemove, empty, onClear }: Props) {
+export function ChangeLog({ board, svg, copied, copy, onClose, viewing, onView, onResetHead, onRemove, busy, empty, onClear }: Props) {
   const history = board.history ?? [];
   return (
     <aside className="panel change-panel">
       <div className="panel-head">
         <h2>Change log</h2>
         <div className="head-actions">
-          <button className="icon-head" title="Clear board (Ctrl+Z brings it back)" aria-label="Clear board" disabled={empty} onClick={onClear}>
+          <button className="icon-head" title="Clear board (Ctrl+Z brings it back)" aria-label="Clear board" disabled={empty || busy} onClick={onClear}>
             <Icon name="trash" size={15} />
           </button>
           <button title="Close panel" onClick={onClose}>×</button>
@@ -64,7 +66,7 @@ export function ChangeLog({ board, svg, copied, copy, onClose, viewing, onView, 
                   onClick={() => onView(on ? null : k)}
                   onKeyDown={(e) => e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onView(on ? null : k))}
                 >
-                  <div className="head"><b>#{k + 1}</b> <span className="muted">{new Date(c.createdAt).toLocaleString()}</span></div>
+                  <div className="head"><b>#{k + 1}</b> <span className="muted">{new Date(c.createdAt).toLocaleString()}{c.adapted ? " · adapted" : ""}</span></div>
                   <img
                     className="preview"
                     alt={`Changes in commit ${k + 1}`}
@@ -78,13 +80,13 @@ export function ChangeLog({ board, svg, copied, copy, onClose, viewing, onView, 
                   {on && (
                     <div className="commit-actions" onClick={(e) => e.stopPropagation()}>
                       <button
-                        disabled={k === history.length - 1}
+                        disabled={busy || k === history.length - 1}
                         title="Drop every commit after this one and go back to it (Ctrl+Z undoes)"
                         onClick={() => onResetHead(k)}
                       >
                         Reset
                       </button>
-                      <button title="Drop this commit's changes and keep the later ones where they still fit (Ctrl+Z undoes)" onClick={() => onRemove(k)}>
+                      <button disabled={busy} title="Drop this commit and apply the later ones again, adapted by the agent where needed (Ctrl+Z undoes)" onClick={() => onRemove(k)}>
                         Remove
                       </button>
                     </div>

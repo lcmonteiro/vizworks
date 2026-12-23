@@ -32,7 +32,7 @@ function isDesignRequest(v: unknown): v is DesignRequest {
   const r = v as DesignRequest;
   return (
     !!r &&
-    typeof r.image === "string" &&
+    (typeof r.image === "string" || r.image === null) &&
     typeof r.width === "number" &&
     typeof r.height === "number" &&
     Array.isArray(r.notes) &&

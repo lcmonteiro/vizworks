@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { defaultAgent } from "./agent";
+import { adaptCommit } from "./agent/designFlow";
 import { ChangeLog } from "./components/ChangeLog";
 import { AnswersCard } from "./components/AnswersCard";
 import { Board } from "./components/Board";
@@ -10,7 +11,8 @@ import { Icon } from "./components/icons";
 import { Toolbar } from "./components/Toolbar";
 import { COLORS, ERASER_SIZES, TOOLS, WIDTHS } from "./components/toolbarConfig";
 import { contentBounds, union } from "./domain/geometry";
-import { designAt, removeCommit, timelineAt } from "./domain/designDelta";
+import { designAt, timelineAt } from "./domain/designDelta";
+import { removeCommit } from "./domain/replay";
 import { addChange, boxOnBoard, composeIntent, insertCopies, openDesign, selectionQuad } from "./domain/svgTools";
 import { centreOf, IDENTITY, mul, rotation, scaling, translation, type Mat } from "./domain/transform";
 import { DEFAULT_TEXT_STYLE } from "./domain/textStyle";
@@ -230,13 +232,26 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
     setViewing(null);
   };
 
-  /** Drop commit k alone; the later ones are applied again where they still fit. */
-  const removeOne = (k: number) => {
-    update((b) => {
-      const r = removeCommit(b.history ?? [], k);
-      return restore(b, r.history, r.svg);
-    });
+  /** The commit being applied again, while one is removed. */
+  const [replaying, setReplaying] = useState<number | null>(null);
+  const boardNow = useRef(board);
+  boardNow.current = board;
+
+  /** Drop commit k alone and apply the later ones again, one by one; the agent adapts any that no longer fit. */
+  const removeOne = async (k: number) => {
+    const start = board.history ?? [];
     setViewing(null);
+    setReplaying(k + 1);
+    try {
+      const r = await removeCommit(start, k, (misfit) => adaptCommit(defaultAgent, boardNow.current, misfit), setReplaying);
+      // Undo, reset or another board while it ran: that log is not this one, so leave it be.
+      if (boardNow.current.history !== board.history) throw new Error("The change log changed meanwhile.");
+      update((b) => restore(b, r.history, r.svg));
+    } catch (err) {
+      setStatus({ state: "error", message: `Nothing was removed. ${(err as Error).message}` });
+    } finally {
+      setReplaying(null);
+    }
   };
 
   const answers = board.design?.answers ?? [];
@@ -273,6 +288,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           onView={setViewing}
           onResetHead={resetHead}
           onRemove={removeOne}
+          busy={replaying !== null || status.state === "busy"}
           empty={empty}
           onClear={() => update((b) => ({ ...b, ...NO_CHANGES, design: null, history: [] }))}
         />
@@ -337,6 +353,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
           </div>
         )}
         {(status.state === "busy" || status.state === "done") && <CommitProgress done={status.state === "done"} />}
+        {replaying !== null && <div className="toast">Applying commit #{replaying} again…</div>}
 
         {answersOpen && answers.length > 0 && board.design && (
           <AnswersCard design={board.design} onClose={() => setAnswersOpen(false)} />
@@ -379,7 +396,7 @@ export function App({ onOpenSetup }: { onOpenSetup?: () => void } = {}) {
             className="commit"
             title="Commit: the agent turns your sketch, notes and edits into the design, and logs it"
             aria-label="Commit"
-            disabled={status.state === "busy" || !hasContent}
+            disabled={status.state === "busy" || replaying !== null || !hasContent}
             onClick={() => {
               setTool("pan"); // after a commit the next move is looking at the result
               generate();

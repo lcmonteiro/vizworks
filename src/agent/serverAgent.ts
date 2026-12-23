@@ -21,7 +21,8 @@ const failure = (res: Response, data: { error?: string }) => new Error(data.erro
 export const serverAgent: DesignAgent = {
   async design(req): Promise<DesignResponse> {
     const { res, data } = await post<DesignResponse>("/api/design", req);
-    if (!res.ok || (!data.svg && !data.patch?.length)) throw failure(res, data);
+    // A commit applied again may need no change at all.
+    if (!res.ok || (!data.svg && !data.patch?.length && !req.replay)) throw failure(res, data);
     return { svg: data.svg ?? "", patch: data.patch ?? [], summary: data.summary ?? "", answers: data.answers ?? [] };
   },
   async describe(text, sketch) {

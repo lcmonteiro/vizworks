@@ -86,22 +86,42 @@ function describeOrder(req: Omit<DesignRequest, "image">): string {
   return `Stacking order changes the person made (ORDER), oldest first:\n${req.order.map((o) => `- ${o.ids.map((i) => `id="${i}"`).join(", ")}: ${words[o.op]}`).join("\n")}`;
 }
 
+function describeReplay(req: Omit<DesignRequest, "image">): string {
+  const r = req.replay;
+  if (!r) return "";
+  const changes = r.changes.map((c) => {
+    const where = c.parent ? ` inside "${c.parent}"` : "";
+    if (c.before === undefined) return `- added id="${c.id}"${where}: ${c.after}`;
+    if (c.after === undefined) return `- removed id="${c.id}"${where}: ${c.before}`;
+    return `- changed id="${c.id}"${where}\n    from: ${c.before}\n    to: ${c.after}`;
+  });
+  return [
+    "APPLY AN EARLIER COMMIT AGAIN. The person removed an older commit from the log, so the previous design below is without that commit's work. A later commit does not fit it as it was. Do what this commit did, adapted to the design as it is now: keep its intent and look, adjust positions, sizes and ids where needed, and do not bring back anything that only the removed commit had added, unless this commit cannot make sense without it (then add just what it needs). Change nothing else. If nothing of it applies any more, leave the design as it is (empty \"svg\", empty \"patch\") and say so in \"summary\".",
+    `What the commit did: ${r.summary || "(no summary)"}`,
+    `Its edits, made on the design as it was then:\n${changes.join("\n")}`,
+    `Why it does not fit: ${r.misfits.join("; ")}.`,
+  ].join("\n\n");
+}
+
 export function describeBoard(req: Omit<DesignRequest, "image"> & { image: unknown }): string {
   return [
     `Sketch image size: W=${req.width}, H=${req.height}.`,
     req.profile?.trim() ? `The person's profile (applies to every board; where this board's own instructions differ, the board wins):\n${req.profile.trim()}` : "",
     req.brief.trim() ? `Instructions for this board (standing context and expectations; apply them to every change): ${req.brief.trim()}` : "",
+    describeReplay(req),
     describeRemovals(req),
     describeMoves(req),
     describeAdditions(req),
     describeOrder(req),
-    `Items on the board (positions in image pixels: top-left of a TEXT box, the pointed spot of a HINT):\n${describeNotes(req)}`,
-    req.image ? "" : "No image is attached: the previous design's SVG below and the elements the hints point at are the whole picture.",
+    req.replay ? "" : `Items on the board (positions in image pixels: top-left of a TEXT box, the pointed spot of a HINT):\n${describeNotes(req)}`,
+    req.image || req.replay ? "" : "No image is attached: the previous design's SVG below and the elements the hints point at are the whole picture.",
     req.previous
       ? `Previous design${req.image ? `, drawn in the image at x=${req.previous.x}, y=${req.previous.y}, w=${req.previous.w}, h=${req.previous.h}` : ""}. Its SVG:\n${req.previous.svg}`
       : "",
     req.previous
-      ? req.patchable
+      ? req.replay
+        ? 'Patching is allowed: prefer "patch". The viewBox stays as it is.'
+        : req.patchable
         ? 'Patching is allowed: all the new marks lie inside the previous design, which keeps its viewBox. Prefer "patch" for local changes.'
         : 'Patching is NOT allowed this time: the new marks reach outside the previous design. Answer with the whole "svg" (with the new viewBox), leave "patch" empty.'
       : "",
