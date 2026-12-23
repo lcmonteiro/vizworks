@@ -88,7 +88,7 @@ export function BoardPanel({ board, onEdit, onReplace, onSaved, emptyBoard, agen
       type="button"
       className={`pill${refining?.field === field ? " on" : ""}`}
       aria-expanded={refining?.field === field}
-      title={`Let Claude ask a few questions to sharpen ${what} (Ctrl+Z undoes)`}
+      title={`Let Claude ask a few questions to sharpen ${what}`}
       onClick={() => setRefining(refining?.field === field ? null : { field, n: ++refineCount.current })}
     >
       <Icon name="spark" size={13} />
